@@ -106,7 +106,14 @@ def _scenario_from_environment() -> Dict[str, Any]:
     }
 
 
-_fakesnow_patch = None
+class _FakeSnowState:
+    """One process-wide emulator patch, held as an object's field."""
+
+    def __init__(self) -> None:
+        self.patch = None
+
+
+_fakesnow_state = _FakeSnowState()
 
 
 def _activate_fakesnow() -> bool:
@@ -120,8 +127,7 @@ def _activate_fakesnow() -> bool:
     on one connection while async tests open their own, so two connections
     have to see the same database to share it.
     """
-    global _fakesnow_patch
-    if _fakesnow_patch is not None:
+    if _fakesnow_state.patch is not None:
         return True
     try:
         import fakesnow
@@ -130,8 +136,8 @@ def _activate_fakesnow() -> bool:
     db_path = os.environ.get("FAKESNOW_DB_PATH")
     if not db_path:
         db_path = tempfile.mkdtemp(prefix="fakesnow-")
-    _fakesnow_patch = fakesnow.patch(db_path=db_path)
-    _fakesnow_patch.__enter__()
+    _fakesnow_state.patch = fakesnow.patch(db_path=db_path)
+    _fakesnow_state.patch.__enter__()
     return True
 
 
