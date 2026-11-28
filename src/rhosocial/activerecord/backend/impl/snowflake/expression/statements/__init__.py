@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/snowflake/expression/statements/__init__.py
+# rhosocial/activerecord/backend/impl/snowflake/expression/statements/__init__.py
 """Expression namespace: statements.
 
 Snowflake statement nodes.
@@ -6,77 +6,51 @@ Snowflake statement nodes.
 Public names are re-exported lazily (PEP 562): importing this package does not
 import any concrete submodule, so the namespace cannot take part in an import
 cycle. Each name resolves to the module that declares it and is cached on
-first access.
-"""
+first access."""
 
 import importlib
 
+# Public name -> defining module. Private names here stay reachable
+# through this package but are not part of __all__.
 _EXPORTS = {
-    'SnowflakeAlterFileFormatStatement': 'ddl.file_format',
-    'SnowflakeAlterPipeMode': 'ddl.pipe',
-    'SnowflakeAlterPipeStatement': 'ddl.pipe',
-    'SnowflakeAlterStageStatement': 'ddl.stage',
-    'SnowflakeAlterTaskMode': 'ddl.task',
-    'SnowflakeAlterTaskStatement': 'ddl.task',
-    'SnowflakeAlterTypeExpression': 'ddl.type',
-    'SnowflakeAlterWarehouseMode': 'ddl.warehouse',
-    'SnowflakeAlterWarehouseStatement': 'ddl.warehouse',
-    'SnowflakeCopyIntoMode': 'ddl.stage',
-    'SnowflakeCopyIntoStatement': 'ddl.stage',
-    'SnowflakeCreateDatabaseExpression': 'database',
-    'SnowflakeCreateFileFormatStatement': 'ddl.file_format',
-    'SnowflakeCreateFunctionStatement': 'ddl.routine',
-    'SnowflakeCreateMaterializedViewStatement': 'ddl.materialized_view',
-    'SnowflakeCreatePipeStatement': 'ddl.pipe',
-    'SnowflakeCreateProcedureStatement': 'ddl.routine',
-    'SnowflakeCreateStageStatement': 'ddl.stage',
-    'SnowflakeCreateStreamStatement': 'ddl.stream',
-    'SnowflakeCreateTableOptions': 'table_options',
-    'SnowflakeCreateTaskStatement': 'ddl.task',
-    'SnowflakeCreateTypeExpression': 'ddl.type',
-    'SnowflakeCreateWarehouseStatement': 'ddl.warehouse',
-    'SnowflakeDropFileFormatStatement': 'ddl.file_format',
-    'SnowflakeDropPipeStatement': 'ddl.pipe',
-    'SnowflakeDropRoutineStatement': 'ddl.routine',
-    'SnowflakeDropStageStatement': 'ddl.stage',
-    'SnowflakeDropStreamStatement': 'ddl.stream',
-    'SnowflakeDropTaskStatement': 'ddl.task',
-    'SnowflakeDropTypeExpression': 'ddl.type',
-    'SnowflakeDropWarehouseStatement': 'ddl.warehouse',
-    'SnowflakeExecuteTaskStatement': 'ddl.task',
-    'SnowflakeFileFormatType': 'ddl.file_format',
-    'SnowflakeInsertExpression': 'dml',
-    'SnowflakeNextvalExpression': 'sequence',
-    'SnowflakeObjectTypeDefinition': 'ddl.type',
-    'SnowflakeRoutineExecuteAs': 'ddl.routine',
-    'SnowflakeRoutineLanguage': 'ddl.routine',
-    'SnowflakeRoutineType': 'ddl.routine',
-    'SnowflakeScalarTypeDefinition': 'ddl.type',
-    'SnowflakeSetTypeCommentAction': 'ddl.type',
-    'SnowflakeStreamObjectType': 'ddl.stream',
-    'SnowflakeTypeField': 'ddl.type',
-    'SnowflakeUndropObjectType': 'ddl.undrop',
-    'SnowflakeUndropStatement': 'ddl.undrop',
-    'SnowflakeUnsetTypeCommentAction': 'ddl.type',
-    'SnowflakeWarehouseOptionsExpression': 'ddl.warehouse_options',
+    'AliasableMixin': 'rhosocial.activerecord.backend.impl.snowflake.expression.statements.sequence',
+    'CreateDatabaseStatement': 'rhosocial.activerecord.backend.impl.snowflake.expression.statements.database',
+    'CreateTableOptions': 'rhosocial.activerecord.backend.impl.snowflake.expression.statements.table_options',
+    'Database': 'rhosocial.activerecord.backend.impl.snowflake.expression.statements.database',
+    'InsertStatement': 'rhosocial.activerecord.backend.impl.snowflake.expression.statements.dml',
+    'Optional': 'rhosocial.activerecord.backend.impl.snowflake.expression.statements.database',
+    'SQLValue': 'rhosocial.activerecord.backend.impl.snowflake.expression.statements.sequence',
+    'SnowflakeCreateDatabaseExpression': 'rhosocial.activerecord.backend.impl.snowflake.expression.statements.database',
+    'SnowflakeCreateTableOptions': 'rhosocial.activerecord.backend.impl.snowflake.expression.statements.table_options',
+    'SnowflakeInsertExpression': 'rhosocial.activerecord.backend.impl.snowflake.expression.statements.dml',
+    'SnowflakeNextvalExpression': 'rhosocial.activerecord.backend.impl.snowflake.expression.statements.sequence',
+    'TYPE_CHECKING': 'rhosocial.activerecord.backend.impl.snowflake.expression.statements.database',
+    'TableCommentClause': 'rhosocial.activerecord.backend.impl.snowflake.expression.statements.table_options',
 }
-_CACHE = {}
-_MISSING = object()
+
+__all__ = [
+    'AliasableMixin',
+    'CreateDatabaseStatement',
+    'CreateTableOptions',
+    'Database',
+    'InsertStatement',
+    'Optional',
+    'SQLValue',
+    'SnowflakeCreateDatabaseExpression',
+    'SnowflakeCreateTableOptions',
+    'SnowflakeInsertExpression',
+    'SnowflakeNextvalExpression',
+    'TYPE_CHECKING',
+    'TableCommentClause',
+]
 
 
 def __getattr__(name):
-    """Resolve a public name from this namespace's modules, lazily."""
+    """Resolve a public name from this namespace lazily (no import cycles)."""
     module_name = _EXPORTS.get(name)
     if module_name is None:
-        raise AttributeError("module %r has no attribute %r" % (__name__, name))
-    if name in _CACHE:
-        return _CACHE[name]
-    module = importlib.import_module("." + module_name, __name__)
-    value = vars(module).get(name, _MISSING)
-    if value is _MISSING:
-        resolver = vars(module).get("__getattr__")
-        if resolver is None:
-            raise AttributeError("module %r has no attribute %r" % (__name__, name))
-        value = resolver(name)
-    _CACHE[name] = value
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module = importlib.import_module(module_name)
+    value = vars(module)[name]
+    globals()[name] = value
     return value

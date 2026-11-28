@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/snowflake/expression/bases/__init__.py
+# rhosocial/activerecord/backend/impl/snowflake/expression/bases/__init__.py
 """Expression namespace: bases.
 
 Infrastructure helpers; no concrete expression node lives here.
@@ -6,31 +6,38 @@ Infrastructure helpers; no concrete expression node lives here.
 Public names are re-exported lazily (PEP 562): importing this package does not
 import any concrete submodule, so the namespace cannot take part in an import
 cycle. Each name resolves to the module that declares it and is cached on
-first access.
-"""
+first access."""
 
 import importlib
 
+# Public name -> defining module. Private names here stay reachable
+# through this package but are not part of __all__.
 _EXPORTS = {
-    'as_member': 'coercion',
+    'Any': 'rhosocial.activerecord.backend.impl.snowflake.expression.bases.coercion',
+    'Enum': 'rhosocial.activerecord.backend.impl.snowflake.expression.bases.coercion',
+    'Optional': 'rhosocial.activerecord.backend.impl.snowflake.expression.bases.coercion',
+    'Type': 'rhosocial.activerecord.backend.impl.snowflake.expression.bases.coercion',
+    'TypeVar': 'rhosocial.activerecord.backend.impl.snowflake.expression.bases.coercion',
+    '_Member': 'rhosocial.activerecord.backend.impl.snowflake.expression.bases.coercion',
+    'as_member': 'rhosocial.activerecord.backend.impl.snowflake.expression.bases.coercion',
 }
-_CACHE = {}
-_MISSING = object()
+
+__all__ = [
+    'Any',
+    'Enum',
+    'Optional',
+    'Type',
+    'TypeVar',
+    'as_member',
+]
 
 
 def __getattr__(name):
-    """Resolve a public name from this namespace's modules, lazily."""
+    """Resolve a public name from this namespace lazily (no import cycles)."""
     module_name = _EXPORTS.get(name)
     if module_name is None:
-        raise AttributeError("module %r has no attribute %r" % (__name__, name))
-    if name in _CACHE:
-        return _CACHE[name]
-    module = importlib.import_module("." + module_name, __name__)
-    value = vars(module).get(name, _MISSING)
-    if value is _MISSING:
-        resolver = vars(module).get("__getattr__")
-        if resolver is None:
-            raise AttributeError("module %r has no attribute %r" % (__name__, name))
-        value = resolver(name)
-    _CACHE[name] = value
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module = importlib.import_module(module_name)
+    value = vars(module)[name]
+    globals()[name] = value
     return value
