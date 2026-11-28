@@ -23,7 +23,7 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 from rhosocial.activerecord.backend.expression import (
     Column,
     ComparisonPredicate,
-    Literal,
+    Parameter,
     QueryStatement,
 )
 from rhosocial.activerecord.backend.expression.objects import Table
@@ -133,7 +133,7 @@ class TestSnowflakeExplainRendering:
             dialect,
             select=[Column(dialect, "id")],
             from_=Table(dialect, "users"),
-            where=ComparisonPredicate(dialect, ">", Column(dialect, "age"), Literal(dialect, 18)),
+            where=ComparisonPredicate(dialect, ">", Column(dialect, "age"), Parameter(dialect, 18)),
         )
         sql, params = ExplainStatement(dialect, inner).to_sql()
         assert sql == 'EXPLAIN SELECT "id" FROM "users" WHERE "age" > %s'

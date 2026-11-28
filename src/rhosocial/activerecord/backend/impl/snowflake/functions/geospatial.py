@@ -25,9 +25,9 @@ def st_make_point(
     Creates a GEOGRAPHY point from longitude and latitude.
     """
     lon = (_to_expr(dialect, longitude) if isinstance(longitude, bases.BaseExpression)
-           else core.Literal(dialect, longitude))
+           else core.Parameter(dialect, longitude))
     lat = (_to_expr(dialect, latitude) if isinstance(latitude, bases.BaseExpression)
-           else core.Literal(dialect, latitude))
+           else core.Parameter(dialect, latitude))
     return core.FunctionCall(dialect, "ST_MAKEPOINT", lon, lat)
 
 

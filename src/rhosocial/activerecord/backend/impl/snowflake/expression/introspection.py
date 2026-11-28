@@ -20,7 +20,7 @@ They are expressions, which is the point: each one is a *statement node* whose
 ``to_sql()`` renders through
 :class:`~...mixins.introspection.SnowflakeIntrospectionMixin` like every other
 node in the tree, so the SQL is assembled from ``Column`` /
-``ComparisonPredicate`` / ``Literal`` / ``QueryStatement`` objects by the
+``ComparisonPredicate`` / ``Parameter`` / ``QueryStatement`` objects by the
 dialect rather than written out as text in a builder function. What a query asks
 is therefore a structure the rest of the framework can inspect, and the one
 place that knows how Snowflake spells it is the dialect.

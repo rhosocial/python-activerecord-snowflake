@@ -7,7 +7,7 @@ import os
 
 import pytest
 
-from rhosocial.activerecord.backend.expression import Column, Literal
+from rhosocial.activerecord.backend.expression import Column, Parameter
 from rhosocial.activerecord.backend.expression.collation import collate
 from rhosocial.activerecord.backend.impl.snowflake.backend import SnowflakeBackend
 from rhosocial.activerecord.backend.impl.snowflake.collation import SnowflakeCollation
@@ -84,12 +84,12 @@ class TestSnowflakeCollationExpression:
         assert sql == '"users"."name" COLLATE \'en-ci\''
         assert params == ()
 
-    def test_literal_collate_preserves_parameter_binding(self, dialect):
-        # A Literal is a value node and carries no operation surface of its own
+    def test_parameter_collate_preserves_parameter_binding(self, dialect):
+        # A Parameter is a value node and carries no operation surface of its own
         # (rules §4.3), so COLLATE is composed with the collate factory over
-        # the literal rather than as a chain on it. The binding is unchanged:
+        # the parameter rather than as a chain on it. The binding is unchanged:
         # the factory defers to the wrapped node's own inline decision.
-        expr = collate(Literal(dialect, "Alice"), SnowflakeCollation.EN_CI)
+        expr = collate(Parameter(dialect, "Alice"), SnowflakeCollation.EN_CI)
 
         sql, params = expr.to_sql()
 

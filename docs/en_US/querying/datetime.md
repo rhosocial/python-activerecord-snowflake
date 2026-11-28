@@ -69,11 +69,11 @@ directly.
 ### Bind order and alias
 
 Each operand is rendered where it appears in the SQL. The Snowflake spelling
-writes `start` before `end`, so with bound literals:
+writes `start` before `end`, so with bound parameters:
 
 ```python
 expr = seconds_between(
-    dialect, Literal(dialect, start), Literal(dialect, end)
+    dialect, Parameter(dialect, start), Parameter(dialect, end)
 ).as_("elapsed")
 # sql:    'DATEDIFF(MILLISECOND, %s, %s) / 1000.0 AS "elapsed"'
 # params: (start, end)

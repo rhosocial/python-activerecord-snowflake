@@ -9,7 +9,7 @@ from typing import ClassVar, Dict, Any, Optional
 
 from pydantic import Field
 
-from ..expression.sequence import SnowflakeNextvalExpression
+from .expression.sequence import SnowflakeNextvalExpression
 
 
 class SnowflakePKMixin:

@@ -37,7 +37,7 @@ from rhosocial.activerecord.backend.expression import (
     Column,
     ComparisonPredicate,
     IndexDefinition,
-    Literal,
+    Parameter,
     TableCheckConstraint,
     TableConstraint,
     TableForeignKeyConstraint,
@@ -154,7 +154,7 @@ def _check(dialect, name=None):
         branch=TableCheckConstraint(
             dialect,
             ComparisonPredicate(
-                dialect, "=", Column(dialect, "age"), Literal(dialect, 0, inline=True)
+                dialect, "=", Column(dialect, "age"), Parameter(dialect, 0, inline=True)
             ),
         ),
         name=name,
@@ -428,7 +428,7 @@ def test_constraint_change_evidence(dialect):
 
 def test_enriched_declarations_yield_a_complete_constraint_chain(dialect):
     """The old capability objection is gone: the live branches build the chain."""
-    check = ComparisonPredicate(dialect, "=", Column(dialect, "age"), Literal(dialect, 0))
+    check = ComparisonPredicate(dialect, "=", Column(dialect, "age"), Parameter(dialect, 0))
     old = (
         TableConstraint(dialect, branch=TablePrimaryKeyConstraint(dialect, ["id"]), name="pk_t"),
         TableConstraint(dialect, branch=TableCheckConstraint(dialect, check), name="ck_age"),

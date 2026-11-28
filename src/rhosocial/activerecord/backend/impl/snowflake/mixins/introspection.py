@@ -16,9 +16,9 @@ from rhosocial.activerecord.backend.expression import (
     LikeOperator,
     LikePredicate,
     LimitOffsetClause,
-    Literal,
     LogicalPredicate,
     OrderByClause,
+    Parameter,
     QueryStatement,
     RowCountWildcard,
     SelectModifier,
@@ -435,8 +435,8 @@ class SnowflakeIntrospectionMixin:
         return ComparisonPredicate(
             self,
             "eq",
-            Literal(self, 1, inline=True),
-            Literal(self, 2, inline=True),
+            Parameter(self, 1, inline=True),
+            Parameter(self, 2, inline=True),
         )
 
     def format_table_list_query_statement(
@@ -469,7 +469,7 @@ class SnowflakeIntrospectionMixin:
 
         conditions = [
             ComparisonPredicate(
-                self, "eq", self._catalog_column("TABLE_SCHEMA"), Literal(self, schema)
+                self, "eq", self._catalog_column("TABLE_SCHEMA"), Parameter(self, schema)
             )
         ]
 
@@ -481,7 +481,7 @@ class SnowflakeIntrospectionMixin:
                 ~InPredicate(
                     self,
                     self._catalog_column("TABLE_SCHEMA"),
-                    Literal(self, ["information_schema", "PUBLIC"], inline=True),
+                    Parameter(self, ["information_schema", "PUBLIC"], inline=True),
                 )
             )
         if not include_views:
@@ -489,7 +489,7 @@ class SnowflakeIntrospectionMixin:
                 ~InPredicate(
                     self,
                     self._catalog_column("TABLE_TYPE"),
-                    Literal(self, list(SNOWFLAKE_VIEW_TYPES), inline=True),
+                    Parameter(self, list(SNOWFLAKE_VIEW_TYPES), inline=True),
                 )
             )
         if table_type:
@@ -499,7 +499,7 @@ class SnowflakeIntrospectionMixin:
                     InPredicate(
                         self,
                         self._catalog_column("TABLE_TYPE"),
-                        Literal(self, list(spellings)),
+                        Parameter(self, list(spellings)),
                     )
                 )
             else:
@@ -563,13 +563,13 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("TABLE_SCHEMA"),
-                    Literal(self, schema),
+                    Parameter(self, schema),
                 ),
                 ComparisonPredicate(
                     self,
                     "eq",
                     self._catalog_column("TABLE_NAME"),
-                    Literal(self, table_name),
+                    Parameter(self, table_name),
                 ),
                 # A view is not a table and has no neutral table kind; the
                 # two view spellings are dropped so a view name answers with
@@ -577,7 +577,7 @@ class SnowflakeIntrospectionMixin:
                 ~InPredicate(
                     self,
                     self._catalog_column("TABLE_TYPE"),
-                    Literal(self, list(SNOWFLAKE_VIEW_TYPES), inline=True),
+                    Parameter(self, list(SNOWFLAKE_VIEW_TYPES), inline=True),
                 ),
             ],
         )
@@ -634,13 +634,13 @@ class SnowflakeIntrospectionMixin:
 
         conditions = [
             ComparisonPredicate(
-                self, "eq", self._catalog_column(name_column), Literal(self, name)
+                self, "eq", self._catalog_column(name_column), Parameter(self, name)
             )
         ]
         if schema_column is not None:
             conditions.append(
                 ComparisonPredicate(
-                    self, "eq", self._catalog_column(schema_column), Literal(self, schema)
+                    self, "eq", self._catalog_column(schema_column), Parameter(self, schema)
                 )
             )
         if kind is ItemKind.TABLE:
@@ -650,7 +650,7 @@ class SnowflakeIntrospectionMixin:
                 ~InPredicate(
                     self,
                     self._catalog_column("TABLE_TYPE"),
-                    Literal(self, list(SNOWFLAKE_VIEW_TYPES), inline=True),
+                    Parameter(self, list(SNOWFLAKE_VIEW_TYPES), inline=True),
                 )
             )
 
@@ -711,13 +711,13 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("TABLE_SCHEMA"),
-                    Literal(self, schema),
+                    Parameter(self, schema),
                 ),
                 ComparisonPredicate(
                     self,
                     "eq",
                     self._catalog_column("TABLE_NAME"),
-                    Literal(self, table_name),
+                    Parameter(self, table_name),
                 ),
             ],
             [self._catalog_column("ORDINAL_POSITION")],
@@ -771,20 +771,20 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("TABLE_SCHEMA", "tc"),
-                    Literal(self, schema),
+                    Parameter(self, schema),
                 ),
                 ComparisonPredicate(
                     self,
                     "eq",
                     self._catalog_column("TABLE_NAME", "tc"),
-                    Literal(self, table_name),
+                    Parameter(self, table_name),
                 ),
                 # Inline: the two constraint names are the statement's own
                 # vocabulary, not a caller's value.
                 InPredicate(
                     self,
                     self._catalog_column("CONSTRAINT_TYPE", "tc"),
-                    Literal(self, ["PRIMARY KEY", "UNIQUE"], inline=True),
+                    Parameter(self, ["PRIMARY KEY", "UNIQUE"], inline=True),
                 ),
             ],
             [
@@ -876,13 +876,13 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("CONSTRAINT_SCHEMA", "rc"),
-                    Literal(self, schema),
+                    Parameter(self, schema),
                 ),
                 ComparisonPredicate(
                     self,
                     "eq",
                     self._catalog_column("TABLE_NAME", "kcu"),
-                    Literal(self, table_name),
+                    Parameter(self, table_name),
                 ),
             ],
             [
@@ -902,7 +902,7 @@ class SnowflakeIntrospectionMixin:
                 self,
                 "eq",
                 self._catalog_column("TABLE_SCHEMA"),
-                Literal(self, schema),
+                Parameter(self, schema),
             )
         ]
         if not include_system:
@@ -911,7 +911,7 @@ class SnowflakeIntrospectionMixin:
                     self,
                     LikeOperator.NOT_LIKE,
                     self._catalog_column("TABLE_SCHEMA"),
-                    Literal(self, "information_schema", inline=True),
+                    Parameter(self, "information_schema", inline=True),
                 )
             )
 
@@ -946,13 +946,13 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("TABLE_SCHEMA"),
-                    Literal(self, schema),
+                    Parameter(self, schema),
                 ),
                 ComparisonPredicate(
                     self,
                     "eq",
                     self._catalog_column("TABLE_NAME"),
-                    Literal(self, view_name),
+                    Parameter(self, view_name),
                 ),
             ],
         )
@@ -966,14 +966,14 @@ class SnowflakeIntrospectionMixin:
         # read the concatenated form produced.
         return QueryStatement(
             self,
-            select=[Literal(self, 1, inline=True)],
+            select=[Parameter(self, 1, inline=True)],
             where=WhereClause(
                 self,
                 ComparisonPredicate(
                     self,
                     "eq",
-                    Literal(self, 1, inline=True),
-                    Literal(self, 0, inline=True),
+                    Parameter(self, 1, inline=True),
+                    Parameter(self, 0, inline=True),
                 ),
             ),
         ).to_sql()
@@ -1058,7 +1058,7 @@ class SnowflakeIntrospectionMixin:
     def _profile_label(self, text: Optional[str], alias: str) -> CastExpression:
         """A constant label as a named select-list entry.
 
-        ``Literal`` is deliberately unaliasable -- a value has nothing to name
+        ``Parameter`` is deliberately unaliasable -- a value has nothing to name
         -- so the constant is cast to text, which is the smallest node that
         produces a named result. The cast is not there for its type: it is
         there so the label can be called ``COLUMN_NAME`` or ``SOURCE``, which
@@ -1071,7 +1071,7 @@ class SnowflakeIntrospectionMixin:
         choice would silently truncate the name it carries.
         """
         return CastExpression(
-            self, Literal(self, text, inline=True), VarCharType(self), alias=alias
+            self, Parameter(self, text, inline=True), VarCharType(self), alias=alias
         )
 
     def _profile_arm(self, table_name: str, schema: Optional[str], column_name: str):
@@ -1100,10 +1100,10 @@ class SnowflakeIntrospectionMixin:
                         cases=[
                             (
                                 IsNullPredicate(self, Column(self, column_name)),
-                                Literal(self, 1, inline=True),
+                                Parameter(self, 1, inline=True),
                             )
                         ],
-                        else_result=Literal(self, 0, inline=True),
+                        else_result=Parameter(self, 0, inline=True),
                     ),
                 ).as_("NULL_COUNT"),
                 CountFunction(self, Column(self, column_name), distinct=True).as_("DISTINCT_COUNT"),
@@ -1168,8 +1168,8 @@ class SnowflakeIntrospectionMixin:
                     ComparisonPredicate(
                         self,
                         "eq",
-                        Literal(self, 0, inline=True),
-                        Literal(self, 1, inline=True),
+                        Parameter(self, 0, inline=True),
+                        Parameter(self, 1, inline=True),
                     ),
                 ),
             ).to_sql()
@@ -1281,7 +1281,7 @@ class SnowflakeIntrospectionMixin:
                         self,
                         "NULLIF",
                         CountFunction(self, column, distinct=True),
-                        Literal(self, 0, inline=True),
+                        Parameter(self, 0, inline=True),
                     )
                 ],
                 from_=source,
@@ -1564,7 +1564,7 @@ class SnowflakeIntrospectionMixin:
                 self,
                 "eq",
                 self._catalog_column("TABLE_NAME", "m"),
-                Literal(self, expr.table_name),
+                Parameter(self, expr.table_name),
             ),
             IsNullPredicate(self, self._catalog_column("TABLE_DROPPED", "m")),
         ]
@@ -1574,7 +1574,7 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("TABLE_SCHEMA", "m"),
-                    Literal(self, expr.schema),
+                    Parameter(self, expr.schema),
                 )
             )
         source = JoinClause(
@@ -1719,7 +1719,7 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("FUNCTION_SCHEMA"),
-                    Literal(self, expr.schema or ""),
+                    Parameter(self, expr.schema or ""),
                 )
             ],
             [
@@ -1776,7 +1776,7 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("PROCEDURE_SCHEMA"),
-                    Literal(self, expr.schema or ""),
+                    Parameter(self, expr.schema or ""),
                 )
             ],
             [
@@ -1831,7 +1831,7 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("SEQUENCE_SCHEMA"),
-                    Literal(self, expr.schema or ""),
+                    Parameter(self, expr.schema or ""),
                 )
             ],
             [self._catalog_column("SEQUENCE_NAME")],
@@ -1867,7 +1867,7 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("STAGE_SCHEMA"),
-                    Literal(self, expr.schema or ""),
+                    Parameter(self, expr.schema or ""),
                 )
             ],
             [self._catalog_column("STAGE_NAME")],
@@ -1918,7 +1918,7 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("FILE_FORMAT_SCHEMA"),
-                    Literal(self, expr.schema or ""),
+                    Parameter(self, expr.schema or ""),
                 )
             ],
             [self._catalog_column("FILE_FORMAT_NAME")],
@@ -1957,7 +1957,7 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("PIPE_SCHEMA"),
-                    Literal(self, expr.schema or ""),
+                    Parameter(self, expr.schema or ""),
                 )
             ],
             [self._catalog_column("PIPE_NAME")],

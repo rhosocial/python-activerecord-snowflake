@@ -18,8 +18,8 @@ from rhosocial.activerecord.backend.expression import (
     CreateTableFromTemplateStatement,
     CreateTableOptions,
     CreateTableStatement,
+    Parameter,
     QueryStatement,
-    Literal,
 )
 from rhosocial.activerecord.backend.expression.objects import Table
 
@@ -62,7 +62,7 @@ class TestSnowflakeCreateTableFamily:
         assert params == ()
 
     def test_create_table_using_template(self, dialect):
-        template = QueryStatement(dialect, select=[Literal(dialect, 1)])
+        template = QueryStatement(dialect, select=[Parameter(dialect, 1)])
         sql, params = CreateTableFromTemplateStatement(
             dialect, Table(dialect, "t"), template
         ).to_sql()

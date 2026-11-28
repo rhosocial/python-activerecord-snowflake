@@ -10,7 +10,7 @@ except ImportError:
 import pytest
 
 from rhosocial.activerecord.backend.expression.core import Column
-from rhosocial.activerecord.backend.expression import ComparisonPredicate, Literal
+from rhosocial.activerecord.backend.expression import ComparisonPredicate, Parameter
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnCheckConstraint,
     ColumnDefinition,
@@ -27,7 +27,6 @@ from rhosocial.activerecord.backend.expression.statements import (
 )
 from rhosocial.activerecord.backend.expression.statements.ddl_partition import (
     PartitionByRangeClause,
-    PartitionClause,
 )
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
 from rhosocial.activerecord.backend.impl.snowflake.expression import (
@@ -62,7 +61,7 @@ UNIQUE_CONSTRAINT = UseConstraint(
     name="uq_value",
 )
 CHECK_CONDITION = ComparisonPredicate(
-    None, "=", Column(None, "physical_value"), Literal(None, "active")
+    None, "=", Column(None, "physical_value"), Parameter(None, "active")
 )
 CHECK_CONSTRAINT = UseConstraint(
     ColumnCheckConstraint,
@@ -105,7 +104,7 @@ TABLE_CONSTRAINT_TWO = TableConstraint(
     branch=TableCheckConstraint(
         None,
         ComparisonPredicate(
-            None, "=", Column(None, "physical_value"), Literal(None, "active")
+            None, "=", Column(None, "physical_value"), Parameter(None, "active")
         ),
     ),
     name="ck_physical_quantity",
@@ -138,7 +137,7 @@ COMPOSITE_CONSTRAINT = TableConstraint(
     branch=TableCheckConstraint(
         None,
         ComparisonPredicate(
-            None, "=", Column(None, "tenant_id"), Literal(None, "active")
+            None, "=", Column(None, "tenant_id"), Parameter(None, "active")
         ),
     ),
     name="ck_composite",

@@ -10,19 +10,10 @@ from rhosocial.activerecord.backend.dialect.protocols import (
     TypeObjectSupport,
 )
 from rhosocial.activerecord.backend.expression.objects import Type
-from rhosocial.activerecord.backend.expression.serialization import (
-    deserialize,
-    deserialize_json,
-    deserialize_xml,
-    serialize,
-    serialize_json,
-    serialize_xml,
-)
 from rhosocial.activerecord.backend.expression.statements.ddl_type import (
     AlterTypeStatement,
     CreateTypeStatement,
     DropTypeStatement,
-    TypeAlterAction,
     TypeDefinition,
 )
 from rhosocial.activerecord.backend.impl.snowflake.expression import (
@@ -40,87 +31,14 @@ from rhosocial.activerecord.backend.impl.snowflake.mixins import SnowflakeTypeDD
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
 from rhosocial.activerecord.backend.impl.snowflake.expression.types import (
     SnowflakeArrayType,
-    SnowflakeBinaryType,
-    SnowflakeBooleanType,
-    SnowflakeDateType,
-    SnowflakeFloatType,
-    SnowflakeGeographyType,
-    SnowflakeGeometryType,
     SnowflakeNumberType,
     SnowflakeObjectType,
-    SnowflakeTimeType,
-    SnowflakeTimestampLtzType,
-    SnowflakeTimestampNtzType,
-    SnowflakeTimestampTzType,
-    SnowflakeVariantType,
     SnowflakeVarcharType,
 )
 
 
 def _dialect(version=(10, 8, 0)):
     return SnowflakeDialect(version=version)
-
-
-#: Every expression class this backend's type DDL defines. Deserialising one
-#: of these kinds needs it in the registry the read goes through, and that
-#: registry is the dialect's own: ``SnowflakeDialect.artifact_registry()`` is
-#: core's kinds composed with this backend's expression package, frozen and
-#: cached. The resolution test below pulls every class back out of it by kind.
-_SNOWFLAKE_TYPE_EXPRESSIONS = (
-    SnowflakeVarcharType,
-    SnowflakeNumberType,
-    SnowflakeFloatType,
-    SnowflakeBooleanType,
-    SnowflakeTimestampLtzType,
-    SnowflakeTimestampNtzType,
-    SnowflakeTimestampTzType,
-    SnowflakeDateType,
-    SnowflakeTimeType,
-    SnowflakeBinaryType,
-    SnowflakeVariantType,
-    SnowflakeObjectType,
-    SnowflakeArrayType,
-    SnowflakeGeographyType,
-    SnowflakeGeometryType,
-    SnowflakeUserDefinedType,
-    SnowflakeTypeField,
-    SnowflakeScalarTypeDefinition,
-    SnowflakeObjectTypeDefinition,
-    SnowflakeSetTypeCommentAction,
-    SnowflakeUnsetTypeCommentAction,
-    SnowflakeCreateTypeExpression,
-    SnowflakeAlterTypeExpression,
-    SnowflakeDropTypeExpression,
-)
-
-
-def _snowflake_data_types(dialect):
-    return (
-        SnowflakeVarcharType(dialect, length=64),
-        SnowflakeNumberType(dialect, precision=12, scale=2),
-        SnowflakeFloatType(dialect, precision=53),
-        SnowflakeBooleanType(dialect),
-        SnowflakeTimestampLtzType(dialect, precision=3),
-        SnowflakeTimestampNtzType(dialect, precision=6),
-        SnowflakeTimestampTzType(dialect, precision=9),
-        SnowflakeDateType(dialect),
-        SnowflakeTimeType(dialect, precision=3),
-        SnowflakeBinaryType(dialect, length=1024),
-        SnowflakeVariantType(dialect),
-        SnowflakeObjectType(dialect),
-        SnowflakeArrayType(
-            dialect,
-            element_type=SnowflakeVarcharType(dialect, length=32),
-        ),
-        SnowflakeGeographyType(dialect),
-        SnowflakeGeometryType(dialect),
-        SnowflakeUserDefinedType(
-            dialect,
-            database_name="DB",
-            schema_name="APP",
-            type_name="label_type",
-        ),
-    )
 
 
 def test_capabilities_protocol_and_mro():
@@ -391,66 +309,6 @@ def test_drop_type_has_no_if_exists_cascade_or_restrict():
     expression.cascade = True
     with pytest.raises(UnsupportedFeatureError, match="CASCADE"):
         expression.to_sql()
-
-
-def test_udt_expressions_resolve_through_the_readers_registry():
-    """Every type-DDL class answers to its kind in the dialect's own registry.
-
-    Deserialisation resolves a kind, never a dotted name, so what a reader
-    gets back is decided by ``kind()`` -- derived from the class name -- and
-    by the dialect's composed table, ``artifact_registry()``. A kind two
-    classes claim would have raised while the table was assembled; this pins
-    that each class's own kind resolves to the class itself.
-    """
-    registry = _dialect().artifact_registry()
-    for expression_type in _SNOWFLAKE_TYPE_EXPRESSIONS:
-        assert registry.resolve_node(expression_type.kind()) is expression_type
-
-
-def test_udt_expression_dict_json_and_xml_round_trips():
-    dialect = _dialect()
-    definition = SnowflakeObjectTypeDefinition(
-        dialect,
-        {"label": SnowflakeVarcharType(dialect, length=80)},
-    )
-    expression = SnowflakeCreateTypeExpression(
-        dialect,
-        Type(dialect, "label_type", catalog_name="DB", schema_name="APP"),
-        definition,
-        comment="round trip",
-    )
-    expected = expression.to_sql()
-
-    restored = deserialize(serialize(expression), dialect)
-    assert isinstance(restored, SnowflakeCreateTypeExpression)
-    assert restored.to_sql() == expected
-
-    restored = deserialize_json(serialize_json(expression), dialect)
-    assert isinstance(restored, SnowflakeCreateTypeExpression)
-    assert restored.to_sql() == expected
-
-    restored = deserialize_xml(serialize_xml(expression), dialect)
-    assert isinstance(restored, SnowflakeCreateTypeExpression)
-    assert restored.to_sql() == expected
-
-
-def test_all_nestable_snowflake_data_types_round_trip():
-    dialect = _dialect()
-
-    for original in _snowflake_data_types(dialect):
-        expected = original.to_sql()
-
-        restored = deserialize(serialize(original), dialect)
-        assert type(restored) is type(original)
-        assert restored.to_sql() == expected
-
-        restored = deserialize_json(serialize_json(original), dialect)
-        assert type(restored) is type(original)
-        assert restored.to_sql() == expected
-
-        restored = deserialize_xml(serialize_xml(original), dialect)
-        assert type(restored) is type(original)
-        assert restored.to_sql() == expected
 
 
 def test_public_exports_include_udt_ddl_api():

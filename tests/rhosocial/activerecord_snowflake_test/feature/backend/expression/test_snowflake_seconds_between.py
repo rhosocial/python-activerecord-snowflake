@@ -20,7 +20,7 @@ that the SQL says what it must for those values to come out right.
 
 from rhosocial.activerecord.backend.expression import (
     Column,
-    Literal,
+    Parameter,
     TimestampColumn,
     seconds_between,
 )
@@ -96,8 +96,8 @@ class TestSecondsBetweenRendering:
     def test_alias_does_not_disturb_bind_order(self, dialect):
         expr = seconds_between(
             dialect,
-            Literal(dialect, "2026-01-01 00:00:00"),
-            Literal(dialect, "2026-01-01 00:00:05"),
+            Parameter(dialect, "2026-01-01 00:00:00"),
+            Parameter(dialect, "2026-01-01 00:00:05"),
         ).as_("elapsed")
         sql, params = expr.to_sql()
         assert sql == (
@@ -110,20 +110,20 @@ class TestSecondsBetweenBindOrder:
     """Bind parameters follow the placeholders, not the constructor."""
 
     def test_params_follow_the_sql_placeholders(self, dialect):
-        start = Literal(dialect, "start_value")
-        end = Literal(dialect, "end_value")
+        start = Parameter(dialect, "start_value")
+        end = Parameter(dialect, "end_value")
         sql, params = seconds_between(dialect, start, end).to_sql()
         assert sql == "DATEDIFF(MILLISECOND, %s, %s) / 1000.0"
         assert len(params) == sql.count("%s")
         assert params == ("start_value", "end_value")
 
     def test_distinct_values_prove_the_order(self, dialect):
-        """A swap of the two literals must change the two parameters."""
+        """A swap of the two parameters must change the two bound values."""
         forward_sql, forward_params = seconds_between(
-            dialect, Literal(dialect, "first"), Literal(dialect, "second")
+            dialect, Parameter(dialect, "first"), Parameter(dialect, "second")
         ).to_sql()
         reverse_sql, reverse_params = seconds_between(
-            dialect, Literal(dialect, "second"), Literal(dialect, "first")
+            dialect, Parameter(dialect, "second"), Parameter(dialect, "first")
         ).to_sql()
         assert forward_sql == reverse_sql
         assert forward_params == ("first", "second")

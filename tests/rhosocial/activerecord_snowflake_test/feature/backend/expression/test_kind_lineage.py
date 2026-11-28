@@ -42,7 +42,7 @@ import pytest
 
 from rhosocial.activerecord.backend.dialect.base import SQLDialectBase
 from rhosocial.activerecord.backend.expression.bases import BaseExpression
-from rhosocial.activerecord.backend.expression.core import Literal
+from rhosocial.activerecord.backend.expression.core import Parameter
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
 
 CORE_EXPR_PKG = "rhosocial.activerecord.backend.expression"
@@ -105,7 +105,7 @@ def core_kinds():
     """kind -> class name for everything core ships, minus the one value node."""
     kinds = {}
     for cls, fqn in _classes(CORE_EXPR_PKG).items():
-        if issubclass(cls, Literal):
+        if issubclass(cls, Parameter):
             continue  # one class carries every value kind
         kinds[cls.kind()] = fqn
     return kinds

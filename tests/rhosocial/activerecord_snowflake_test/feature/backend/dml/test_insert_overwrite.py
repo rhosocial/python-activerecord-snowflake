@@ -9,7 +9,7 @@ import pytest
 from rhosocial.activerecord.backend.expression import (
     Column,
     InsertStatement,
-    Literal,
+    Parameter,
     QueryStatement,
     SelectSource,
     ValuesSource,
@@ -84,12 +84,12 @@ class TestSnowflakeInsertOverwrite:
     def test_insert_overwrite_values_source(self, dialect):
         values = [
             [
-                Literal(dialect, 1),
-                Literal(dialect, "a"),
+                Parameter(dialect, 1),
+                Parameter(dialect, "a"),
             ],
             [
-                Literal(dialect, 2),
-                Literal(dialect, "b"),
+                Parameter(dialect, 2),
+                Parameter(dialect, "b"),
             ],
         ]
         expr = SnowflakeInsertExpression(
@@ -112,7 +112,7 @@ class TestBareHostValueCellsBindThroughDelegation:
     ``SnowflakeDMLMixin.format_insert_statement`` delegates both of its paths
     to the core renderer -- the plain path outright, the overwrite path by
     rewriting the prefix of what the core renderer produced. A bare scalar
-    cell must therefore bind behind %s exactly as a ``Literal`` cell does, on
+    cell must therefore bind behind %s exactly as a ``Parameter`` cell does, on
     both paths, without the prefix rewrite disturbing the parameters.
     """
 
@@ -142,7 +142,7 @@ class TestBareHostValueCellsBindThroughDelegation:
         expr = InsertStatement(
             dialect,
             into=Table(dialect, "t"),
-            source=ValuesSource(dialect, [[Literal(dialect, 3), "c"]]),
+            source=ValuesSource(dialect, [[Parameter(dialect, 3), "c"]]),
         )
         sql, params = expr.to_sql()
         assert sql == 'INSERT INTO "t"  VALUES (%s, %s)'

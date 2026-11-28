@@ -33,7 +33,7 @@ reference page and asserted as renderings, never as measurements.
 import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.core import Literal
+from rhosocial.activerecord.backend.expression.core import Parameter
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import (
     AlterTableStatement,
@@ -136,7 +136,7 @@ class TestRefusedRequests:
     @pytest.mark.parametrize(
         "factory",
         [
-            lambda dialect: Literal(dialect, 5, inline=True),
+            lambda dialect: Parameter(dialect, 5, inline=True),
             lambda dialect: "5",
             lambda dialect: None,
             lambda dialect: SnowflakeNextvalExpression(

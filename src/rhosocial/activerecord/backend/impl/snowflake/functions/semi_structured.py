@@ -21,8 +21,8 @@ def _to_expr(dialect: "SQLDialectBase", expr: Union[str, "bases.BaseExpression"]
     return core.Column(dialect, expr)
 
 
-def _literal(dialect: "SQLDialectBase", value) -> "core.Literal":
-    return core.Literal(dialect, value)
+def _parameter(dialect: "SQLDialectBase", value) -> "core.Parameter":
+    return core.Parameter(dialect, value)
 
 
 # ========== ARRAY Functions ==========
@@ -64,7 +64,7 @@ def array_insert(
 
     Inserts an element into an ARRAY at a specified position.
     """
-    idx = _literal(dialect, index) if not isinstance(index, bases.BaseExpression) else index
+    idx = _parameter(dialect, index) if not isinstance(index, bases.BaseExpression) else index
     return core.FunctionCall(
         dialect, "ARRAY_INSERT", _to_expr(dialect, array), idx, _to_expr(dialect, element)
     )
@@ -139,7 +139,7 @@ def object_construct(
     """
     args = []
     for key, value in kwargs.items():
-        args.append(_literal(dialect, key))
+        args.append(_parameter(dialect, key))
         args.append(_to_expr(dialect, value))
     return core.FunctionCall(dialect, "OBJECT_CONSTRUCT", *args)
 
@@ -166,7 +166,7 @@ def object_delete(
     """
     exprs = [_to_expr(dialect, obj)]
     for key in keys:
-        exprs.append(_literal(dialect, key))
+        exprs.append(_parameter(dialect, key))
     return core.FunctionCall(dialect, "OBJECT_DELETE", *exprs)
 
 
@@ -272,13 +272,13 @@ def flatten(
     exprs = [_to_expr(dialect, input_expr)]
     kwargs_list = []
     if path is not None:
-        kwargs_list.append((_literal(dialect, "PATH"), _literal(dialect, path)))
+        kwargs_list.append((_parameter(dialect, "PATH"), _parameter(dialect, path)))
     if outer:
-        kwargs_list.append((_literal(dialect, "OUTER"), _literal(dialect, True)))
+        kwargs_list.append((_parameter(dialect, "OUTER"), _parameter(dialect, True)))
     if recursive:
-        kwargs_list.append((_literal(dialect, "RECURSIVE"), _literal(dialect, True)))
+        kwargs_list.append((_parameter(dialect, "RECURSIVE"), _parameter(dialect, True)))
     if mode != "BOTH":
-        kwargs_list.append((_literal(dialect, "MODE"), _literal(dialect, mode)))
+        kwargs_list.append((_parameter(dialect, "MODE"), _parameter(dialect, mode)))
     if kwargs_list:
         for k, v in kwargs_list:
             exprs.append(k)

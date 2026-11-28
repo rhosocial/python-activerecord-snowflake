@@ -16,9 +16,7 @@ Usage:
     )
     print(expr.to_sql())
 """
-from typing import Optional
-
-from rhosocial.activerecord.backend.expression.core import Column, Literal
+from rhosocial.activerecord.backend.expression.core import Column, Parameter
 from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
 from rhosocial.activerecord.backend.expression.statements.dql import QueryStatement
 from rhosocial.activerecord.backend.expression.statements.dml import MergeStatement, MergeAction, MergeActionType
@@ -44,7 +42,7 @@ def daily_sales_report(dialect, report_date: str):
             Column(dialect, 'rn'),
         ],
         from_='daily_sales',
-        where=ComparisonPredicate(dialect, '=', Column(dialect, 'sale_date'), Literal(dialect, report_date)),
+        where=ComparisonPredicate(dialect, '=', Column(dialect, 'sale_date'), Parameter(dialect, report_date)),
     )
 
 

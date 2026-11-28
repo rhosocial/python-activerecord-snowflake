@@ -452,15 +452,15 @@ class SnowflakeCapabilityMixin:
             elif isinstance(branch, ColumnNullableConstraint):
                 parts.append("NULL")
             elif isinstance(branch, ColumnDefaultConstraint) and branch.value is not None:
-                from rhosocial.activerecord.backend.expression.core import Literal
+                from rhosocial.activerecord.backend.expression.core import Parameter
 
                 # A DDL position accepts no bind parameters: the value has to
                 # be written into the statement text, escaped and quoted the
                 # way ``DEFAULT`` does everywhere else. Without ``inline=True``
                 # this renders ``DEFAULT %s`` and discards the parameters,
                 # which is an unexecutable column re-specification.
-                lit_sql, _ = Literal(self, branch.value, inline=True).to_sql()
-                parts.append(f"DEFAULT {lit_sql}")
+                value_sql, _ = Parameter(self, branch.value, inline=True).to_sql()
+                parts.append(f"DEFAULT {value_sql}")
         spec = " ".join(parts)
         return f"MODIFY COLUMN {self.format_identifier(col.name)} {spec}", ()
 

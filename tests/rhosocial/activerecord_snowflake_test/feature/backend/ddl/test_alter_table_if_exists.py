@@ -19,7 +19,7 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 from rhosocial.activerecord.backend.expression import (
     Column,
     ComparisonPredicate,
-    Literal,
+    Parameter,
     TableCheckConstraint,
     TableConstraint,
     TableForeignKeyConstraint,
@@ -257,7 +257,7 @@ class TestSnowflakeDropConstraintByKind:
 
     def test_declaration_only_check_is_refused_by_name(self, dialect):
         condition = ComparisonPredicate(
-            dialect, "=", Column(dialect, "age"), Literal(dialect, 0, inline=True)
+            dialect, "=", Column(dialect, "age"), Parameter(dialect, 0, inline=True)
         )
         declaration = TableConstraint(
             dialect, branch=TableCheckConstraint(dialect, condition)
@@ -270,7 +270,7 @@ class TestSnowflakeDropConstraintByKind:
 
     def test_check_with_a_name_renders_by_name(self, dialect):
         condition = ComparisonPredicate(
-            dialect, "=", Column(dialect, "age"), Literal(dialect, 0, inline=True)
+            dialect, "=", Column(dialect, "age"), Parameter(dialect, 0, inline=True)
         )
         declaration = TableConstraint(
             dialect, branch=TableCheckConstraint(dialect, condition), name="ck_age"

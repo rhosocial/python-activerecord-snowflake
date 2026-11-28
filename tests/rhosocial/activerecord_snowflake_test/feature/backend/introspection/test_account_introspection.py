@@ -8,7 +8,7 @@ passing test pins the statement and the parser, never the account's answer.
 The statements are built by the expression classes in
 ``rhosocial.activerecord.backend.impl.snowflake.expression.introspection`` and
 rendered by the dialect mixin, so each SQL expectation below is the output of a
-tree of ``Column`` / ``ComparisonPredicate`` / ``Literal`` / ``QueryStatement``
+tree of ``Column`` / ``ComparisonPredicate`` / ``Parameter`` / ``QueryStatement``
 nodes rather than of a text builder. Any statement that stops being built that
 way fails here as a text mismatch.
 

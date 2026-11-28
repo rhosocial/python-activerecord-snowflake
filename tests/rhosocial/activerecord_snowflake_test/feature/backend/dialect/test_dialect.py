@@ -50,8 +50,8 @@ class TestSnowflakeQualifyClauseAssembly:
         from rhosocial.activerecord.backend.expression import (
             Column,
             FunctionCall,
-            Literal,
             OrderByClause,
+            Parameter,
             QualifyClause,
             QueryStatement,
         )
@@ -63,7 +63,7 @@ class TestSnowflakeQualifyClauseAssembly:
             from_=Table(dialect, "users"),
             qualify=QualifyClause(
                 dialect,
-                FunctionCall(dialect, "ROW_NUMBER") <= Literal(dialect, 3),
+                FunctionCall(dialect, "ROW_NUMBER") <= Parameter(dialect, 3),
             ),
             order_by=OrderByClause(
                 dialect, expressions=[(Column(dialect, "id"), "ASC")]

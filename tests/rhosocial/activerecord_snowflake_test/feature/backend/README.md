@@ -7,7 +7,7 @@
 
 | 科目 | 状态 | 文件 | 备注 |
 |------|------|------|------|
-| core/ | ✅ 已有 | `test_clause_pair_guard.py`、`test_driver_error_mapping.py`、`test_execute_error_contract.py`、`test_generated_column_capabilities.py`、`test_identifier_quoting.py`、`test_introspection_data_profile.py`、`test_snowflake_constraint_switches.py`、`test_snowflake_database_ddl.py`、`test_snowflake_ddl_improvements.py` | 后端专属后端级测试（原位于 `backend/` 根下）；按「测试文件与子目录不得并存」规则收敛到 `core/`。`expression_roundtrip_harness.py` 留在 `backend/` 根，供 `expression/`、`types/` 以顶层模块名导入 |
+| core/ | ✅ 已有 | `test_clause_pair_guard.py`、`test_driver_error_mapping.py`、`test_execute_error_contract.py`、`test_generated_column_capabilities.py`、`test_identifier_quoting.py`、`test_introspection_data_profile.py`、`test_snowflake_constraint_switches.py`、`test_snowflake_database_ddl.py`、`test_snowflake_ddl_improvements.py` | 后端专属后端级测试（原位于 `backend/` 根下）；按「测试文件与子目录不得并存」规则收敛到 `core/` |
 | adapters/ | ✅ 已有 | `test_adapters.py` | VARIANT/ARRAY/Boolean/Decimal/Timestamp 适配器 |
 | backend/ | ✅ 已有 | `test_backend_mock.py`、`test_config.py` | mock 驱动测试；**缺** `test_error_handling.py`(+async)（§6 矩阵 F） |
 | cli/ | 🕳️ 空（README） | — | Tier-2 Fill（无 CLI 工具，暂不适用） |
@@ -15,7 +15,7 @@
 | ddl/ | ✅ 已有 | `test_alter_table_if_exists.py`、`test_create_table_expression_diff.py`、`test_table_modifier.py`、`test_object_kind_refused.py` | `test_object_kind_refused.py` 断言传错对象种类必须拒绝渲染 |
 | dialect/ | ✅ 已有 | `test_dialect.py`、`test_identifier_dynamic.py`、`test_namespace_rendering.py` | `test_namespace_rendering.py` 钉住「有 database 但不单独使用」的命名空间决定 |
 | dml/ | ✅ 已有 | `test_insert_overwrite.py` | **缺** `test_crud_backend.py`(+`_async`)、`test_execute_many.py`（§6 矩阵 F） |
-| expression/ | ✅ 已有 | `test_expression_signatures.py`、`test_expression_roundtrip_all.py` | 往返矩阵覆盖 core + snowflake 两个表达式包，无连接依赖 |
+| expression/ | ✅ 已有 | `test_expression_signatures.py`、`test_expression_dialect_free_render.py`、`test_kind_lineage.py`、`test_mixin_formatter_ownership.py`、`test_snowflake_literal_values.py`、`test_snowflake_nextval.py`、`test_snowflake_seconds_between.py`、`test_snowflake_wildcards.py` | 表达式构造/渲染、kind 谱系与 value 拼写，无连接依赖 |
 | extensions/ | ✅ 已有 | `test_file_format.py`、`test_routine.py`、`test_stream_task_pipe.py`、`test_undrop_clone_materialized_view.py`、`test_warehouse_stage_copy.py` | Snowflake 专属按 P8 归入 vendor 思路；对应 src `extensions/` |
 | functions/ | 🕳️ 空（README） | — | Tier-2 Fill |
 | introspection/ | ✅ 已有 | `test_introspection.py` | **缺** 规范拆分文件（tables/columns/indexes/…，Tier-2） |
