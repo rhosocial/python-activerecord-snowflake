@@ -15,8 +15,8 @@ class SnowflakeCollationMixin:
         """Snowflake supports expression-level COLLATE."""
         return True
 
-    def validate_collation_name(self, expr: "CollateFunction") -> str:
-        """Validate Snowflake collation specs and return their SQL representation."""
+    def validate_collation_name(self, expr: "CollateFunction") -> bool:
+        """One check: refuse schema-qualified specs and unknown collations."""
         # A schema-qualified collation is the one option the core node still
         # carries; Snowflake's collation specs are spec strings like 'en-ci'
         # and are never schema-qualified, so the option is refused rather than
@@ -24,6 +24,12 @@ class SnowflakeCollationMixin:
         # with this named parameter, so the refusal names it directly.
         if expr.schema:
             raise UnsupportedFeatureError(self.name, "COLLATE options: schema")
+        from ..collation import validate_snowflake_collation_name
+        validate_snowflake_collation_name(expr.collation_name, getattr(self, "version", None))
+        return True
+
+    def format_collation_name(self, expr: "CollateFunction") -> str:
+        """Spell the validated Snowflake collation spec as a quoted string."""
         from ..collation import validate_snowflake_collation_name
         spec = validate_snowflake_collation_name(expr.collation_name, getattr(self, "version", None))
         return f"'{self.escape_sql_string(spec)}'"
