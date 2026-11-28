@@ -89,7 +89,7 @@ class SnowflakeNamespaceMixin:
         """
         return True
 
-    def validate_catalog_name(self, expr: "SchemaObject") -> None:
+    def validate_catalog_name(self, expr: "SchemaObject") -> bool:
         """Accept or reject the database *expr* carries.
 
         Every object this dialect names is a *schema-level* object: Snowflake
@@ -113,3 +113,4 @@ class SnowflakeNamespaceMixin:
                 f"Snowflake renders {expr.catalog_name!r} only together with a "
                 f"schema; {type(expr).__name__} {expr.name!r} has no schema_name"
             )
+        return True
