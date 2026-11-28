@@ -17,7 +17,7 @@ Official Documentation:
 from typing import Protocol, Tuple, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..expression.ddl.stage import (
+    from ..expression.statements.ddl.stage import (
         SnowflakeAlterStageStatement,
         SnowflakeCopyIntoStatement,
         SnowflakeCreateStageStatement,

@@ -16,7 +16,7 @@ Official Documentation:
 from typing import Protocol, Tuple, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..expression.ddl.task import (
+    from ..expression.statements.ddl.task import (
         SnowflakeAlterTaskStatement,
         SnowflakeCreateTaskStatement,
         SnowflakeDropTaskStatement,

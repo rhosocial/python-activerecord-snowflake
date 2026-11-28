@@ -26,15 +26,15 @@ from rhosocial.activerecord.backend.expression import (
     SumFunction,
     WhereClause,
 )
-from rhosocial.activerecord.backend.expression.core import CastExpression
+from rhosocial.activerecord.backend.expression.functions import CastExpression
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.query_parts import JoinClause, JoinType
-from rhosocial.activerecord.backend.expression.sources.derived import DerivedTableSource
-from rhosocial.activerecord.backend.expression.sources.relation import NamedRelationRef
-from rhosocial.activerecord.backend.expression.types.string import VarCharType
+from rhosocial.activerecord.backend.expression.sources import DerivedTableSource
+from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
+from rhosocial.activerecord.backend.expression.types import VarCharType
 from rhosocial.activerecord.backend.introspection.types import ItemKind, ProfileSource
 
-from ..expression.introspection import (
+from ..expression.introspection.introspection import (
     SnowflakeDatabaseListQueryStatement,
     SnowflakeFileFormatListQueryStatement,
     SnowflakeFunctionListQueryStatement,
@@ -48,7 +48,7 @@ from ..expression.introspection import (
     SnowflakeTaskListQueryStatement,
     SnowflakeWarehouseListQueryStatement,
 )
-from ..expression.show import SnowflakeShowObjectType, SnowflakeShowStatement
+from ..expression.introspection.show import SnowflakeShowObjectType, SnowflakeShowStatement
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.introspection import (
@@ -66,7 +66,7 @@ if TYPE_CHECKING:
     )
     from rhosocial.activerecord.backend.introspection.types import IntrospectionScope
 
-    from ..expression.introspection import (
+    from ..expression.introspection.introspection import (
         SnowflakeObjectExistsQueryStatement,
         SnowflakeTableStateQueryStatement,
     )
@@ -93,7 +93,7 @@ class SnowflakeIntrospectionMixin:
     Snowflake does not support traditional indexes or triggers.
 
     Every formatter here builds a **tree**, not text. The projection is a list
-    of :class:`~rhosocial.activerecord.backend.expression.core.Column` nodes,
+    of :class:`~rhosocial.activerecord.backend.expression.column_types.column.Column` nodes,
     the filtering a conjunction of predicate nodes, and the whole question a
     :class:`~rhosocial.activerecord.backend.expression.statements.QueryStatement`
     that renders itself through the dialect. Nothing in this file writes a
@@ -1462,7 +1462,7 @@ class SnowflakeIntrospectionMixin:
         (https://docs.snowflake.com/en/sql-reference/account-usage) -- no object
         view for a warehouse in either schema. The documented access path is
         therefore the ``SHOW`` command, and
-        :class:`~...expression.show.SnowflakeShowStatement` renders it so the
+        :class:`~...expression.introspection.show.SnowflakeShowStatement` renders it so the
         ``SHOW`` spelling stays in one place.
 
         **Row shape.** ``SHOW`` is not a ``SELECT``: its output columns are
@@ -1972,7 +1972,7 @@ class SnowflakeIntrospectionMixin:
 
         The Information Schema view index lists no ``TASKS`` view, so this is
         the documented route. The ``SHOW`` statement renders the scope through
-        :class:`~...expression.show.SnowflakeShowStatement`; with no
+        :class:`~...expression.introspection.show.SnowflakeShowStatement`; with no
         configured schema it emits the bare command, whose documented default
         is the current database. With a schema it emits ``IN SCHEMA`` so the
         listing matches the schema the other families read.
@@ -1981,7 +1981,7 @@ class SnowflakeIntrospectionMixin:
         privilege-filtered, both of which are recorded where the parser reads
         the rows.
         """
-        from ..expression.show import SnowflakeShowObjectType, SnowflakeShowScope
+        from ..expression.introspection.show import SnowflakeShowObjectType, SnowflakeShowScope
 
         return SnowflakeShowStatement(
             self,
@@ -2002,7 +2002,7 @@ class SnowflakeIntrospectionMixin:
         are lowercase, and ``STALE`` / ``STALE_AFTER`` are the columns a caller
         watches to know whether the stream can still be read.
         """
-        from ..expression.show import SnowflakeShowObjectType, SnowflakeShowScope
+        from ..expression.introspection.show import SnowflakeShowObjectType, SnowflakeShowScope
 
         return SnowflakeShowStatement(
             self,

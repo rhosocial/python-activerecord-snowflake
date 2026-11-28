@@ -14,15 +14,15 @@ These formatters are independently callable; the generic core
 from typing import Tuple, TYPE_CHECKING, Union
 
 if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression.statements.ddl_table import (
+    from rhosocial.activerecord.backend.expression.statements import (
         CreateTableOptions,
     )
 
-    from ..expression.partition import (
+    from ..expression.query_parts.partition import (
         SnowflakeAlterTableClusteringStatement,
         SnowflakeClusterByClause,
     )
-    from ..expression.table_options import SnowflakeCreateTableOptions
+    from ..expression.statements.table_options import SnowflakeCreateTableOptions
 
 
 class SnowflakeTableModifierMixin:
@@ -144,7 +144,7 @@ class SnowflakeTableModifierMixin:
         from rhosocial.activerecord.backend.dialect.exceptions import (
             UnsupportedFeatureError,
         )
-        from ..expression.table_options import SnowflakeCreateTableOptions
+        from ..expression.statements.table_options import SnowflakeCreateTableOptions
 
         base_sql, params = super().format_create_table_options(expr)
         parts = [base_sql] if base_sql else []

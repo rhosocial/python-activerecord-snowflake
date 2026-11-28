@@ -24,7 +24,7 @@ method; the Snowflake-only filter is written once per method, so a change to one
 position cannot move the other.
 
 **No capability probe sits behind the filter, and that is deliberate.**  The
-nodes that carry it (``impl/snowflake/expression/wildcard.py``) exist only in
+nodes that carry it (``impl/snowflake/expression/value_types/wildcard.py``) exist only in
 this backend, so there is no dialect that has the node and lacks the spelling --
 a probe would answer a question nobody can ask, and registering one in a
 protocol would add public surface for it.  What is gated by a probe is the
@@ -39,12 +39,12 @@ measured.
 
 from typing import Tuple, Union
 
-from rhosocial.activerecord.backend.expression.core import (
+from rhosocial.activerecord.backend.expression.value_types import (
     AllColumnsWildcard,
     RowCountWildcard,
 )
 
-from ..expression.wildcard import (
+from ..expression.value_types.wildcard import (
     SnowflakeAllColumnsWildcard,
     SnowflakeRowCountWildcard,
 )

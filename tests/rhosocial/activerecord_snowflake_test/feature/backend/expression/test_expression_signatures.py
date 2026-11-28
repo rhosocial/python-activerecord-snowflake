@@ -7,20 +7,20 @@ expected SQL when passed to the corresponding dialect format method.
 import pytest
 
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
-from rhosocial.activerecord.backend.impl.snowflake.expression.ddl.warehouse import (
+from rhosocial.activerecord.backend.impl.snowflake.expression.statements.ddl.warehouse import (
     SnowflakeCreateWarehouseStatement,
     SnowflakeAlterWarehouseStatement,
     SnowflakeAlterWarehouseMode,
     SnowflakeDropWarehouseStatement,
 )
-from rhosocial.activerecord.backend.impl.snowflake.expression.ddl.warehouse_options import (
+from rhosocial.activerecord.backend.impl.snowflake.expression.statements.ddl.warehouse_options import (
     SnowflakeWarehouseOptionsExpression,
 )
-from rhosocial.activerecord.backend.impl.snowflake.expression.variant import (
+from rhosocial.activerecord.backend.impl.snowflake.expression.functions.variant import (
     SnowflakeVariantPathAccessExpression,
     SnowflakeVariantCastExpression,
 )
-from rhosocial.activerecord.backend.impl.snowflake.expression.ddl.undrop import (
+from rhosocial.activerecord.backend.impl.snowflake.expression.statements.ddl.undrop import (
     SnowflakeUndropStatement,
     SnowflakeUndropObjectType,
 )

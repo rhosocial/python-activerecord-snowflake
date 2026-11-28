@@ -22,7 +22,7 @@ from rhosocial.activerecord.backend.impl.snowflake.cli.introspect import (
     INTROSPECT_TYPES,
 )
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
-from rhosocial.activerecord.backend.impl.snowflake.expression.introspection import (
+from rhosocial.activerecord.backend.impl.snowflake.expression.introspection.introspection import (
     SnowflakeObjectExistsQueryStatement,
     SnowflakeTableStateQueryStatement,
 )

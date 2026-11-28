@@ -6,10 +6,10 @@ from typing import Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.expression.objects import Database
 
-from ..expression.database import SnowflakeCreateDatabaseExpression
+from ..expression.statements.database import SnowflakeCreateDatabaseExpression
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.statements.ddl_database import (
+    from rhosocial.activerecord.backend.expression.statements import (
         AlterDatabaseStatement,
         CreateDatabaseStatement,
         DropDatabaseStatement,
@@ -135,7 +135,7 @@ class SnowflakeDatabaseMixin:
     def format_alter_database_statement(
         self, expr: AlterDatabaseStatement
     ) -> Tuple[str, tuple]:
-        from rhosocial.activerecord.backend.expression.statements.ddl_database import AlterDatabaseAction
+        from rhosocial.activerecord.backend.expression.statements import AlterDatabaseAction
         if not isinstance(expr.database, Database):
             raise TypeError(
                 f"{type(expr).__name__}.database must be a Database, "

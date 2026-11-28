@@ -13,7 +13,7 @@ Official Documentation:
 from typing import Protocol, Tuple, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..expression.pivot import (
+    from ..expression.operators.pivot import (
         SnowflakePivotExpression,
         SnowflakeUnpivotExpression,
     )

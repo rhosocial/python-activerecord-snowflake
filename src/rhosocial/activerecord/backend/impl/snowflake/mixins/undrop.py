@@ -4,7 +4,7 @@
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..expression.ddl.undrop import SnowflakeUndropStatement
+    from ..expression.statements.ddl.undrop import SnowflakeUndropStatement
 
 
 class SnowflakeUndropMixin:

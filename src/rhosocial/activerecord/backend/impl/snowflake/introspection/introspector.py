@@ -64,7 +64,7 @@ from rhosocial.activerecord.backend.introspection.types import (
     TableState,
 )
 
-from ..expression.introspection import (
+from ..expression.introspection.introspection import (
     SnowflakeDatabaseListQueryStatement,
     SnowflakeFileFormatListQueryStatement,
     SnowflakeFunctionListQueryStatement,
@@ -1031,7 +1031,7 @@ class SnowflakeIntrospectorMixin(IntrospectorMixin):
     #: "STRING, TEXT, VARCHAR2, NVARCHAR, NVARCHAR2, CHAR VARYING, NCHAR
     #: VARYING -- Synonymous with VARCHAR."  A *sized* ``TEXT(50)`` column is
     #: therefore a 50-character variable-length string, and it is parsed as one;
-    #: a bare ``TEXT`` stays :class:`~...expression.types.TextType`, because the
+    #: a bare ``TEXT`` stays :class:`~...expression.types.types.TextType`, because the
     #: bare form genuinely is the unbounded concept.  See
     #: :class:`~.type_parser.SnowflakeTypeParser`.
     _SNOW_WIDTH_COLUMN = {

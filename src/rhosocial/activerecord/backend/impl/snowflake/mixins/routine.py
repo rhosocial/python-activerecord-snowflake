@@ -6,7 +6,7 @@ from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.suggestion.definitions import FunctionSuggestion
 
 if TYPE_CHECKING:
-    from ..expression.ddl.routine import (
+    from ..expression.statements.ddl.routine import (
         SnowflakeCreateFunctionStatement,
         SnowflakeCreateProcedureStatement,
         SnowflakeDropRoutineStatement,

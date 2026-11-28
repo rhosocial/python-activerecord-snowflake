@@ -19,44 +19,44 @@ from .types import (
     SnowflakeVarcharType,
     SnowflakeVariantType,
 )
-from .table_options import SnowflakeCreateTableOptions
-from .database import SnowflakeCreateDatabaseExpression
-from .dml import SnowflakeInsertExpression
-from .wildcard import (
+from .statements.table_options import SnowflakeCreateTableOptions
+from .statements.database import SnowflakeCreateDatabaseExpression
+from .statements.dml import SnowflakeInsertExpression
+from .value_types.wildcard import (
     SnowflakeAllColumnsWildcard,
     SnowflakeRowCountWildcard,
 )
-from .partition import (
+from .query_parts.partition import (
     SnowflakeAlterTableClusteringStatement,
     SnowflakeClusterByClause,
     SnowflakeExternalPartitionClause,
 )
-from .identifier import SnowflakeIdentifierExpression
-from .sample import (
+from .value_types.identifier import SnowflakeIdentifierExpression
+from .functions.sample import (
     SnowflakeSampleExpression,
     SnowflakeSampleForm,
     SnowflakeSamplingMethod,
 )
-from .pivot import (
+from .operators.pivot import (
     SnowflakePivotExpression,
     SnowflakeUnpivotExpression,
 )
-from .show import (
+from .introspection.show import (
     SnowflakeShowStatement,
     SnowflakeShowObjectType,
     SnowflakeShowScope,
 )
-from .introspection import (
+from .introspection.introspection import (
     SnowflakeDatabaseListQueryStatement,
     SnowflakeSchemaListQueryStatement,
     SnowflakeTableStorageMetricsQueryStatement,
     SnowflakeWarehouseListQueryStatement,
 )
-from .variant import (
+from .functions.variant import (
     SnowflakeVariantPathAccessExpression,
     SnowflakeVariantCastExpression,
 )
-from .ddl import (
+from .statements.ddl import (
     SnowflakeAlterWarehouseMode,
     SnowflakeCreateWarehouseStatement,
     SnowflakeAlterWarehouseStatement,

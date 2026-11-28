@@ -5,7 +5,7 @@ from enum import Enum
 from typing import Any, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..expression.ddl.file_format import (
+    from ..expression.statements.ddl.file_format import (
         SnowflakeAlterFileFormatStatement,
         SnowflakeCreateFileFormatStatement,
         SnowflakeDropFileFormatStatement,

@@ -9,7 +9,7 @@ except ImportError:
 
 import pytest
 
-from rhosocial.activerecord.backend.expression.core import Column
+from rhosocial.activerecord.backend.expression.column_types.column import Column
 from rhosocial.activerecord.backend.expression import ComparisonPredicate, Parameter
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnCheckConstraint,

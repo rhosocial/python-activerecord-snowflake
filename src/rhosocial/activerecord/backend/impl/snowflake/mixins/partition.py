@@ -27,7 +27,7 @@ from rhosocial.activerecord.backend.dialect.partition_capability import (
 )
 
 if TYPE_CHECKING:
-    from ..expression.partition import SnowflakeExternalPartitionClause
+    from ..expression.query_parts.partition import SnowflakeExternalPartitionClause
 
 
 class SnowflakePartitionMixin(PartitionMixin):

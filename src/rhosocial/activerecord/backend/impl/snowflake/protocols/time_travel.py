@@ -21,7 +21,7 @@ Official Documentation:
 from typing import Any, Protocol, Tuple, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.datetime import (
+    from rhosocial.activerecord.backend.expression.functions import (
         TemporalOptionsExpression,
     )
 

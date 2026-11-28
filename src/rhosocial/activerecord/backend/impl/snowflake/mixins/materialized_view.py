@@ -6,12 +6,12 @@ from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import MaterializedView
 
-from ..expression.ddl.materialized_view import (
+from ..expression.statements.ddl.materialized_view import (
     SnowflakeCreateMaterializedViewStatement,
 )
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.statements.ddl_view import (
+    from rhosocial.activerecord.backend.expression.statements import (
         CreateMaterializedViewStatement,
     )
 

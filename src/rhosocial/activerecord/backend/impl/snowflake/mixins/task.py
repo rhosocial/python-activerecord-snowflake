@@ -3,10 +3,10 @@
 
 from typing import Tuple, TYPE_CHECKING
 
-from ..expression.ddl.task import SnowflakeAlterTaskMode
+from ..expression.statements.ddl.task import SnowflakeAlterTaskMode
 
 if TYPE_CHECKING:
-    from ..expression.ddl.task import (
+    from ..expression.statements.ddl.task import (
         SnowflakeAlterTaskStatement,
         SnowflakeCreateTaskStatement,
         SnowflakeDropTaskStatement,

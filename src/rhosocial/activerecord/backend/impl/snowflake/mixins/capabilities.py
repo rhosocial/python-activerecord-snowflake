@@ -422,7 +422,7 @@ class SnowflakeCapabilityMixin:
 
     def alter_column_type_action(self, old_col, new_col):
         """Build the in-place type-change action (MODIFY COLUMN)."""
-        from rhosocial.activerecord.backend.expression.statements.ddl_alter import ModifyColumnAction
+        from rhosocial.activerecord.backend.expression.statements import ModifyColumnAction
 
         return ModifyColumnAction(self, column=new_col)
 
@@ -452,7 +452,9 @@ class SnowflakeCapabilityMixin:
             elif isinstance(branch, ColumnNullableConstraint):
                 parts.append("NULL")
             elif isinstance(branch, ColumnDefaultConstraint) and branch.value is not None:
-                from rhosocial.activerecord.backend.expression.core import Parameter
+                from rhosocial.activerecord.backend.expression.value_types import (
+                    Parameter,
+                )
 
                 # A DDL position accepts no bind parameters: the value has to
                 # be written into the statement text, escaped and quoted the

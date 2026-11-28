@@ -29,7 +29,7 @@ from rhosocial.activerecord.backend.impl.snowflake.expression import (
 )
 from rhosocial.activerecord.backend.impl.snowflake.mixins import SnowflakeTypeDDLMixin
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
-from rhosocial.activerecord.backend.impl.snowflake.expression.types import (
+from rhosocial.activerecord.backend.impl.snowflake.expression.types.types import (
     SnowflakeArrayType,
     SnowflakeNumberType,
     SnowflakeObjectType,

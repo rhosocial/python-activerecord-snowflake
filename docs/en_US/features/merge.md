@@ -20,7 +20,7 @@ relation, an `ON` predicate, and `when_matched` / `when_not_matched` actions of
 type `UPDATE` or `INSERT`:
 
 ```python
-from rhosocial.activerecord.backend.expression.core import Column
+from rhosocial.activerecord.backend.expression.column_types.column import Column
 from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
 from rhosocial.activerecord.backend.expression.statements.dml import (
     MergeAction, MergeActionType, MergeStatement,
@@ -59,7 +59,7 @@ Snowflake also supports `INSERT OVERWRITE`, exposed by `SnowflakeDMLMixin` and
 `supports_insert_overwrite()`:
 
 ```python
-from rhosocial.activerecord.backend.impl.snowflake.expression.dml import SnowflakeInsertExpression
+from rhosocial.activerecord.backend.impl.snowflake.expression.statements.dml import SnowflakeInsertExpression
 
 stmt = SnowflakeInsertExpression(dialect=dialect, ..., overwrite=True)
 # INSERT OVERWRITE INTO ...

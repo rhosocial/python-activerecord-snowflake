@@ -71,7 +71,7 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     ExtraDataTypeSuggestion,
     SubstituteAdviceSuggestion,
 )
-from ..expression.types import (
+from ..expression.types.types import (
     SnowflakeArrayType,
     SnowflakeGeometryType,
     SnowflakeTimestampNtzType,

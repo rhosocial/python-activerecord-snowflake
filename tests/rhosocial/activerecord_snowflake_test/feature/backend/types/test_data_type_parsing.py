@@ -289,7 +289,7 @@ class TestParseUuid:
         return SnowflakeDialect(version=(10, 2, 0))
 
     def test_parse_uuid(self, modern):
-        from rhosocial.activerecord.backend.impl.snowflake.expression.types import (
+        from rhosocial.activerecord.backend.impl.snowflake.expression.types.types import (
             SnowflakeUuidType,
         )
 
@@ -298,7 +298,7 @@ class TestParseUuid:
         assert not isinstance(parsed, CustomType)
 
     def test_parse_uuid_is_case_insensitive(self, modern):
-        from rhosocial.activerecord.backend.impl.snowflake.expression.types import (
+        from rhosocial.activerecord.backend.impl.snowflake.expression.types.types import (
             SnowflakeUuidType,
         )
 
@@ -318,7 +318,7 @@ class TestParseUuid:
         storage this dialect used to substitute holds 36 bytes of it.  Parsing the
         word back as ``VarCharType`` would make the differ blind to the difference.
         """
-        from rhosocial.activerecord.backend.impl.snowflake.expression.types import (
+        from rhosocial.activerecord.backend.impl.snowflake.expression.types.types import (
             SnowflakeUuidType,
         )
 
@@ -332,7 +332,7 @@ class TestParseUuid:
         A server that reports ``UUID`` is 10.2 or newer by definition, so the
         parse never has to guess.
         """
-        from rhosocial.activerecord.backend.impl.snowflake.expression.types import (
+        from rhosocial.activerecord.backend.impl.snowflake.expression.types.types import (
             SnowflakeUuidType,
         )
 
@@ -368,7 +368,7 @@ class TestTimestampVariantsStayDistinct:
         assert sql == "TIMESTAMP_TZ"
 
     def test_timestamp_ltz_parses_to_its_own_class(self, dialect):
-        from rhosocial.activerecord.backend.impl.snowflake.expression.types import (
+        from rhosocial.activerecord.backend.impl.snowflake.expression.types.types import (
             SnowflakeTimestampLtzType,
         )
 
@@ -437,7 +437,7 @@ class TestUserDefinedTypeReferenceParsesBack:
     """
 
     def test_a_bare_quoted_name_parses_back(self, dialect):
-        from rhosocial.activerecord.backend.impl.snowflake.expression.types import (
+        from rhosocial.activerecord.backend.impl.snowflake.expression.types.types import (
             SnowflakeUserDefinedType,
         )
 
@@ -446,7 +446,7 @@ class TestUserDefinedTypeReferenceParsesBack:
         assert parsed.type_name == "my_udt"
 
     def test_a_qualified_reference_keeps_its_namespace(self, dialect):
-        from rhosocial.activerecord.backend.impl.snowflake.expression.types import (
+        from rhosocial.activerecord.backend.impl.snowflake.expression.types.types import (
             SnowflakeUserDefinedType,
         )
 

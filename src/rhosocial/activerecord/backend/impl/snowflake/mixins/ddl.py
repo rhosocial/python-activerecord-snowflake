@@ -149,11 +149,11 @@ class SnowflakeAlterColumnModifierMixin:
 
         https://docs.snowflake.com/en/sql-reference/sql/alter-table-column
         """
-        from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+        from rhosocial.activerecord.backend.expression.statements import (
             operation_spelling,
         )
 
-        from ..expression.sequence import SnowflakeNextvalExpression
+        from ..expression.statements.sequence import SnowflakeNextvalExpression
 
         operation = operation_spelling(expr.operation)
         if operation == "SET DEFAULT":

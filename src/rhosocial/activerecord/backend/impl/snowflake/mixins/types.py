@@ -38,7 +38,7 @@ from rhosocial.activerecord.backend.expression.types import (
     TinyIntType,
     VarCharType,
 )
-from ..expression.types import (
+from ..expression.types.types import (
     SnowflakeArrayType,
     SnowflakeBinaryType,
     SnowflakeBooleanType,
@@ -376,8 +376,8 @@ class SnowflakeTypeSupportMixin(DataTypeMixin, DataTypeSupport):
         * ``DecimalType``, ``FloatType``, ``DoubleType`` and ``RealType`` — core's
           concepts — get the field from core, keep it in ``PARAMETERS``, and call
           this method.  These are the four the schema guard names.
-        * :class:`~...expression.types.SnowflakeNumberType` and
-          :class:`~...expression.types.SnowflakeFloatType` are **Snowflake's own
+        * :class:`~...expression.types.types.SnowflakeNumberType` and
+          :class:`~...expression.types.types.SnowflakeFloatType` are **Snowflake's own
           classes for the same two storages under Snowflake's own words**, each
           with its own ``__init__``.  They are **not** covered by the core-concept
           refusal: ``format_data_type_snowflake_number`` and
@@ -407,7 +407,7 @@ class SnowflakeTypeSupportMixin(DataTypeMixin, DataTypeSupport):
         empty container — is invisible to the truth test that follows, so it
         would render a signed ``NUMBER`` / ``FLOAT`` / ``DOUBLE`` and report
         success whether it arrived through ``DecimalType`` or through
-        :class:`~...expression.types.SnowflakeNumberType`.
+        :class:`~...expression.types.types.SnowflakeNumberType`.
         """
         unsigned = expr.unsigned
         if not isinstance(unsigned, bool):
@@ -918,7 +918,7 @@ class SnowflakeTypeSupportMixin(DataTypeMixin, DataTypeSupport):
             as VARCHAR and constrained outside the type, so VARCHAR is what the
             meaning becomes here.
         """
-        from ..expression.types import SnowflakeArrayType, SnowflakeObjectType
+        from ..expression.types.types import SnowflakeArrayType, SnowflakeObjectType
 
         return SubstituteTypeSuggestion(mapping={
             "array": SnowflakeArrayType,

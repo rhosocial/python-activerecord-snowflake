@@ -3,26 +3,29 @@
 
 from typing import Union, Optional, TYPE_CHECKING
 
-from rhosocial.activerecord.backend.expression import bases, core
+from rhosocial.activerecord.backend.expression.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.column_types import Column
+from rhosocial.activerecord.backend.expression.functions import FunctionCall
+from rhosocial.activerecord.backend.expression.value_types import Parameter
 from rhosocial.activerecord.backend.expression.functions import (
     array_agg as _core_array_agg,
 )
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.dialect import SQLDialectBase
-    from rhosocial.activerecord.backend.expression.functions.array import (
+    from rhosocial.activerecord.backend.expression.functions import (
         ArrayAggregateFunction,
     )
 
 
-def _to_expr(dialect: "SQLDialectBase", expr: Union[str, "bases.BaseExpression"]):
-    if isinstance(expr, bases.BaseExpression):
+def _to_expr(dialect: "SQLDialectBase", expr: Union[str, "BaseExpression"]):
+    if isinstance(expr, BaseExpression):
         return expr
-    return core.Column(dialect, expr)
+    return Column(dialect, expr)
 
 
-def _parameter(dialect: "SQLDialectBase", value) -> "core.Parameter":
-    return core.Parameter(dialect, value)
+def _parameter(dialect: "SQLDialectBase", value) -> "Parameter":
+    return Parameter(dialect, value)
 
 
 # ========== ARRAY Functions ==========
@@ -30,88 +33,88 @@ def _parameter(dialect: "SQLDialectBase", value) -> "core.Parameter":
 
 def array_construct(
     dialect: "SQLDialectBase",
-    *args: Union[str, "bases.BaseExpression"],
-) -> "core.FunctionCall":
+    *args: Union[str, "BaseExpression"],
+) -> "FunctionCall":
     """Create ARRAY_CONSTRUCT function call.
 
     Constructs an ARRAY from one or more expressions.
     """
     exprs = [_to_expr(dialect, a) for a in args]
-    return core.FunctionCall(dialect, "ARRAY_CONSTRUCT", *exprs)
+    return FunctionCall(dialect, "ARRAY_CONSTRUCT", *exprs)
 
 
 def array_append(
     dialect: "SQLDialectBase",
-    array: Union[str, "bases.BaseExpression"],
-    element: Union[str, "bases.BaseExpression"],
-) -> "core.FunctionCall":
+    array: Union[str, "BaseExpression"],
+    element: Union[str, "BaseExpression"],
+) -> "FunctionCall":
     """Create ARRAY_APPEND function call.
 
     Appends an element to the end of an ARRAY.
     """
-    return core.FunctionCall(
+    return FunctionCall(
         dialect, "ARRAY_APPEND", _to_expr(dialect, array), _to_expr(dialect, element)
     )
 
 
 def array_insert(
     dialect: "SQLDialectBase",
-    array: Union[str, "bases.BaseExpression"],
-    index: Union[int, str, "bases.BaseExpression"],
-    element: Union[str, "bases.BaseExpression"],
-) -> "core.FunctionCall":
+    array: Union[str, "BaseExpression"],
+    index: Union[int, str, "BaseExpression"],
+    element: Union[str, "BaseExpression"],
+) -> "FunctionCall":
     """Create ARRAY_INSERT function call.
 
     Inserts an element into an ARRAY at a specified position.
     """
-    idx = _parameter(dialect, index) if not isinstance(index, bases.BaseExpression) else index
-    return core.FunctionCall(
+    idx = _parameter(dialect, index) if not isinstance(index, BaseExpression) else index
+    return FunctionCall(
         dialect, "ARRAY_INSERT", _to_expr(dialect, array), idx, _to_expr(dialect, element)
     )
 
 
 def array_remove(
     dialect: "SQLDialectBase",
-    array: Union[str, "bases.BaseExpression"],
-    element: Union[str, "bases.BaseExpression"],
-) -> "core.FunctionCall":
+    array: Union[str, "BaseExpression"],
+    element: Union[str, "BaseExpression"],
+) -> "FunctionCall":
     """Create ARRAY_REMOVE function call.
 
     Removes all occurrences of an element from an ARRAY.
     """
-    return core.FunctionCall(
+    return FunctionCall(
         dialect, "ARRAY_REMOVE", _to_expr(dialect, array), _to_expr(dialect, element)
     )
 
 
 def array_size(
     dialect: "SQLDialectBase",
-    array: Union[str, "bases.BaseExpression"],
-) -> "core.FunctionCall":
+    array: Union[str, "BaseExpression"],
+) -> "FunctionCall":
     """Create ARRAY_SIZE function call.
 
     Returns the number of elements in an ARRAY.
     """
-    return core.FunctionCall(dialect, "ARRAY_SIZE", _to_expr(dialect, array))
+    return FunctionCall(dialect, "ARRAY_SIZE", _to_expr(dialect, array))
 
 
 def array_contains(
     dialect: "SQLDialectBase",
-    array: Union[str, "bases.BaseExpression"],
-    element: Union[str, "bases.BaseExpression"],
-) -> "core.FunctionCall":
+    array: Union[str, "BaseExpression"],
+    element: Union[str, "BaseExpression"],
+) -> "FunctionCall":
     """Create ARRAY_CONTAINS function call.
 
     Checks whether an ARRAY contains a specified element.
     """
-    return core.FunctionCall(
+    return FunctionCall(
         dialect, "ARRAY_CONTAINS", _to_expr(dialect, element), _to_expr(dialect, array)
     )
 
 
 def array_agg(
     dialect: "SQLDialectBase",
-    expr: Union[str, "bases.BaseExpression"],
+    expr: Union[str, "BaseExpression"],
 ) -> "ArrayAggregateFunction":
     """Create an ARRAY_AGG aggregate over *expr*.
 
@@ -130,8 +133,8 @@ def array_agg(
 
 def object_construct(
     dialect: "SQLDialectBase",
-    **kwargs: Union[str, "bases.BaseExpression"],
-) -> "core.FunctionCall":
+    **kwargs: Union[str, "BaseExpression"],
+) -> "FunctionCall":
     """Create OBJECT_CONSTRUCT function call from key-value pairs.
 
     Constructs an OBJECT from key-value pairs. Each key is a string
@@ -141,25 +144,25 @@ def object_construct(
     for key, value in kwargs.items():
         args.append(_parameter(dialect, key))
         args.append(_to_expr(dialect, value))
-    return core.FunctionCall(dialect, "OBJECT_CONSTRUCT", *args)
+    return FunctionCall(dialect, "OBJECT_CONSTRUCT", *args)
 
 
 def object_keys(
     dialect: "SQLDialectBase",
-    obj: Union[str, "bases.BaseExpression"],
-) -> "core.FunctionCall":
+    obj: Union[str, "BaseExpression"],
+) -> "FunctionCall":
     """Create OBJECT_KEYS function call.
 
     Returns a list of keys in an OBJECT.
     """
-    return core.FunctionCall(dialect, "OBJECT_KEYS", _to_expr(dialect, obj))
+    return FunctionCall(dialect, "OBJECT_KEYS", _to_expr(dialect, obj))
 
 
 def object_delete(
     dialect: "SQLDialectBase",
-    obj: Union[str, "bases.BaseExpression"],
+    obj: Union[str, "BaseExpression"],
     *keys: str,
-) -> "core.FunctionCall":
+) -> "FunctionCall":
     """Create OBJECT_DELETE function call.
 
     Removes one or more keys from an OBJECT.
@@ -167,7 +170,7 @@ def object_delete(
     exprs = [_to_expr(dialect, obj)]
     for key in keys:
         exprs.append(_parameter(dialect, key))
-    return core.FunctionCall(dialect, "OBJECT_DELETE", *exprs)
+    return FunctionCall(dialect, "OBJECT_DELETE", *exprs)
 
 
 # ========== VARIANT / JSON Functions ==========
@@ -175,81 +178,81 @@ def object_delete(
 
 def parse_json(
     dialect: "SQLDialectBase",
-    expr: Union[str, "bases.BaseExpression"],
-) -> "core.FunctionCall":
+    expr: Union[str, "BaseExpression"],
+) -> "FunctionCall":
     """Create PARSE_JSON function call.
 
     Parses a JSON string and returns a VARIANT value.
     """
-    return core.FunctionCall(dialect, "PARSE_JSON", _to_expr(dialect, expr))
+    return FunctionCall(dialect, "PARSE_JSON", _to_expr(dialect, expr))
 
 
 def try_parse_json(
     dialect: "SQLDialectBase",
-    expr: Union[str, "bases.BaseExpression"],
-) -> "core.FunctionCall":
+    expr: Union[str, "BaseExpression"],
+) -> "FunctionCall":
     """Create TRY_PARSE_JSON function call.
 
     Parses a JSON string and returns NULL if parsing fails.
     """
-    return core.FunctionCall(dialect, "TRY_PARSE_JSON", _to_expr(dialect, expr))
+    return FunctionCall(dialect, "TRY_PARSE_JSON", _to_expr(dialect, expr))
 
 
 def to_variant(
     dialect: "SQLDialectBase",
-    expr: Union[str, "bases.BaseExpression"],
-) -> "core.FunctionCall":
+    expr: Union[str, "BaseExpression"],
+) -> "FunctionCall":
     """Create TO_VARIANT function call.
 
     Converts any Snowflake data type to VARIANT.
     """
-    return core.FunctionCall(dialect, "TO_VARIANT", _to_expr(dialect, expr))
+    return FunctionCall(dialect, "TO_VARIANT", _to_expr(dialect, expr))
 
 
 def to_array(
     dialect: "SQLDialectBase",
-    expr: Union[str, "bases.BaseExpression"],
-) -> "core.FunctionCall":
+    expr: Union[str, "BaseExpression"],
+) -> "FunctionCall":
     """Create TO_ARRAY function call.
 
     Converts any Snowflake data type to ARRAY.
     """
-    return core.FunctionCall(dialect, "TO_ARRAY", _to_expr(dialect, expr))
+    return FunctionCall(dialect, "TO_ARRAY", _to_expr(dialect, expr))
 
 
 def to_object(
     dialect: "SQLDialectBase",
-    expr: Union[str, "bases.BaseExpression"],
-) -> "core.FunctionCall":
+    expr: Union[str, "BaseExpression"],
+) -> "FunctionCall":
     """Create TO_OBJECT function call.
 
     Converts any Snowflake data type to OBJECT.
     """
-    return core.FunctionCall(dialect, "TO_OBJECT", _to_expr(dialect, expr))
+    return FunctionCall(dialect, "TO_OBJECT", _to_expr(dialect, expr))
 
 
 def get_path(
     dialect: "SQLDialectBase",
-    variant: Union[str, "bases.BaseExpression"],
-    path: Union[str, "bases.BaseExpression"],
-) -> "core.FunctionCall":
+    variant: Union[str, "BaseExpression"],
+    path: Union[str, "BaseExpression"],
+) -> "FunctionCall":
     """Create GET_PATH function call.
 
     Extracts a value from a VARIANT/OBJECT using a path string.
     """
-    return core.FunctionCall(
+    return FunctionCall(
         dialect, "GET_PATH", _to_expr(dialect, variant), _to_expr(dialect, path)
     )
 
 
 def flatten(
     dialect: "SQLDialectBase",
-    input_expr: Union[str, "bases.BaseExpression"],
+    input_expr: Union[str, "BaseExpression"],
     path: Optional[str] = None,
     outer: bool = False,
     recursive: bool = False,
     mode: str = "BOTH",
-) -> "bases.BaseExpression":
+) -> "BaseExpression":
     """Create a FLATTEN table function.
 
     FLATTEN is a table function that produces a lateral view of a
@@ -267,7 +270,7 @@ def flatten(
         recursive: If True, recursively flattens all sub-elements.
         mode: Either 'OBJECT', 'ARRAY', or 'BOTH' (default).
     """
-    from rhosocial.activerecord.backend.expression.core import FunctionCall
+    from rhosocial.activerecord.backend.expression.functions import FunctionCall
 
     exprs = [_to_expr(dialect, input_expr)]
     kwargs_list = []

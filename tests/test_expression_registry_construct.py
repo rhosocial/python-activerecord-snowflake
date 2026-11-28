@@ -6,8 +6,9 @@ SQL is a dialect call. What is asserted here is exactly what this backend must
 publish, and how a value at a value position reaches SQL.
 """
 
-from rhosocial.activerecord.backend.expression.coerce import value_expression
-from rhosocial.activerecord.backend.expression.core import FunctionCall, Parameter
+from rhosocial.activerecord.backend.expression.bases.coerce import value_expression
+from rhosocial.activerecord.backend.expression.functions.function_call import FunctionCall
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
 
 

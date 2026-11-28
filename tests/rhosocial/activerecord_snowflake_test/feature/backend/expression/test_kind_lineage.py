@@ -41,8 +41,8 @@ import pkgutil
 import pytest
 
 from rhosocial.activerecord.backend.dialect.base import SQLDialectBase
-from rhosocial.activerecord.backend.expression.bases import BaseExpression
-from rhosocial.activerecord.backend.expression.core import Parameter
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
 
 CORE_EXPR_PKG = "rhosocial.activerecord.backend.expression"

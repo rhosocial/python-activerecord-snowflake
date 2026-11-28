@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from rhosocial.activerecord.backend.impl.snowflake.expression.types import (
+from rhosocial.activerecord.backend.impl.snowflake.expression.types.types import (
     SnowflakeArrayType,
     SnowflakeBinaryType,
     SnowflakeBooleanType,
@@ -307,7 +307,7 @@ class TestSingleInheritance:
 
     @staticmethod
     def _all_snowflake_types():
-        from rhosocial.activerecord.backend.impl.snowflake.expression import types as t
+        import rhosocial.activerecord.backend.impl.snowflake.expression.types.types as t
 
         return [
             value

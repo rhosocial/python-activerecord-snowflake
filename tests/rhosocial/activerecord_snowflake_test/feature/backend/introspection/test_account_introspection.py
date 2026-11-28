@@ -6,7 +6,7 @@ column names and value domains; no Snowflake account is contacted, and a
 passing test pins the statement and the parser, never the account's answer.
 
 The statements are built by the expression classes in
-``rhosocial.activerecord.backend.impl.snowflake.expression.introspection`` and
+``rhosocial.activerecord.backend.impl.snowflake.expression.introspection.introspection`` and
 rendered by the dialect mixin, so each SQL expectation below is the output of a
 tree of ``Column`` / ``ComparisonPredicate`` / ``Parameter`` / ``QueryStatement``
 nodes rather than of a text builder. Any statement that stops being built that
@@ -37,7 +37,7 @@ from rhosocial.activerecord.backend.impl.snowflake.introspection import (
     SnowflakeWarehouseInfo,
     SnowflakeIntrospector,
 )
-from rhosocial.activerecord.backend.impl.snowflake.expression.introspection import (
+from rhosocial.activerecord.backend.impl.snowflake.expression.introspection.introspection import (
     SnowflakeDatabaseListQueryStatement,
     SnowflakeSchemaListQueryStatement,
     SnowflakeTableStorageMetricsQueryStatement,

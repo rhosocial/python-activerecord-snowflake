@@ -5,7 +5,7 @@ from typing import Tuple, Type, Union, cast
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.dialect.mixins.user_defined_type import UserDefinedTypeMixin
 from rhosocial.activerecord.backend.expression.objects import Type as TypeObject
-from rhosocial.activerecord.backend.expression.statements.ddl_type import (
+from rhosocial.activerecord.backend.expression.statements import (
     AlterTypeStatement,
     CreateTypeStatement,
     DropTypeStatement,
@@ -13,7 +13,7 @@ from rhosocial.activerecord.backend.expression.statements.ddl_type import (
     TypeDefinition,
 )
 
-from ..expression.ddl.type import (
+from ..expression.statements.ddl.type import (
     SnowflakeCreateTypeExpression,
     SnowflakeDropTypeExpression,
     SnowflakeObjectTypeDefinition,
@@ -22,7 +22,7 @@ from ..expression.ddl.type import (
     SnowflakeTypeField,
     SnowflakeUnsetTypeCommentAction,
 )
-from ..expression.types import SnowflakeUserDefinedType
+from ..expression.types.types import SnowflakeUserDefinedType
 
 
 SNOWFLAKE_TYPE_DDL_MIN_VERSION = (10, 8, 0)

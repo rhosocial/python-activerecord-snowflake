@@ -4,7 +4,7 @@
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..expression.sample import SnowflakeSampleExpression
+    from ..expression.functions.sample import SnowflakeSampleExpression
 
 
 class SnowflakeSampleMixin:

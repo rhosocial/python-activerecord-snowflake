@@ -72,7 +72,7 @@ from rhosocial.activerecord.backend.expression import (
 )
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import ConstraintValidation
-from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
+from rhosocial.activerecord.backend.expression.statements import (
     AddTableConstraintAction,
     AlterTableStatement,
     DropTableConstraintAction,

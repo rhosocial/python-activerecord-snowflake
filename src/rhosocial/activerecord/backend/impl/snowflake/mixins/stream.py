@@ -4,7 +4,7 @@
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..expression.ddl.stream import (
+    from ..expression.statements.ddl.stream import (
         SnowflakeCreateStreamStatement,
         SnowflakeDropStreamStatement,
     )

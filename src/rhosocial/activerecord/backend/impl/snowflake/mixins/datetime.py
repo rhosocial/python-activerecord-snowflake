@@ -6,7 +6,7 @@ Snowflake uses DATEADD/DATEDIFF for datetime arithmetic.
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression.datetime import (
+    from rhosocial.activerecord.backend.expression.functions import (
         DatetimeAddExpression,
         DatetimeDiffExpression,
         DatetimeSubtractExpression,

@@ -3,15 +3,15 @@
 
 from typing import Tuple, TYPE_CHECKING
 
-from ..expression.ddl.warehouse import SnowflakeAlterWarehouseMode
+from ..expression.statements.ddl.warehouse import SnowflakeAlterWarehouseMode
 
 if TYPE_CHECKING:
-    from ..expression.ddl.warehouse import (
+    from ..expression.statements.ddl.warehouse import (
         SnowflakeAlterWarehouseStatement,
         SnowflakeCreateWarehouseStatement,
         SnowflakeDropWarehouseStatement,
     )
-    from ..expression.ddl.warehouse_options import (
+    from ..expression.statements.ddl.warehouse_options import (
         SnowflakeWarehouseOptionsExpression,
     )
 

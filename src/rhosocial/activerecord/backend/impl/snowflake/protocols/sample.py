@@ -14,7 +14,7 @@ Official Documentation:
 from typing import Protocol, Tuple, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..expression.sample import SnowflakeSampleExpression
+    from ..expression.functions.sample import SnowflakeSampleExpression
 
 
 @runtime_checkable

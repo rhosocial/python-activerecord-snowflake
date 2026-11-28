@@ -3,10 +3,10 @@
 
 from typing import Tuple, TYPE_CHECKING
 
-from ..expression.ddl.pipe import SnowflakeAlterPipeMode
+from ..expression.statements.ddl.pipe import SnowflakeAlterPipeMode
 
 if TYPE_CHECKING:
-    from ..expression.ddl.pipe import (
+    from ..expression.statements.ddl.pipe import (
         SnowflakeAlterPipeStatement,
         SnowflakeCreatePipeStatement,
         SnowflakeDropPipeStatement,

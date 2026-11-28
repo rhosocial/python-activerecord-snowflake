@@ -4,7 +4,7 @@
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..expression.variant import (
+    from ..expression.functions.variant import (
         SnowflakeVariantPathAccessExpression,
         SnowflakeVariantCastExpression,
     )

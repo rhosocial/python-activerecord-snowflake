@@ -13,7 +13,7 @@ from ....expression.statements import IdentityClause
 from ....suggestion import GeneratedValueSuggestion
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.types import DataType
+    from ....expression.types.types import DataType
 
 
 class SnowflakeGeneratedValueSuggestionMixin:

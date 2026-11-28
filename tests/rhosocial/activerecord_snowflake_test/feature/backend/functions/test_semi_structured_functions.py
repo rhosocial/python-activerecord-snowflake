@@ -18,7 +18,8 @@ a silent drift.
 
 import pytest
 
-from rhosocial.activerecord.backend.expression.core import Column, FunctionCall
+from rhosocial.activerecord.backend.expression.column_types.column import Column
+from rhosocial.activerecord.backend.expression.functions.function_call import FunctionCall
 from rhosocial.activerecord.backend.expression.functions.array import (
     ArrayAggregateFunction,
 )

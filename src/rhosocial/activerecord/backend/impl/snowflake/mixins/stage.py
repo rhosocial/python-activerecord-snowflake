@@ -3,10 +3,10 @@
 
 from typing import Tuple, TYPE_CHECKING
 
-from ..expression.ddl.stage import SnowflakeCopyIntoMode
+from ..expression.statements.ddl.stage import SnowflakeCopyIntoMode
 
 if TYPE_CHECKING:
-    from ..expression.ddl.stage import (
+    from ..expression.statements.ddl.stage import (
         SnowflakeAlterStageStatement,
         SnowflakeCopyIntoStatement,
         SnowflakeCreateStageStatement,

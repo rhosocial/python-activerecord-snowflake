@@ -7,7 +7,7 @@ from rhosocial.activerecord.backend.impl.snowflake.types import (
     SnowflakeArray,
 )
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
-from rhosocial.activerecord.backend.impl.snowflake.expression.types import (
+from rhosocial.activerecord.backend.impl.snowflake.expression.types.types import (
     SnowflakeArrayType,
     SnowflakeBinaryType,
     SnowflakeBooleanType,
@@ -232,9 +232,7 @@ class TestRenderedSqlIsUnchanged:
     def test_every_type_in_the_matrix_is_covered(self):
         """A snapshot that quietly stops covering a type proves nothing."""
         covered = {cls for cls, _, _, _ in TYPE_MATRIX} | {SnowflakeUuidType}
-        from rhosocial.activerecord.backend.impl.snowflake.expression import (
-            types as t,
-        )
+        import rhosocial.activerecord.backend.impl.snowflake.expression.types.types as t
 
         declared = {
             value

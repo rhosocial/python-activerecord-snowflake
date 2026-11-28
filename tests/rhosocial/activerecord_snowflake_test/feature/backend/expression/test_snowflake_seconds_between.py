@@ -134,7 +134,7 @@ class TestSecondsBetweenCapability:
     """The node is no longer a refused capability on this dialect."""
 
     def test_formatter_is_declared(self, dialect):
-        from rhosocial.activerecord.backend.expression.datetime import (
+        from rhosocial.activerecord.backend.expression.functions.datetime import (
             SecondsBetweenExpression,
         )
 

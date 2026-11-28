@@ -8,7 +8,7 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 from rhosocial.activerecord.backend.expression.objects import Schema
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.statements.ddl_schema import (
+    from rhosocial.activerecord.backend.expression.statements import (
         CreateSchemaStatement,
         DropSchemaStatement,
     )

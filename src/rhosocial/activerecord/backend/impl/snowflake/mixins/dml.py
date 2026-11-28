@@ -3,7 +3,7 @@
 
 from typing import Tuple, TYPE_CHECKING
 
-from ..expression.dml import SnowflakeInsertExpression
+from ..expression.statements.dml import SnowflakeInsertExpression
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.statements import (

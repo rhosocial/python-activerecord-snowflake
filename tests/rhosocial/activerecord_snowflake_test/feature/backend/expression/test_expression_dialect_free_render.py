@@ -17,9 +17,9 @@ import importlib
 import inspect
 import pkgutil
 
-from rhosocial.activerecord.backend.expression.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
-from rhosocial.activerecord.backend.impl.snowflake.expression.show import (
+from rhosocial.activerecord.backend.impl.snowflake.expression.introspection.show import (
     SnowflakeShowObjectType,
     SnowflakeShowScope,
     SnowflakeShowStatement,

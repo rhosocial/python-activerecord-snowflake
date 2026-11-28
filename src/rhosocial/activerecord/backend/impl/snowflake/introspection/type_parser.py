@@ -37,7 +37,7 @@ from .._scan import (
     quoted_qualified_name,
     skip_whitespace,
 )
-from ..expression.types import (
+from ..expression.types.types import (
     SnowflakeGeographyType,
     SnowflakeGeometryType,
     SnowflakeTimestampLtzType,

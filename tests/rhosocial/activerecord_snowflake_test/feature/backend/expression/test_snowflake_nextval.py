@@ -17,7 +17,7 @@ import pytest
 
 from rhosocial.activerecord.backend.expression.statements.dql import QueryStatement
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
-from rhosocial.activerecord.backend.impl.snowflake.expression.sequence import (
+from rhosocial.activerecord.backend.impl.snowflake.expression.statements.sequence import (
     SnowflakeNextvalExpression,
 )
 

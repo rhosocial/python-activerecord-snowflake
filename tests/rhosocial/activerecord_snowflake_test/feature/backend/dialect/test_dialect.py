@@ -3,7 +3,7 @@
 import pytest
 
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
-from rhosocial.activerecord.backend.impl.snowflake.expression.types import (
+from rhosocial.activerecord.backend.impl.snowflake.expression.types.types import (
     SnowflakeVarcharType,
     SnowflakeNumberType,
     SnowflakeBooleanType,
@@ -267,7 +267,7 @@ class TestSnowflakeSpecificFormatting:
     """Test Snowflake-specific SQL formatting."""
 
     def test_format_variant_path_access(self, dialect):
-        from rhosocial.activerecord.backend.impl.snowflake.expression.variant import (
+        from rhosocial.activerecord.backend.impl.snowflake.expression.functions.variant import (
             SnowflakeVariantPathAccessExpression,
         )
         expr = SnowflakeVariantPathAccessExpression(dialect, "data", "key.nested")
@@ -275,7 +275,7 @@ class TestSnowflakeSpecificFormatting:
         assert result == "data:key.nested"
 
     def test_format_variant_cast(self, dialect):
-        from rhosocial.activerecord.backend.impl.snowflake.expression.variant import (
+        from rhosocial.activerecord.backend.impl.snowflake.expression.functions.variant import (
             SnowflakeVariantCastExpression,
         )
         expr = SnowflakeVariantCastExpression(dialect, "data", "count", "NUMBER")

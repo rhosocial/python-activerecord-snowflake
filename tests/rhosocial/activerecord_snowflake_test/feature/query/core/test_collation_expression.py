@@ -8,7 +8,7 @@ import os
 import pytest
 
 from rhosocial.activerecord.backend.expression import Column, Parameter
-from rhosocial.activerecord.backend.expression.collation import collate
+from rhosocial.activerecord.backend.expression.functions.collation import collate
 from rhosocial.activerecord.backend.impl.snowflake.backend import SnowflakeBackend
 from rhosocial.activerecord.backend.impl.snowflake.collation import SnowflakeCollation
 from rhosocial.activerecord.backend.impl.snowflake.config import SnowflakeConnectionConfig

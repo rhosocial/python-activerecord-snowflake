@@ -33,7 +33,7 @@ the refusal would prove nothing about the message.
 
 import pytest
 
-from rhosocial.activerecord.backend.expression.core import Column
+from rhosocial.activerecord.backend.expression.column_types.column import Column
 from rhosocial.activerecord.backend.expression.objects import (
     Database,
     MaterializedView,
@@ -63,13 +63,13 @@ from rhosocial.activerecord.backend.expression.statements.ddl_view import (
 )
 from rhosocial.activerecord.backend.expression.statements.dql import QueryStatement
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
-from rhosocial.activerecord.backend.impl.snowflake.expression.database import (
+from rhosocial.activerecord.backend.impl.snowflake.expression.statements.database import (
     SnowflakeCreateDatabaseExpression,
 )
-from rhosocial.activerecord.backend.impl.snowflake.expression.ddl.materialized_view import (  # noqa: E501
+from rhosocial.activerecord.backend.impl.snowflake.expression.statements.ddl.materialized_view import (  # noqa: E501
     SnowflakeCreateMaterializedViewStatement,
 )
-from rhosocial.activerecord.backend.impl.snowflake.expression.ddl.type import (
+from rhosocial.activerecord.backend.impl.snowflake.expression.statements.ddl.type import (
     SnowflakeScalarTypeDefinition,
     SnowflakeSetTypeCommentAction,
 )

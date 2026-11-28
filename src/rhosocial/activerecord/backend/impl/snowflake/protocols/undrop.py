@@ -13,7 +13,7 @@ Official Documentation:
 from typing import Protocol, Tuple, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..expression.ddl.undrop import SnowflakeUndropStatement
+    from ..expression.statements.ddl.undrop import SnowflakeUndropStatement
 
 
 @runtime_checkable

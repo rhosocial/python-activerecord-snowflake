@@ -17,7 +17,7 @@ from typing import Any, Dict, Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression.datetime import (
+    from rhosocial.activerecord.backend.expression.functions import (
         TemporalOptionsExpression,
     )
 
@@ -87,7 +87,7 @@ class SnowflakeTimeTravelMixin:
 
         The options mapping is a single ``at`` or ``before`` key whose value is
         a ``(kind, value)`` pair -- the same shape
-        :class:`~...expression.ddl.stream.SnowflakeCreateStreamStatement`
+        :class:`~...expression.statements.ddl.stream.SnowflakeCreateStreamStatement`
         takes, so one point definition serves both statements.
 
         Args:

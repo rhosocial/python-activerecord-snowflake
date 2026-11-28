@@ -14,11 +14,11 @@ Snowflake SQL is largely ANSI SQL compliant with extensions for:
 from typing import Any, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.transaction import (
+    from rhosocial.activerecord.backend.expression.statements import (
         BeginTransactionStatement,
         SetTransactionStatement,
     )
-    from .expression.identifier import SnowflakeIdentifierExpression
+    from .expression.value_types.identifier import SnowflakeIdentifierExpression
 
 from rhosocial.activerecord.backend.dialect.base import SQLDialectBase
 from rhosocial.activerecord.backend.dialect.mixins import (

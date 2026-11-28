@@ -47,7 +47,7 @@ if TYPE_CHECKING:  # pragma: no cover
         CreateSequenceStatement,
         DropSequenceStatement,
     )
-    from ..expression.sequence import SnowflakeNextvalExpression
+    from ..expression.statements.sequence import SnowflakeNextvalExpression
 
 
 class SnowflakeSequenceMixin:
