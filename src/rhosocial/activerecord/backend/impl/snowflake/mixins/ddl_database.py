@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Tuple, TYPE_CHECKING
 
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Database
 
 from ..expression.statements.database import SnowflakeCreateDatabaseExpression
@@ -84,6 +85,135 @@ class SnowflakeDatabaseMixin:
 
     def supports_database_force_drop(self) -> bool:
         """Snowflake supports DROP DATABASE ... FORCE."""
+        return True
+
+    # One-check validators, in the same order/signature as core's DDL mixins.
+    # Snowflake composes its own database mixin rather than core's, so it must
+    # answer these public checks itself for the statement protocols to match.
+    def validate_create_database_supported(self, expr: "CreateDatabaseStatement") -> bool:
+        """One check: CREATE DATABASE is supported. Returns True or raises."""
+        if not self.supports_create_database():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE DATABASE",
+                f"{self.name} does not support CREATE DATABASE."
+            )
+        return True
+
+    def validate_create_database_if_not_exists_supported(self, expr: "CreateDatabaseStatement") -> bool:
+        """One check: CREATE DATABASE IF NOT EXISTS is supported. Returns True or raises."""
+        if expr.if_not_exists and not self.supports_database_if_not_exists():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE DATABASE IF NOT EXISTS",
+                f"{self.name} does not support CREATE DATABASE IF NOT EXISTS."
+            )
+        return True
+
+    def validate_create_database_or_replace_supported(self, expr: "CreateDatabaseStatement") -> bool:
+        """One check: CREATE OR REPLACE DATABASE is supported. Returns True or raises."""
+        if expr.or_replace and not self.supports_database_or_replace():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE OR REPLACE DATABASE",
+                f"{self.name} does not support CREATE OR REPLACE DATABASE."
+            )
+        return True
+
+    def validate_create_database_owner_supported(self, expr: "CreateDatabaseStatement") -> bool:
+        """One check: the OWNER clause is supported. Returns True or raises."""
+        if expr.owner and not self.supports_database_owner():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE DATABASE OWNER",
+                f"{self.name} does not support OWNER clause for CREATE DATABASE."
+            )
+        return True
+
+    def validate_create_database_encoding_supported(self, expr: "CreateDatabaseStatement") -> bool:
+        """One check: the ENCODING clause is supported. Returns True or raises."""
+        if expr.encoding and not self.supports_database_encoding():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE DATABASE ENCODING",
+                f"{self.name} does not support ENCODING clause for CREATE DATABASE."
+            )
+        return True
+
+    def validate_create_database_collation_supported(self, expr: "CreateDatabaseStatement") -> bool:
+        """One check: the COLLATION clause is supported. Returns True or raises."""
+        if expr.collation and not self.supports_database_collation():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE DATABASE COLLATION",
+                f"{self.name} does not support COLLATION clause for CREATE DATABASE."
+            )
+        return True
+
+    def validate_create_database_comment_supported(self, expr: "CreateDatabaseStatement") -> bool:
+        """One check: the COMMENT clause is supported. Returns True or raises."""
+        if expr.comment and not self.supports_database_comment():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE DATABASE COMMENT",
+                f"{self.name} does not support COMMENT clause for CREATE DATABASE."
+            )
+        return True
+
+    def validate_create_database_tablespace_supported(self, expr: "CreateDatabaseStatement") -> bool:
+        """One check: the TABLESPACE clause is supported. Returns True or raises."""
+        if expr.tablespace and not self.supports_database_tablespace():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE DATABASE TABLESPACE",
+                f"{self.name} does not support TABLESPACE clause for CREATE DATABASE."
+            )
+        return True
+
+    def validate_create_database_template_supported(self, expr: "CreateDatabaseStatement") -> bool:
+        """One check: the TEMPLATE clause is supported. Returns True or raises."""
+        if expr.template and not self.supports_database_template():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE DATABASE TEMPLATE",
+                f"{self.name} does not support TEMPLATE clause for CREATE DATABASE."
+            )
+        return True
+
+    def validate_create_database_connection_limit_supported(self, expr: "CreateDatabaseStatement") -> bool:
+        """One check: the CONNECTION LIMIT clause is supported. Returns True or raises."""
+        if expr.connection_limit is not None and not self.supports_database_connection_limit():
+            raise UnsupportedFeatureError(
+                self.name, "CREATE DATABASE CONNECTION LIMIT",
+                f"{self.name} does not support CONNECTION LIMIT clause for CREATE DATABASE."
+            )
+        return True
+
+    def validate_alter_database_supported(self, expr: "AlterDatabaseStatement") -> bool:
+        """One check: ALTER DATABASE is supported. Returns True or raises."""
+        if not self.supports_alter_database():
+            raise UnsupportedFeatureError(
+                self.name, "ALTER DATABASE",
+                f"{self.name} does not support ALTER DATABASE."
+            )
+        return True
+
+    def validate_drop_database_supported(self, expr: "DropDatabaseStatement") -> bool:
+        """One check: DROP DATABASE is supported. Returns True or raises."""
+        if not self.supports_drop_database():
+            raise UnsupportedFeatureError(
+                self.name, "DROP DATABASE",
+                f"{self.name} does not support DROP DATABASE."
+            )
+        return True
+
+    def validate_drop_database_if_exists_supported(self, expr: "DropDatabaseStatement") -> bool:
+        """One check: DROP DATABASE IF EXISTS is supported. Returns True or raises."""
+        if expr.if_exists and not self.supports_database_if_exists():
+            raise UnsupportedFeatureError(
+                self.name, "DROP DATABASE IF EXISTS",
+                f"{self.name} does not support DROP DATABASE IF EXISTS."
+            )
+        return True
+
+    def validate_drop_database_force_supported(self, expr: "DropDatabaseStatement") -> bool:
+        """One check: FORCE for DROP DATABASE is supported. Returns True or raises."""
+        if expr.force and not self.supports_database_force_drop():
+            raise UnsupportedFeatureError(
+                self.name, "DROP DATABASE FORCE",
+                f"{self.name} does not support FORCE for DROP DATABASE."
+            )
         return True
 
     def format_create_database_statement(
