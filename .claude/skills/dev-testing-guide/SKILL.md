@@ -108,6 +108,14 @@ python -m pytest --collect-only -q
 On Windows, `./scripts/dev.ps1 doctor` performs the same checks and resolves
 the virtualenv and `PYTHONPATH` for you (§6).
 
+### Database environment
+
+This backend has no scenario yaml: local runs use a fabricated environment
+that exercises structure and rendering, not a real server. For release-level
+validation, prefer a real Snowflake instance and run the same suite against it
+with real credentials. A green fabricated run does not substitute for a
+real-account run.
+
 ## 3. Scope and budget — suggestions, not limits
 
 Ask the user how much to run. All of these are valid choices:
