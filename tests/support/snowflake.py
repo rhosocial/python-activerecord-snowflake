@@ -60,15 +60,13 @@ EMULATOR_SCENARIO = "fakesnow"
 # and naming it here keeps both shapes identical from the test's point of view.
 EMULATOR_SCHEMA = "PUBLIC"
 
-# fakesnow reports version ``(0, 0, 0)``, so the emulator needs a pinned
-# Snowflake version for capability probes. DuckDB cannot parse Snowflake's
-# ``INSERT ... RETURNING`` syntax (QueryError 001003), which the dialect
-# declares from 7.32.0+. Pin the last version *below* that gate so the shared
-# CRUD contracts exercise the non-RETURNING path on the emulator — the tests
-# still run and still verify writes, rather than being skipped or failing on
-# syntax the emulator cannot spell. This is an emulator-only choice; the
-# dialect and the real-account path are untouched.
-EMULATOR_VERSION = (7, 31, 0)
+# fakesnow reports version ``(0, 0, 0)``; capability probes that gate RETURNING
+# on a server version would then disable the code path CRUD tests exercise.
+# Pinning a contemporary Snowflake version is the emulator's answer, not the
+# backend's (the dialect still renders everything itself). The emulator's
+# missing INSERT ... RETURNING and generated-PK support is handled by explicit
+# skips in tests/conftest.py, which say "the emulator cannot answer this".
+EMULATOR_VERSION = (8, 0, 0)
 
 DDL_OPTIONS = ExecutionOptions(stmt_type=StatementType.DDL)
 

@@ -152,7 +152,10 @@ class SnowflakeBackendMixin:
         """Lazy initialization of SnowflakeDialect instance."""
         if not hasattr(self, '_dialect_cache') or self._dialect_cache is None:
             from ..dialect import SnowflakeDialect
-            version = self.get_server_version() if self._connection else (8, 0, 0)
+            # Before connecting there is no server to ask, so use the version
+            # the caller configured (or the backend default) rather than a
+            # hard-coded one — otherwise a pinned scenario version is lost.
+            version = self.get_server_version() if self._connection else self._version
             self._dialect_cache = SnowflakeDialect(version=version)
         return self._dialect_cache
 

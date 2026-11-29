@@ -52,9 +52,17 @@ class SnowflakeBackend(
             version: Expected Snowflake server version tuple.
                     Defaults to (8, 0, 0). Can be passed as 'version' in kwargs.
         """
-        version = kwargs.pop('version', None) or (8, 0, 0)
-
         connection_config = kwargs.get('connection_config')
+        # The version may arrive either as an explicit kwarg or through the
+        # connection config. Honour the config's value when the caller did not
+        # override it — otherwise a scenario that pinned a version (e.g. an
+        # emulator declaring an older server) would be silently reset to the
+        # default and answer capabilities for a different server.
+        version = kwargs.pop('version', None)
+        if version is None and connection_config is not None:
+            version = getattr(connection_config, 'version', None)
+        version = version or (8, 0, 0)
+
         if connection_config is None:
             config_params = {}
             snowflake_params = [
