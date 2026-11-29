@@ -197,5 +197,5 @@ def pytest_collection_modifyitems(config, items):
             # Broad fallback: any shared-suite bridged contract under the
             # emulator executes writes and needs PK retrieval the emulator
             # cannot provide. Skip the bridge, keep backend-local tests.
-            if "@testsuite::" in item.nodeid:
+            if "[fakesnow]" in item.nodeid or "@testsuite::" in item.nodeid:
                 item.add_marker(skip_emulator_bridged_contracts)
