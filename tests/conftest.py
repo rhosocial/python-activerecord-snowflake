@@ -46,6 +46,11 @@ EMULATOR_WRITE_MODULES = (
     "test_boundary.py",
     "test_query_optimization.py",
     "test_special_queries.py",
+    "test_aggregate_queries.py",
+    "test_set_operation.py",
+    "test_lifecycle.py",
+    "test_relation_derived_field_json.py",
+    "test_crud.py",
 )
 
 
