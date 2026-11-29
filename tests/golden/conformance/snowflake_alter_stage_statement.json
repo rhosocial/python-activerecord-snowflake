@@ -1,0 +1,1 @@
+{"kind":"snowflake_alter_stage_statement","params":{"name":"x","file_format":null,"url":null,"storage_integration":null,"comment":null}}

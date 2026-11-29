@@ -1,0 +1,1 @@
+{"kind":"snowflake_create_stream_statement","params":{"name":"x","or_replace":false,"if_not_exists":false,"object_type":"TABLE","object_name":null,"append_only":null,"insert_only":null,"show_initial_rows":null,"at":null,"before":null,"copy_grants":null,"comment":null}}

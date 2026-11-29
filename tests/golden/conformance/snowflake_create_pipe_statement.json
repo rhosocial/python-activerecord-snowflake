@@ -1,0 +1,1 @@
+{"kind":"snowflake_create_pipe_statement","params":{"name":"x","or_replace":false,"if_not_exists":false,"auto_ingest":null,"error_integration":null,"aws_sns_topic":null,"integration":null,"comment":null,"copy_sql":null}}

@@ -1,0 +1,1 @@
+{"kind":"snowflake_drop_warehouse_statement","params":{"name":"x","if_exists":false}}

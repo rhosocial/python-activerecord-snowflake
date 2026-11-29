@@ -1,0 +1,1 @@
+{"kind":"snowflake_create_task_statement","params":{"name":"x","or_replace":false,"if_not_exists":false,"warehouse":null,"user_task_managed_initial_warehouse_size":null,"schedule":null,"using_cron":null,"timezone":null,"allow_overlapping_execution":null,"comment":null,"after":null,"when":null,"sql":null}}
