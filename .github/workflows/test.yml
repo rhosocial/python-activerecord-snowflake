@@ -37,7 +37,7 @@ permissions:
 
 jobs:
   test-with-coverage:
-    name: Python 3.12 with coverage
+    name: Run tests with Python 3.12
     needs: formal-rules-contracts
     runs-on: ubuntu-latest
     steps:
@@ -88,19 +88,19 @@ jobs:
           pytest tests/ \
             --ignore=tests/benchmark \
             --ignore=tests/rhosocial/activerecord_snowflake_test/feature/rules \
-            -n 4 --dist=loadgroup --tb=short --cov=rhosocial.activerecord.backend.impl.snowflake --cov-report=xml --cov-report=term-missing
+            -n 4 --dist=loadgroup --tb=short --cov=rhosocial.activerecord.backend.impl.snowflake --cov-branch --cov-report=xml:coverage-3.12.xml
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage.xml
+          files: ./coverage-3.12.xml
           flags: unittests,python-3.12
           name: codecov-snowflake-3.12
           fail_ci_if_error: false
 
   test-other-versions:
-    name: Python ${{ matrix.python-version }}
+    name: Run tests with Python ${{ matrix.python-version }}
     needs: formal-rules-contracts
     runs-on: ${{ matrix.os }}
     strategy:
@@ -160,10 +160,19 @@ jobs:
       - name: Run tests
         run: |
           export PYTHONPATH=src:tests
-          pytest tests/ -n 4 --dist=loadgroup --tb=short --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_snowflake_test/feature/rules
+          pytest tests/ -n 4 --dist=loadgroup --tb=short --cov=rhosocial.activerecord.backend.impl.snowflake --cov-branch --cov-report=xml:coverage-${{ matrix.python-version }}.xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_snowflake_test/feature/rules
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage-${{ matrix.python-version }}.xml
+          flags: unittests,python-${{ matrix.python-version }}
+          name: codecov-snowflake-${{ matrix.python-version }}
+          fail_ci_if_error: false
 
   test-free-threaded:
-    name: Python ${{ matrix.python-version }} (free-threaded)
+    name: Run tests with Python ${{ matrix.python-version }} (free-threaded)
     needs: formal-rules-contracts
     runs-on: ubuntu-latest
     strategy:
@@ -197,7 +206,16 @@ jobs:
         # interpreter while the unit and dialect half still runs.
         run: |
           export PYTHONPATH=src:tests
-          pytest tests/ -n 4 --dist=loadgroup --tb=short --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_snowflake_test/feature/rules
+          pytest tests/ -n 4 --dist=loadgroup --tb=short --cov=rhosocial.activerecord.backend.impl.snowflake --cov-branch --cov-report=xml:coverage-3.14t.xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_snowflake_test/feature/rules
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage-3.14t.xml
+          flags: unittests,python-3.14t
+          name: codecov-snowflake-3.14t
+          fail_ci_if_error: false
 
   formal-rules-contracts:
     name: Formal rules contracts
