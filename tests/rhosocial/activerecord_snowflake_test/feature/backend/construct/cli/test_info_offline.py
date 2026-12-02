@@ -469,3 +469,12 @@ class TestHandleRouting:
             mod.handle(parse("-o", "json"))
         render.assert_not_called()
         assert json.loads(capsys.readouterr().out)["database"]["type"] == "snowflake"
+
+    def test_table_output_falls_back_to_json_without_rich(self, capsys):
+        """Without rich, ``-o table`` prints JSON no matter what the host has installed."""
+        with patch.object(mod, "create_provider", return_value=MagicMock()), patch.object(
+            mod, "RICH_AVAILABLE", False
+        ), patch.object(mod, "_display_info_rich") as render:
+            mod.handle(parse())
+        render.assert_not_called()
+        assert json.loads(capsys.readouterr().out)["database"]["type"] == "snowflake"
