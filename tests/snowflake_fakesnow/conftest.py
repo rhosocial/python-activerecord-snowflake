@@ -6,6 +6,8 @@ integration tests that don't require a real Snowflake account.
 fakesnow replaces snowflake.connector.connect at import time,
 so SnowflakeBackend can be used normally without any code changes.
 """
+from pathlib import Path
+
 import pytest
 
 try:
@@ -16,6 +18,19 @@ except ImportError:  # pragma: no cover - fakesnow requires Python >= 3.11
 from rhosocial.activerecord.backend.impl.snowflake.backend import SnowflakeBackend
 from rhosocial.activerecord.backend.impl.snowflake.config import SnowflakeConnectionConfig
 
+#: This directory. A conftest hook is registered session-wide, so ``items`` is
+#: every collected test, not just the ones under this conftest; the filter is
+#: what keeps this directory's rule from reaching the rest of the tree.
+_THIS_DIR = Path(__file__).resolve().parent
+
+
+def _belongs_here(item) -> bool:
+    """Whether ``item`` was collected from this directory."""
+    try:
+        return _THIS_DIR in Path(str(item.fspath)).resolve().parents
+    except OSError:  # pragma: no cover - an unreadable path is not ours
+        return False
+
 
 def pytest_collection_modifyitems(config, items):
     """Skip this directory where the emulator cannot exist.
@@ -24,6 +39,10 @@ def pytest_collection_modifyitems(config, items):
     (the workflow's emulator matrix says which jobs have it). Its absence is not
     an error in these tests: the directory is skipped as a whole, by name, and
     the reason states what is missing.
+
+    Only this directory is affected. Marking every item would skip the unit and
+    dialect half of the tree too, making the 3.8/3.9/3.10 and free-threaded jobs
+    pass without running anything.
     """
     if _fakesnow is not None:
         return
@@ -33,7 +52,8 @@ def pytest_collection_modifyitems(config, items):
     )
     skip = pytest.mark.skip(reason=reason)
     for item in items:
-        item.add_marker(skip)
+        if _belongs_here(item):
+            item.add_marker(skip)
 
 # fakesnow patterns that should be treated as no-ops
 FAKESNOW_NOP_PATTERNS = [
