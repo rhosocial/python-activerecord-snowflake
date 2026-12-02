@@ -133,7 +133,7 @@ def handle(args):
     dialect = None
     version_display = None
 
-    if args.account or args.database:
+    if args.account or args.database or getattr(args, "named_connection", None):
         try:
             from rhosocial.activerecord.backend.impl.snowflake.backend import SnowflakeBackend
             config = resolve_connection_config_from_args(args)

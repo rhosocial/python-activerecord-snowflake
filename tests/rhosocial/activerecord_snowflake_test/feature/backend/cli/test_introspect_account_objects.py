@@ -39,7 +39,7 @@ class TestIntrospectAccountObjectArguments:
         assert type_name in introspect.INTROSPECT_TYPES
         args = parse(["introspect", type_name, "--account", "acct"])
         assert args.type == type_name
-        assert args.use_async is False
+        assert args.is_async is False
 
     def test_schemas_takes_database_from_the_connection_flag(self):
         args = parse(

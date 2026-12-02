@@ -80,6 +80,10 @@ from ..expression.introspection.introspection import (
     SnowflakeTaskListQueryStatement,
     SnowflakeWarehouseListQueryStatement,
 )
+from .status_introspector import (
+    AsyncSnowflakeStatusIntrospector,
+    SnowflakeStatusIntrospector,
+)
 from .table_types import core_table_type, read_table_type
 from .types import (
     SnowflakeCatalogObjectInfo,
@@ -1519,6 +1523,20 @@ class SnowflakeIntrospector(SnowflakeIntrospectorMixin, AbstractIntrospector):
         cache: Optional[IntrospectionCache] = None,
     ) -> None:
         super().__init__(backend, executor, cache)
+        self._status_instance: Optional[SnowflakeStatusIntrospector] = None
+
+    @property
+    def status(self) -> SnowflakeStatusIntrospector:
+        """Snowflake status introspector (lazily created).
+
+        The status family is a view onto the same backend and executor this
+        introspector already holds, so it is created on first use rather than
+        during connection setup -- a connection that never asks for status
+        pays nothing for it.
+        """
+        if self._status_instance is None:
+            self._status_instance = SnowflakeStatusIntrospector(self._backend, self._executor)
+        return self._status_instance
 
     def get_table_info(
         self, table_name: str, schema: Optional[str] = None
@@ -2156,6 +2174,20 @@ class AsyncSnowflakeIntrospector(SnowflakeIntrospectorMixin, AsyncAbstractIntros
         cache: Optional[IntrospectionCache] = None,
     ) -> None:
         super().__init__(backend, executor, cache)
+        self._status_instance: Optional[AsyncSnowflakeStatusIntrospector] = None
+
+    @property
+    def status(self) -> AsyncSnowflakeStatusIntrospector:
+        """Snowflake status introspector (lazily created).
+
+        The asynchronous twin of :attr:`SnowflakeIntrospector.status`; the
+        executor is the thread-pool one this introspector was built with.
+        """
+        if self._status_instance is None:
+            self._status_instance = AsyncSnowflakeStatusIntrospector(
+                self._backend, self._executor
+            )
+        return self._status_instance
 
     async def get_table_info(
         self, table_name: str, schema: Optional[str] = None

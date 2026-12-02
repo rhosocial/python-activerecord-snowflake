@@ -30,7 +30,11 @@ see the [core library documentation](https://github.com/rhosocial/python-activer
 5. **[Introspection](introspection/README.md)**
     *   **[Database introspection](introspection/README.md)**: what this backend answers, what it declines, and the CLI
 
-6. **[Testing](testing/README.md)**
+6. **[Command Line](cli/README.md)**
+    *   **[CLI usage](cli/README.md)**: `python -m rhosocial.activerecord.backend.impl.snowflake`
+    *   **[Inspecting dialect support](cli.md)**: the capability surface, provenance states and `-vv`
+
+7. **[Testing](testing/README.md)**
     *   **[Test configuration](testing/README.md)**: unit, mock, protocol and integration tiers; credentials; CI
 
 > 📖 **Core Library Documentation**: for the complete framework reference, see

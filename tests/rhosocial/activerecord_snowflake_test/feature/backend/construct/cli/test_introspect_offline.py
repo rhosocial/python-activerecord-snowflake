@@ -109,7 +109,7 @@ class TestCreateParser:
         assert args.output == "table"
         assert args.include_system is False
         assert args.rich_ascii is False
-        assert args.use_async is False
+        assert args.is_async is False
         assert (args.column, args.right_table, args.right_column, args.limit) == (
             None,
             None,
@@ -142,9 +142,17 @@ class TestCreateParser:
         with pytest.raises(SystemExit):
             parse("tables", "-o", "yaml")
 
-    @pytest.mark.parametrize("flag", ["--include-system", "--rich-ascii", "--use-async"])
-    def test_store_true_flags(self, flag):
-        assert getattr(parse("tables", flag), flag.lstrip("-").replace("-", "_")) is True
+    @pytest.mark.parametrize(
+        "flag,attribute",
+        [
+            ("--include-system", "include_system"),
+            ("--rich-ascii", "rich_ascii"),
+            ("--async", "is_async"),
+            ("--use-async", "is_async"),
+        ],
+    )
+    def test_store_true_flags(self, flag, attribute):
+        assert getattr(parse("tables", flag), attribute) is True
 
     def test_limit_is_an_integer(self):
         assert parse("value-samples", "orders", "--column", "c", "--limit", "5").limit == 5
@@ -355,7 +363,7 @@ class TestHandleDispatch:
             account="acct",
             database=None,
             type="tables",
-            use_async=False,
+            is_async=False,
         )
         values.update(overrides)
         values["name"] = values.get("name")

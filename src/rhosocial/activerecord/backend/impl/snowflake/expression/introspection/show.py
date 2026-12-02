@@ -54,6 +54,10 @@ class SnowflakeShowObjectType(str, Enum):
     FUNCTIONS = "FUNCTIONS"
     PROCEDURES = "PROCEDURES"
     COLUMNS = "COLUMNS"
+    #: Account, session and object parameters. It reads no object list but
+    #: answers with ``key | value | default | level | description | type``,
+    #: which is why the status introspector exposes it as configuration.
+    PARAMETERS = "PARAMETERS"
 
 
 class SnowflakeShowScope(str, Enum):

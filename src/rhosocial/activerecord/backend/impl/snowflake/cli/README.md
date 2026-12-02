@@ -12,6 +12,22 @@ answerable and unaskable at once.
 python -m rhosocial.activerecord.backend.impl.snowflake introspect <TYPE> [NAME] [OPTIONS]
 ```
 
+## Subcommands
+
+The Snowflake backend CLI registers nine subcommands:
+
+| Command | Purpose |
+| :--- | :--- |
+| `info` | The dialect's capability surface and protocol matrix; no connection needed. |
+| `query` | Execute one SQL statement through the sync or async backend. |
+| `introspect` | Ask a live account what its catalogue holds (this README). |
+| `status` | Read the account's status: parameters, warehouses, storage, databases. |
+| `named-expression` | Execute a named expression callable, with `--dialect-version` probing. |
+| `named-procedure` | Execute a named procedure through the shared runner. |
+| `named-procedure-graph` | Run, list or validate a named procedure graph. |
+| `named-migration` | Apply, roll back or list named migrations. |
+| `named-connection` | Discover and describe named connection definitions. |
+
 ## What it can ask about
 
 Twenty-five types, in the order `--help` prints them. The catalogue families
@@ -110,7 +126,9 @@ is not the same as an empty list that would read as "it has none".
 | `--role` | `SNOWFLAKE_ROLE` | Role to assume. |
 | `--user`, `--password` | env | Credentials. |
 | `--authenticator` | _None_ | How the user is authenticated. |
-| `--use-async` | off | Drive the asynchronous backend. |
+| `--named-connection` | _None_ | Use a named connection from a Python module instead of explicit parameters. |
+| `--conn-param` | _None_ | `KEY=VALUE` override for the named connection; repeatable. |
+| `--async`, `--use-async` | off | Drive the asynchronous backend. |
 | `--column` | _None_ | The column a `value-samples` or `join-coverage` question is about. |
 | `--right-table`, `--right-column` | _None_ | The right-hand side of a `join-coverage` question. |
 | `--limit` | `100` | How many values `value-samples` lists when not given. |
@@ -132,12 +150,11 @@ is not the same as an empty list that would read as "it has none".
     Verify the first run against your account before relying on the shapes.
 *   **One question per invocation.** A CLI process is one connection that
     opens, answers, and closes — there is no cache carried between runs.
-*   **No `status` subcommand.** This backend implements no status
-    introspector — there is no `AbstractStatusIntrospector` implementation
-    under `introspection/` — so the CLI has no `status` command to wire up.
-    That is a missing library capability, not a forgotten command: `info`
-    reports the version and the protocol/capability matrix instead. Aligning
-    the backends on `status` starts in the library, not here.
+*   **`status` has its own SQL.** It reads `SHOW PARAMETERS IN ACCOUNT`,
+    `SHOW WAREHOUSES`, `SHOW DATABASES`, `SHOW USERS`, the session context
+    functions and `INFORMATION_SCHEMA.TABLE_STORAGE_METRICS`. The statements
+    are reviewed against the vendor documentation; none was run against a
+    real account. `info` still reports the version and capability matrix.
 
 ## Examples
 

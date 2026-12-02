@@ -237,7 +237,7 @@ class TestIntrospectParserContract:
         assert args.name is None
         assert args.include_system is False
         assert args.output == "table"
-        assert args.use_async is False
+        assert args.is_async is False
 
     def test_name_and_flags(self):
         args = build_parser().parse_args(

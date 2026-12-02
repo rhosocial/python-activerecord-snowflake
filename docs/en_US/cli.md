@@ -8,12 +8,9 @@ connected, what the account's own catalogue actually holds.
 python -m rhosocial.activerecord.backend.impl.snowflake --help
 ```
 
-Subcommands: `info`, `introspect`, `named-migration`.
-
-There is no `status` subcommand, and that is an accurate reflection of the
-library rather than a missing wire-up: this backend implements no status
-introspector, so there is no command to register. `info` carries the version and
-the capability matrix instead.
+Subcommands: `info`, `query`, `introspect`, `status`, `named-expression`,
+`named-procedure`, `named-procedure-graph`, `named-migration`,
+`named-connection`.
 
 ## `info`: no database needed
 
@@ -180,10 +177,27 @@ machine without `rich` prints JSON — the same document `-o json` would produce
 When calling the CLI from a script, do not depend on the format — ask with
 `-o json`.
 
-## After connecting: `introspect` and `named-migration`
+## After connecting: `query`, `introspect`, `status` and the named-* commands
 
 `info` reports what the **dialect class** answers. To learn what **this account**
-holds, connect with `introspect` or `named-migration`.
+holds, use `query`, `introspect`, `status`, or one of the named-* commands;
+`named-connection` inspects the connection definitions themselves.
+
+### `query`: one SQL statement
+
+```bash
+python -m rhosocial.activerecord.backend.impl.snowflake query \
+  --account myaccount --database mydb "SELECT * FROM users"
+python -m rhosocial.activerecord.backend.impl.snowflake query \
+  --account myaccount --database mydb -f query.sql
+python -m rhosocial.activerecord.backend.impl.snowflake query \
+  --named-connection myapp.connections.prod_db "SELECT 1"
+```
+
+The connector executes one statement per call, so a second statement in the
+same invocation is refused (`exit 1`) rather than partially applied. `-o`
+chooses `table`, `json`, `csv` or `tsv`; `--log-level` sets the logging level;
+`--async` (or the legacy `--use-async`) runs the asynchronous backend.
 
 ### `introspect`: the catalogue question
 
@@ -204,6 +218,39 @@ gated on the same switch the library consults, so asking a family this dialect
 declines is refused (exit 2) instead of answered with an empty list. The full
 list is in [Database introspection](introspection/README.md).
 
+### `status`: the account's operational reading
+
+```bash
+python -m rhosocial.activerecord.backend.impl.snowflake status all --account myaccount --database mydb
+python -m rhosocial.activerecord.backend.impl.snowflake status config --account myaccount
+python -m rhosocial.activerecord.backend.impl.snowflake status performance --account myaccount
+python -m rhosocial.activerecord.backend.impl.snowflake status storage --account myaccount --database mydb
+python -m rhosocial.activerecord.backend.impl.snowflake status databases --account myaccount
+python -m rhosocial.activerecord.backend.impl.snowflake status all --account myaccount -o json
+```
+
+`status` asks the server rather than the catalogue. `config` is
+`SHOW PARAMETERS IN ACCOUNT` (key, value, default, level, description, type);
+`performance` is one row per warehouse from `SHOW WAREHOUSES`, with the state
+as the value and size, cluster range and auto-suspend in the extra fields;
+`storage` sums `ACTIVE_BYTES` over the current database's
+`INFORMATION_SCHEMA.TABLE_STORAGE_METRICS`; `databases` is `SHOW DATABASES`;
+and `all` adds the session context (`CURRENT_USER()`, `CURRENT_ROLE()`,
+`CURRENT_DATABASE()`, `CURRENT_SCHEMA()`, `CURRENT_WAREHOUSE()`,
+`CURRENT_VERSION()`), `SHOW USERS` and the server version string. `-o` chooses
+`table`, `json`, `csv` or `tsv`; `all` is a nested document, so csv/tsv fall
+back to JSON.
+
+Two answers are deliberately empty rather than guessed. Connection limits:
+Snowflake does not publish a session-concurrency limit, so `connections` holds
+no counts and says why in `extra`. Storage without a current database: the
+metrics view is database-level, so `storage` reports no total and puts the
+reason in `extra` rather than printing a zero.
+
+Every status statement is reviewed against Snowflake's documentation and **none
+has been run against a real account** — this repository has none. Verify the
+first run against your account before relying on the shapes.
+
 ### `named-migration`
 
 ```bash
@@ -213,8 +260,78 @@ python -m rhosocial.activerecord.backend.impl.snowflake named-migration \
 
 Applies or rolls back a named migration class through the shared migration
 helper, with `--list`, `--describe`, `--dry-run`, `--all`,
-`--single-transaction`, `--param KEY=VALUE` and `--use-async` available. It
-connects, calls `introspect_and_adapt()` on the way, and disconnects.
+`--single-transaction`, `--param KEY=VALUE` and `--async` (the legacy
+`--use-async` spelling is still accepted) available. It connects, calls
+`introspect_and_adapt()` on the way, and disconnects.
+
+### `named-expression`
+
+```bash
+python -m rhosocial.activerecord.backend.impl.snowflake named-expression \
+  myapp.queries.active_users --account myaccount --database mydb
+python -m rhosocial.activerecord.backend.impl.snowflake named-expression \
+  myapp.queries.active_users --account myaccount --database mydb \
+  --param status=pending --dry-run
+python -m rhosocial.activerecord.backend.impl.snowflake named-expression \
+  myapp.queries --list
+```
+
+Executes a named expression (a callable returning an executable expression)
+through the shared helper. `--describe` shows the signature, `--dry-run` prints
+the rendered SQL, `--explain` runs the plan, and `--force` allows a non-SELECT
+statement. `--dialect-version 7.0.0` probes a different Snowflake version than
+the backend's own dialect; leave it out to use the backend dialect.
+
+### `named-procedure`
+
+```bash
+python -m rhosocial.activerecord.backend.impl.snowflake named-procedure \
+  myapp.procedures.monthly_report --account myaccount --database mydb \
+  --param month=2026-03
+python -m rhosocial.activerecord.backend.impl.snowflake named-procedure \
+  myapp.procedures.monthly_report --describe
+python -m rhosocial.activerecord.backend.impl.snowflake named-procedure \
+  myapp.procedures --list
+```
+
+Runs a named procedure through the shared procedure runner, with
+`--param KEY=VALUE`, `--transaction auto|step|none`, `--dry-run` and the same
+`--async` / `--use-async` switch as the other commands.
+
+### `named-procedure-graph`
+
+```bash
+python -m rhosocial.activerecord.backend.impl.snowflake \
+  named-procedure-graph myapp.npg.monthly_report \
+  --account myaccount --database mydb --params '{"month": "2026-04"}'
+python -m rhosocial.activerecord.backend.impl.snowflake \
+  named-procedure-graph myapp.npg --list
+python -m rhosocial.activerecord.backend.impl.snowflake \
+  named-procedure-graph myapp.npg.monthly_report --validate
+```
+
+Drives the shared procedure-graph helper: the graph named by the positional
+argument is executed, `--list` enumerates the graphs a module declares, and
+`--validate` checks the graph without running it. `--describe` shows the wave
+structure, `--waves` shows the decomposition, and `--dry-run` prints the plan.
+
+### `named-connection`
+
+```bash
+python -m rhosocial.activerecord.backend.impl.snowflake named-connection \
+  --list myapp.connections
+python -m rhosocial.activerecord.backend.impl.snowflake named-connection \
+  --show myapp.connections.prod_db
+python -m rhosocial.activerecord.backend.impl.snowflake named-connection \
+  --describe myapp.connections.prod_db --param role=ANALYST
+```
+
+Discovers and describes named connections. `--list` enumerates a module;
+`--show` prints a connection's signature and non-sensitive configuration;
+`--describe` resolves it to the fields that would be used. Sensitive fields are
+masked in the output. These connections can then be named by any command with
+`--named-connection`, with `--conn-param KEY=VALUE` overriding individual
+parameters.
 
 ### The version decides which answers are in force
 
@@ -271,5 +388,6 @@ only if you want a group prefix other than the module-derived default.
   empty answer
 - **[Database introspection](introspection/README.md)** — the catalogue
   questions `introspect` exposes
+- **[CLI usage](cli/README.md)** — connection flags and the other subcommands
 - **[The Generic and Specific Layers](https://github.com/Rhosocial/python-activerecord/blob/main/docs/en_US/backend/capability-surface.md)** —
   groups, provenance states and composition strategies

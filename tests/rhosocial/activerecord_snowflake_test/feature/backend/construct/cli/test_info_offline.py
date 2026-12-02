@@ -89,7 +89,7 @@ class TestCreateParser:
         assert args.verbose == 0
         assert args.version is None
         assert args.rich_ascii is False
-        assert args.use_async is False
+        assert args.is_async is False
 
     @pytest.mark.parametrize("fmt", cli_output.INFO_OUTPUT_CHOICES)
     def test_output_choices_parse(self, fmt):
