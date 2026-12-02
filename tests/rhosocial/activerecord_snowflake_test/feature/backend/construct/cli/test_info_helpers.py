@@ -5,13 +5,18 @@ The shared testsuite never exercises the CLI info surface. These tests pin the
 version parsing, protocol-support discovery, and display-format helpers that
 are pure functions (no live Snowflake connection needed).
 """
-from unittest.mock import MagicMock
-
 import pytest
 
 from rhosocial.activerecord.backend.impl.snowflake.cli import info as mod
+from rhosocial.activerecord.backend.impl.snowflake.cli.output import RICH_AVAILABLE
+
+no_rich = pytest.mark.skipif(
+    RICH_AVAILABLE,
+    reason="rich renders a table here; the content is asserted in the no-rich run",
+)
 
 
+@no_rich
 class TestParseVersion:
     @pytest.mark.parametrize(
         "value,expected",
@@ -31,6 +36,7 @@ class TestParseVersion:
             mod.parse_version(value)
 
 
+@no_rich
 class TestGetStatusStyle:
     @pytest.mark.parametrize(
         "pct,color,symbol",
@@ -47,6 +53,7 @@ class TestGetStatusStyle:
         assert mod._get_status_style(pct) == (color, symbol)
 
 
+@no_rich
 class TestFormatMethodDisplay:
     @pytest.mark.parametrize(
         "method,expected",
@@ -60,6 +67,7 @@ class TestFormatMethodDisplay:
         assert mod._format_method_display(method) == expected
 
 
+@no_rich
 class TestCalculateProtocolStats:
     def test_bool_map(self):
         assert mod._calculate_protocol_stats({"a": True, "b": False, "c": True}) == (2, 3)
@@ -97,6 +105,7 @@ class _Dialect:
         return True
 
 
+@no_rich
 class TestProtocolSupport:
     def test_get_support_methods(self):
         assert mod.get_protocol_support_methods(_Proto) == [

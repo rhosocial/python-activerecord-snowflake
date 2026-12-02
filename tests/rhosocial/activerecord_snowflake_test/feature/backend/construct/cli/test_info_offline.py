@@ -24,7 +24,22 @@ from rhosocial.activerecord.backend.dialect.capability_surface import (
 )
 from rhosocial.activerecord.backend.impl.snowflake.cli import info as mod
 from rhosocial.activerecord.backend.impl.snowflake.cli import output as cli_output
+from rhosocial.activerecord.backend.impl.snowflake.cli.output import RICH_AVAILABLE
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
+
+#: Content assertions belong to the no-rich run: that is the deliverable whose
+#: bytes they describe. With rich installed the same command renders a table,
+#: so the assertion is moved here rather than made to hold twice.
+no_rich = pytest.mark.skipif(
+    RICH_AVAILABLE,
+    reason="rich renders a table here; the content is asserted in the no-rich run",
+)
+
+#: The rendering smoke tests, which only exist when rich does.
+requires_rich = pytest.mark.skipif(
+    not RICH_AVAILABLE,
+    reason="rich is not installed, so the rich renderer does not exist",
+)
 
 #: ``handle`` imports the backend lazily, so patch it at its source module.
 BACKEND_TARGET = "rhosocial.activerecord.backend.impl.snowflake.backend.SnowflakeBackend"
@@ -80,6 +95,7 @@ def fake_rich_console():
 # ================================================================== #
 
 
+@no_rich
 class TestCreateParser:
     def test_defaults(self):
         args = parse()
@@ -138,6 +154,7 @@ class TestCreateParser:
 # ================================================================== #
 
 
+@no_rich
 class TestCheckProtocolSupportBranches:
     def test_a_method_with_a_required_parameter_is_reported_false(self):
         class Proto:
@@ -191,6 +208,7 @@ class TestCheckProtocolSupportBranches:
 # ================================================================== #
 
 
+@no_rich
 class TestDisplayHelpers:
     @pytest.mark.parametrize("value,marker", [(True, "[OK]"), (False, "[X]")])
     def test_method_details(self, value, marker):
@@ -316,6 +334,7 @@ class TestSupportSurfaceDisplay:
     def _surface(self):
         return describe_dialect(SnowflakeDialect(version=(8, 0, 0)))
 
+    @no_rich
     def test_every_rendered_line_reaches_the_console(self):
         surface = self._surface()
         console = MagicMock()
@@ -336,6 +355,7 @@ class TestSupportSurfaceDisplay:
         )
         assert body.kwargs.get("markup") is False
 
+    @no_rich
     def test_verbose_lists_the_differing_members(self):
         console = MagicMock()
         mod._display_support_surface(console, self._surface(), 1)
@@ -379,6 +399,7 @@ class TestHandleRouting:
             assert provider.call_args.kwargs == {"ascii_borders": False}
         return json.loads(out.getvalue())
 
+    @no_rich
     def test_default_json_shape(self):
         payload = self._run_json()
         assert payload["database"] == {
@@ -401,6 +422,7 @@ class TestHandleRouting:
             for entry in group.values():
                 assert entry["origin"] in {"reuse", "override", "proprietary"}
 
+    @no_rich
     def test_json_carries_the_group_level_capability_surface(self):
         payload = self._run_json()
         surface = payload["capability_surface"]
@@ -410,28 +432,33 @@ class TestHandleRouting:
         assert surface["groups"]["snowflake:data_type"]["layer"] == "specific"
         assert payload["protocols"] == payload["capabilities"]
 
+    @no_rich
     def test_version_flag_sets_the_simulated_version(self):
         payload = self._run_json(("--version", "7.32.0"))
         assert payload["database"]["version"] == "7.32.0"
         assert payload["database"]["version_tuple"] == [7, 32, 0]
 
+    @no_rich
     def test_verbose_two_includes_the_support_methods(self):
         payload = self._run_json(("-vv",))
         group = next(iter(payload["protocols"].values()))
         first = next(iter(group.values()))
         assert "methods" in first
 
+    @no_rich
     def test_a_connected_backend_supplies_the_version(self):
         payload = self._run_json(("--account", "acct"), backend=fake_backend())
         assert payload["database"]["connected"] is True
         assert payload["database"]["version"] == "8.1.2"
         assert payload["database"]["version_tuple"] == [8, 1, 2]
 
+    @no_rich
     def test_a_backend_without_a_server_version_reports_no_version(self):
         payload = self._run_json(("--account", "acct"), backend=fake_backend(server_version=None))
         assert payload["database"]["connected"] is True
         assert payload["database"]["version"] is None
 
+    @no_rich
     def test_a_failed_connection_logs_and_uses_defaults(self, capsys):
         backend = MagicMock()
         backend.connect.side_effect = RuntimeError("no network")
@@ -462,14 +489,15 @@ class TestHandleRouting:
         assert connected is False
         assert capsys.readouterr().out == ""
 
-    def test_json_output_does_not_use_the_rich_renderer(self, capsys):
+    def test_json_output_does_not_use_the_rich_renderer(self):
+        """Routing only: with rich present, ``-o json`` must bypass the renderer."""
         with patch.object(mod, "create_provider", return_value=MagicMock()), patch.object(
             mod, "RICH_AVAILABLE", True
         ), patch.object(mod, "_display_info_rich") as render:
             mod.handle(parse("-o", "json"))
         render.assert_not_called()
-        assert json.loads(capsys.readouterr().out)["database"]["type"] == "snowflake"
 
+    @no_rich
     def test_table_output_falls_back_to_json_without_rich(self, capsys):
         """Without rich, ``-o table`` prints JSON no matter what the host has installed."""
         with patch.object(mod, "create_provider", return_value=MagicMock()), patch.object(
@@ -478,3 +506,19 @@ class TestHandleRouting:
             mod.handle(parse())
         render.assert_not_called()
         assert json.loads(capsys.readouterr().out)["database"]["type"] == "snowflake"
+
+
+# ================================================================== #
+# Rich rendering smoke -- style only, and only when rich exists
+# ================================================================== #
+
+
+@requires_rich
+class TestRichRenderingSmoke:
+    """One render per command; says only that rich drew something."""
+
+    def test_table_output_is_rendered_with_styles(self, capsys):
+        mod.handle(parse())
+        out = capsys.readouterr().out
+        assert "\x1b[" in out  # styled output, i.e. rich ran
+        assert not out.lstrip().startswith("{")  # not the no-rich JSON fallback

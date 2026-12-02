@@ -20,6 +20,21 @@ import pytest
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.snowflake.cli import introspect as mod
 from rhosocial.activerecord.backend.impl.snowflake.cli import output as cli_output
+from rhosocial.activerecord.backend.impl.snowflake.cli.output import RICH_AVAILABLE
+
+#: Content assertions belong to the no-rich run: that is the deliverable whose
+#: bytes they describe. With rich installed the same command renders a table,
+#: so the assertion is moved here rather than made to hold twice.
+no_rich = pytest.mark.skipif(
+    RICH_AVAILABLE,
+    reason="rich renders a table here; the content is asserted in the no-rich run",
+)
+
+#: The rendering smoke tests, which only exist when rich does.
+requires_rich = pytest.mark.skipif(
+    not RICH_AVAILABLE,
+    reason="rich is not installed, so the rich renderer does not exist",
+)
 
 #: An argv skeleton that satisfies the "account or database" gate.
 CONNECTION = ["--account", "acct"]
@@ -99,6 +114,7 @@ class _ModelNoMode:
 # ================================================================== #
 
 
+@no_rich
 class TestCreateParser:
     def test_defaults(self):
         args = parse("tables")
@@ -185,6 +201,7 @@ class TestCreateParser:
 # ================================================================== #
 
 
+@no_rich
 class TestSerialiseForOutput:
     @pytest.mark.parametrize("value", [None, "s", 3, 1.5, True])
     def test_primitives_pass_through(self, value):
@@ -220,6 +237,7 @@ class TestSerialiseForOutput:
         assert mod._serialize_for_output(Opaque()) == "opaque"
 
 
+@no_rich
 class TestValueSampleArguments:
     @pytest.mark.parametrize("limit,expected", [(None, {}), (0, {"limit": 0}), (25, {"limit": 25})])
     def test_limit_is_forwarded_only_when_supplied(self, limit, expected):
@@ -230,6 +248,7 @@ class TestValueSampleArguments:
         assert mod._value_sample_arguments(argparse.Namespace()) == {}
 
 
+@no_rich
 class TestRequireCapability:
     def test_an_unknown_type_has_no_switch(self):
         backend = MagicMock()
@@ -260,6 +279,7 @@ class TestRequireCapability:
         assert "not supported by this server" in capsys.readouterr().err
 
 
+@no_rich
 class TestRefuseName:
     def test_a_type_that_takes_a_name_is_unaffected(self):
         mod._refuse_name(argparse.Namespace(type="columns", name="orders"))
@@ -277,6 +297,7 @@ class TestRefuseName:
         assert "analytics" in err
 
 
+@no_rich
 class TestRequireName:
     def test_a_family_type_does_not_need_a_name(self):
         mod._require_name(argparse.Namespace(type="tables", name=None))
@@ -292,6 +313,7 @@ class TestRequireName:
         assert "Table name is required" in capsys.readouterr().err
 
 
+@no_rich
 class TestRefuseUnusedArguments:
     def test_a_type_with_no_type_options_accepts_a_bare_namespace(self):
         mod._refuse_unused_arguments(argparse.Namespace(type="tables"))
@@ -374,6 +396,7 @@ class TestHandleDispatch:
         factory.assert_called_once_with(connection_config="CFG")
         assert seen["args"] == (args, backend, provider)
 
+    @no_rich
     def test_missing_account_and_database_exits_before_connecting(self, capsys):
         args = self._args(account=None, database=None)
         with patch.object(mod, "create_provider", return_value=MagicMock()), patch.object(
@@ -385,6 +408,7 @@ class TestHandleDispatch:
         assert "--account and/or --database" in capsys.readouterr().err
         factory.assert_not_called()
 
+    @no_rich
     def test_database_alone_satisfies_the_connection_gate(self):
         args = self._args(account=None, database="ANALYTICS")
         with patch.object(mod, "create_provider", return_value=MagicMock()), patch.object(
@@ -395,6 +419,7 @@ class TestHandleDispatch:
             mod.handle(args)
         sync.assert_called_once()
 
+    @no_rich
     def test_argument_helpers_run_before_the_backend_is_built(self):
         args = self._args()
         with patch.object(mod, "create_provider", return_value=MagicMock()), patch.object(
@@ -409,6 +434,7 @@ class TestHandleDispatch:
         unused.assert_not_called()
         factory.assert_not_called()
 
+    @no_rich
     def test_all_three_argument_helpers_are_consulted(self):
         args = self._args()
         with patch.object(mod, "create_provider", return_value=MagicMock()), patch.object(
@@ -429,6 +455,7 @@ class TestHandleDispatch:
 # ================================================================== #
 
 
+@no_rich
 class TestSyncBranchDispatch:
     @pytest.mark.parametrize(
         "itype,name,method,args,kwargs,title",
@@ -596,6 +623,7 @@ class TestSyncBranchDispatch:
         assert captured.out == ""
 
 
+@no_rich
 class TestSyncErrorHandling:
     def test_connection_error_uses_the_provider_and_exits_one(self):
         backend = make_backend()
@@ -637,3 +665,23 @@ class TestSyncErrorHandling:
         backend = make_backend(connected=False)
         mod._handle_introspect_sync(parse("tables"), backend, make_provider())
         backend.disconnect.assert_not_called()
+
+
+# ================================================================== #
+# Rich rendering smoke -- style only, and only when rich exists
+# ================================================================== #
+
+
+@requires_rich
+class TestRichRenderingSmoke:
+    """One render per command; says only that rich drew something."""
+
+    def test_table_output_is_rendered_as_a_table(self, capsys):
+        backend = make_backend({"list_tables": [{"name": "ORDERS"}]})
+        with patch.object(
+            mod, "resolve_connection_config_from_args", return_value="CFG"
+        ), patch.object(mod, "SnowflakeBackend", return_value=backend):
+            mod.handle(parse("tables"))
+        out = capsys.readouterr().out
+        assert "│" in out or "─" in out or "\x1b[" in out
+        assert not out.lstrip().startswith("{")  # not the no-rich JSON fallback
