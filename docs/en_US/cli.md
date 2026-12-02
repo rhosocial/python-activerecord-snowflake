@@ -202,7 +202,7 @@ render", introspection says "what the account actually holds".
 Twenty-five types are offered, and on the synchronous path every one of them is
 gated on the same switch the library consults, so asking a family this dialect
 declines is refused (exit 2) instead of answered with an empty list. The full
-list is in [Database introspection](../introspection/README.md).
+list is in [Database introspection](introspection/README.md).
 
 ### `named-migration`
 
@@ -266,10 +266,10 @@ only if you want a group prefix other than the module-derived default.
 
 ## See also
 
-- **[Capability boundaries & fail-fast](../introduction/capability_boundaries.md)** —
+- **[Capability boundaries & fail-fast](introduction/capability_boundaries.md)** —
   the probes this backend answers, and why `False` is a refusal rather than an
   empty answer
-- **[Database introspection](../introspection/README.md)** — the catalogue
+- **[Database introspection](introspection/README.md)** — the catalogue
   questions `introspect` exposes
 - **[The Generic and Specific Layers](https://github.com/Rhosocial/python-activerecord/blob/main/docs/en_US/backend/capability-surface.md)** —
   groups, provenance states and composition strategies
