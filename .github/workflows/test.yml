@@ -244,3 +244,13 @@ jobs:
         run: |
           export PYTHONPATH=src:tests
           python -m pytest tests/rhosocial/activerecord_snowflake_test/feature/rules -q -p no:warnings
+
+      - name: Rich rendering smoke
+        # rich is optional: the full suite runs without it and asserts content
+        # there. Install it in this connection-free job and run the style-only
+        # smoke tests that prove the rich path still renders, so neither
+        # environment can silently stop being tested.
+        run: |
+          python -m pip install rich
+          export PYTHONPATH=src:tests
+          python -m pytest tests/rhosocial/activerecord_snowflake_test/feature/backend/construct/cli/test_cli_rich_smoke.py -q -p no:warnings

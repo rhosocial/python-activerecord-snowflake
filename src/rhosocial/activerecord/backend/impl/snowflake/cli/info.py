@@ -189,7 +189,11 @@ def handle(args):
         "suggestions": _cap.build_suggestion_report(dialect, args.verbose),
         # Group-level support degree and the distance from the generic layer.
         # Derived from the dialect class alone, so it is present offline too.
-        "capability_surface": describe_dialect(dialect),
+        # Member detail is requested only at -vv: it repeats a class name per
+        # member and dominates the payload, so a casual `-o json` stays a summary.
+        "capability_surface": describe_dialect(
+            dialect, include_member_detail=getattr(args, "verbose", 0) >= 2
+        ),
         # compatibility alias for one release cycle
         "protocols": capabilities,
     }

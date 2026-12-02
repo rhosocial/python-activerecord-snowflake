@@ -20,21 +20,7 @@ import pytest
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.snowflake.cli import introspect as mod
 from rhosocial.activerecord.backend.impl.snowflake.cli import output as cli_output
-from rhosocial.activerecord.backend.impl.snowflake.cli.output import RICH_AVAILABLE
-
-#: Content assertions belong to the no-rich run: that is the deliverable whose
-#: bytes they describe. With rich installed the same command renders a table,
-#: so the assertion is moved here rather than made to hold twice.
-no_rich = pytest.mark.skipif(
-    RICH_AVAILABLE,
-    reason="rich renders a table here; the content is asserted in the no-rich run",
-)
-
-#: The rendering smoke tests, which only exist when rich does.
-requires_rich = pytest.mark.skipif(
-    not RICH_AVAILABLE,
-    reason="rich is not installed, so the rich renderer does not exist",
-)
+from support.rich_env import no_rich
 
 #: An argv skeleton that satisfies the "account or database" gate.
 CONNECTION = ["--account", "acct"]
@@ -665,23 +651,3 @@ class TestSyncErrorHandling:
         backend = make_backend(connected=False)
         mod._handle_introspect_sync(parse("tables"), backend, make_provider())
         backend.disconnect.assert_not_called()
-
-
-# ================================================================== #
-# Rich rendering smoke -- style only, and only when rich exists
-# ================================================================== #
-
-
-@requires_rich
-class TestRichRenderingSmoke:
-    """One render per command; says only that rich drew something."""
-
-    def test_table_output_is_rendered_as_a_table(self, capsys):
-        backend = make_backend({"list_tables": [{"name": "ORDERS"}]})
-        with patch.object(
-            mod, "resolve_connection_config_from_args", return_value="CFG"
-        ), patch.object(mod, "SnowflakeBackend", return_value=backend):
-            mod.handle(parse("tables"))
-        out = capsys.readouterr().out
-        assert "│" in out or "─" in out or "\x1b[" in out
-        assert not out.lstrip().startswith("{")  # not the no-rich JSON fallback

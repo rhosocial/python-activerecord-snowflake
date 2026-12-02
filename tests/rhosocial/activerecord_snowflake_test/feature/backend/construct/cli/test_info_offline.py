@@ -24,22 +24,8 @@ from rhosocial.activerecord.backend.dialect.capability_surface import (
 )
 from rhosocial.activerecord.backend.impl.snowflake.cli import info as mod
 from rhosocial.activerecord.backend.impl.snowflake.cli import output as cli_output
-from rhosocial.activerecord.backend.impl.snowflake.cli.output import RICH_AVAILABLE
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
-
-#: Content assertions belong to the no-rich run: that is the deliverable whose
-#: bytes they describe. With rich installed the same command renders a table,
-#: so the assertion is moved here rather than made to hold twice.
-no_rich = pytest.mark.skipif(
-    RICH_AVAILABLE,
-    reason="rich renders a table here; the content is asserted in the no-rich run",
-)
-
-#: The rendering smoke tests, which only exist when rich does.
-requires_rich = pytest.mark.skipif(
-    not RICH_AVAILABLE,
-    reason="rich is not installed, so the rich renderer does not exist",
-)
+from support.rich_env import no_rich
 
 #: ``handle`` imports the backend lazily, so patch it at its source module.
 BACKEND_TARGET = "rhosocial.activerecord.backend.impl.snowflake.backend.SnowflakeBackend"
@@ -433,6 +419,23 @@ class TestHandleRouting:
         assert payload["protocols"] == payload["capabilities"]
 
     @no_rich
+    def test_the_capability_surface_is_a_summary_by_default(self):
+        """The per-member view is a diagnostic, not part of the default payload."""
+        surface = self._run_json()["capability_surface"]
+        assert surface["groups"]
+        for group in surface["groups"].values():
+            assert "member_detail" not in group
+
+    @no_rich
+    def test_verbose_two_asks_for_the_member_detail(self):
+        """``-vv`` is where the per-member view is requested and rendered."""
+        surface = self._run_json(("-vv",))["capability_surface"]
+        detailed = [g for g in surface["groups"].values() if "member_detail" in g]
+        assert detailed
+        detail = next(iter(detailed[0]["member_detail"].values()))
+        assert set(detail) >= {"role", "value", "support", "provider", "signature", "error"}
+
+    @no_rich
     def test_version_flag_sets_the_simulated_version(self):
         payload = self._run_json(("--version", "7.32.0"))
         assert payload["database"]["version"] == "7.32.0"
@@ -506,19 +509,3 @@ class TestHandleRouting:
             mod.handle(parse())
         render.assert_not_called()
         assert json.loads(capsys.readouterr().out)["database"]["type"] == "snowflake"
-
-
-# ================================================================== #
-# Rich rendering smoke -- style only, and only when rich exists
-# ================================================================== #
-
-
-@requires_rich
-class TestRichRenderingSmoke:
-    """One render per command; says only that rich drew something."""
-
-    def test_table_output_is_rendered_with_styles(self, capsys):
-        mod.handle(parse())
-        out = capsys.readouterr().out
-        assert "\x1b[" in out  # styled output, i.e. rich ran
-        assert not out.lstrip().startswith("{")  # not the no-rich JSON fallback
