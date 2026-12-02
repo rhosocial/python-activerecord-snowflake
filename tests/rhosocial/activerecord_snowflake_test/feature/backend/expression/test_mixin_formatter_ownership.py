@@ -43,7 +43,7 @@ ALLOWED_SHARED_HELPERS = {
         "type node and makes no clause or node-kind choice. CREATE, ALTER and DROP "
         "each place that same token in their own statement skeleton."
     ),
-    "types.py:SnowflakeTypeSupportMixin._format_number": (
+    "data_type.py:SnowflakeTypeSupportMixin._format_number": (
         "Pure primitive utility: it renders one precision-and-scale pair from the "
         "caller's own node. The two numeric type formatters pass their own numbers "
         "in; no type kind or clause grammar is selected here."

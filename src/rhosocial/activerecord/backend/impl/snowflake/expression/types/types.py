@@ -29,7 +29,7 @@ both), ``BINARY(n)``-vs-``VARBINARY(n)`` (``BINARY`` and ``VARBINARY`` are the
 same type), and a ``REAL`` that stores 4 bytes (Snowflake's ``REAL`` is its
 64-bit ``FLOAT``).  The core concepts that have no Snowflake counterpart are
 named in
-:meth:`~...mixins.types.SnowflakeTypeSupportMixin.suggest_substitute_types`
+:meth:`~...mixins.data_type.SnowflakeTypeSupportMixin.suggest_substitute_types`
 rather than being faked with a formatter.
 
 One class here is **conditional**: :class:`SnowflakeUuidType` renders the
@@ -103,14 +103,14 @@ class SnowflakeNumberType(DecimalType):
 
     What is Snowflake's is the ceiling: at most 38 significant digits and a
     maximum scale of 37, checked by
-    :meth:`~...mixins.types.SnowflakeTypeSupportMixin._validate_number_precision`
+    :meth:`~...mixins.data_type.SnowflakeTypeSupportMixin._validate_number_precision`
     at render time.
 
     ``scale`` is part of this type's identity — core puts it in ``PARAMETERS`` —
     and Snowflake's ``NUMBER(precision, scale)`` really does take one, so it is
     rendered and never discarded.  The one thing Snowflake has no spelling for
     is a scale without a precision, so that combination is refused; see
-    :meth:`~...mixins.types.SnowflakeTypeSupportMixin._format_number`.
+    :meth:`~...mixins.data_type.SnowflakeTypeSupportMixin._format_number`.
     https://docs.snowflake.com/en/sql-reference/data-types-numeric
 
     **``unsigned`` is carried and refused here, not inherited-by-accident.**
@@ -125,7 +125,7 @@ class SnowflakeNumberType(DecimalType):
     other of which cannot even be asked.  ``unsigned`` is therefore declared
     here too, in the same position core puts it (appended, after ``precision``
     and ``scale``), and refused by
-    :meth:`~...mixins.types.SnowflakeTypeSupportMixin._refuse_unsigned_numeric`
+    :meth:`~...mixins.data_type.SnowflakeTypeSupportMixin._refuse_unsigned_numeric`
     for the same reason core's ``decimal`` is — Snowflake's numeric inventory
     has no unsigned row and its column grammar has no modifier after the type
     name.
@@ -346,7 +346,7 @@ class SnowflakeUuidType(UUIDType):
     **Gated on the server version.**  There is no ``UUID`` word in a release
     before 10.2 — the type page and the summary table both simply do not list it
     before then — so the formatter refuses below 10.2 rather than writing DDL the
-    server will reject, and :meth:`~...mixins.types.SnowflakeTypeSupportMixin.
+    server will reject, and :meth:`~...mixins.data_type.SnowflakeTypeSupportMixin.
     suggest_substitute_types` keeps pointing the core ``uuid`` concept at ``VARCHAR``
     there.  Above 10.2 the suggestion points here instead.
     https://docs.snowflake.com/en/sql-reference/intro-summary-data-types

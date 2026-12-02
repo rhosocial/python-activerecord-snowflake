@@ -21,7 +21,7 @@ The one thing this module deliberately does **not** do is restate storage
 facts. ``FLOAT`` collapsing onto ``DOUBLE``, ``TEXT`` onto ``VARCHAR``,
 ``INT`` onto ``NUMBER(38, 0)`` -- those belong to the DDL layer and are
 already carried there (see :mod:`..expression.types.types` and
-:class:`~.types.SnowflakeTypeSupportMixin`). A column class says what a value
+:class:`~.data_type.SnowflakeTypeSupportMixin`). A column class says what a value
 can *do*, so where a storage collapse would change no operation, the collapse
 is not mentioned here at all; where it would, the docstring says so and points
 at the DDL side.

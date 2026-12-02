@@ -49,7 +49,8 @@ from .transaction import (
 )
 from .undrop import SnowflakeUndropMixin
 from .variant import SnowflakeVariantMixin
-from .types import SnowflakeTypeSupportMixin
+from .data_type import SnowflakeTypeSupportMixin
+from .database_assigned_column import SnowflakeDatabaseAssignedColumnMixin
 from .column_type import SnowflakeColumnTypeMixin
 from .data_type_suggestions import SnowflakeDataTypeSuggestionsMixin
 from .warehouse import SnowflakeWarehouseMixin
@@ -115,6 +116,7 @@ __all__ = [
     "SnowflakeUndropMixin",
     "SnowflakeVariantMixin",
     "SnowflakeTypeSupportMixin",
+    "SnowflakeDatabaseAssignedColumnMixin",
     "SnowflakeColumnTypeMixin",
     "SnowflakeWarehouseMixin",
     "SnowflakeAlterColumnModifierMixin",

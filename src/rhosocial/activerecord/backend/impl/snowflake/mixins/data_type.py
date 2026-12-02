@@ -1,7 +1,13 @@
-# src/rhosocial/activerecord/backend/impl/snowflake/mixins/types.py
+# src/rhosocial/activerecord/backend/impl/snowflake/mixins/data_type.py
 """Snowflake DataType formatting and parsing mixin.
 
 Uses DataTypeMixin naming-convention dispatch for Snowflake-specific type SQL.
+
+This module is the ``data_type`` domain: it answers which data types this
+dialect has (the ``supports_data_type_*`` probes, including the version-gated
+Snowflake-specific ones) and how each one is spelled, so that
+``group_for_provider`` derives ``snowflake:data_type`` -- the same domain core
+spells ``generic:data_type`` from ``dialect/mixins/data_type.py``.
 """
 
 from __future__ import annotations
@@ -9,7 +15,7 @@ from __future__ import annotations
 from typing import Optional, Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.dialect.mixins.ddl_type import DataTypeMixin
+from rhosocial.activerecord.backend.dialect.mixins.data_type import DataTypeMixin
 from rhosocial.activerecord.backend.dialect.protocols import DataTypeSupport
 # Aliased because this module also uses ``Type[DataType]``-style annotations
 # from ``typing``; ``TypeObject`` names the schema object a UDT reference is.
@@ -148,6 +154,130 @@ class SnowflakeTypeSupportMixin(DataTypeMixin, DataTypeSupport):
             return tuple(version) >= SNOWFLAKE_UUID_TYPE_MIN_VERSION
         except TypeError:
             return False
+
+    # ------------------------------------------------------------------
+    # DataTypeSupport — capability gates (the plain concepts)
+    # ------------------------------------------------------------------
+
+    def supports_data_type_integer(self) -> bool:
+        return True
+
+    def supports_data_type_tinyint(self) -> bool:
+        # Rendered, not substituted: TINYINT is one of Snowflake's own integer
+        # names.  It stores NUMBER(38, 0) like every other one — see
+        # SnowflakeTypeSupportMixin.format_data_type_tinyint.
+        return True
+
+    def supports_data_type_bigint(self) -> bool:
+        return True
+
+    def supports_data_type_smallint(self) -> bool:
+        return True
+
+    def supports_data_type_float(self) -> bool:
+        return True
+
+    def supports_data_type_real(self) -> bool:
+        # Snowflake's REAL is its 64-bit FLOAT; the word exists, the 4-byte
+        # width does not.  Rendered so the requested spelling stays visible.
+        return True
+
+    def supports_data_type_double(self) -> bool:
+        return True
+
+    def supports_data_type_decimal(self) -> bool:
+        return True
+
+    def supports_data_type_boolean(self) -> bool:
+        return True
+
+    def supports_data_type_varchar(self) -> bool:
+        return True
+
+    def supports_data_type_char(self) -> bool:
+        return True
+
+    def supports_data_type_text(self) -> bool:
+        return True
+
+    def supports_data_type_blob(self) -> bool:
+        return True
+
+    def supports_data_type_custom(self) -> bool:
+        # So that the introspection parser's honest-ignorance fallback can be
+        # written back out verbatim; the name is validated in CustomType's
+        # constructor.
+        return True
+
+    def supports_data_type_datetime(self) -> bool:
+        return True
+
+    def supports_data_type_date(self) -> bool:
+        return True
+
+    def supports_data_type_time(self) -> bool:
+        return True
+
+    def supports_data_type_timetz(self) -> bool:
+        # Snowflake has no TIME WITH TIME ZONE, so this renders TIME — but the
+        # concept is accepted rather than refused because the zone is the only
+        # part that has no storage, and the time of day does.
+        return True
+
+    def supports_data_type_timestamp(self) -> bool:
+        return True
+
+    def supports_data_type_timestamptz(self) -> bool:
+        # Rendered as TIMESTAMP_TZ, which stores the offset with the value.
+        return True
+
+    def supports_data_type_json(self) -> bool:
+        return True
+
+    def supports_data_type_snowflake_varchar(self) -> bool:
+        return True
+
+    def supports_data_type_snowflake_number(self) -> bool:
+        return True
+
+    def supports_data_type_snowflake_float(self) -> bool:
+        return True
+
+    def supports_data_type_snowflake_boolean(self) -> bool:
+        return True
+
+    def supports_data_type_snowflake_timestamp_ltz(self) -> bool:
+        return True
+
+    def supports_data_type_snowflake_timestamp_ntz(self) -> bool:
+        return True
+
+    def supports_data_type_snowflake_timestamp_tz(self) -> bool:
+        return True
+
+    def supports_data_type_snowflake_date(self) -> bool:
+        return True
+
+    def supports_data_type_snowflake_time(self) -> bool:
+        return True
+
+    def supports_data_type_snowflake_blob(self) -> bool:
+        return True
+
+    def supports_data_type_snowflake_variant(self) -> bool:
+        return True
+
+    def supports_data_type_snowflake_object(self) -> bool:
+        return True
+
+    def supports_data_type_snowflake_array(self) -> bool:
+        return True
+
+    def supports_data_type_snowflake_geography(self) -> bool:
+        return True
+
+    def supports_data_type_snowflake_geometry(self) -> bool:
+        return True
 
     def _validate_number_precision(self, precision: int, scale: int = 0) -> None:
         if not 1 <= precision <= self._SNOW_NUMBER_PRECISION_MAX:

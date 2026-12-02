@@ -61,16 +61,13 @@ RETIRED_ITEM_EXISTS_CLAIMS = (
     "other kinds refuse",
 )
 
-#: (module, sync protocol name, async twin name) for the four families.
+#: (module, protocol name) for the four families. Core deleted the async twin
+#: of each family -- they divided nothing -- so one protocol names a family.
 FAMILY_MODULES = [
-    (structure, "StructureIntrospectionSupport", "AsyncStructureIntrospectionSupport"),
-    (
-        operational_stats,
-        "OperationalStatsIntrospectionSupport",
-        "AsyncOperationalStatsIntrospectionSupport",
-    ),
-    (data_profile, "DataProfileIntrospectionSupport", "AsyncDataProfileIntrospectionSupport"),
-    (ddl_extraction, "DdlExtractionIntrospectionSupport", "AsyncDdlExtractionIntrospectionSupport"),
+    (structure, "StructureIntrospectionSupport"),
+    (operational_stats, "OperationalStatsIntrospectionSupport"),
+    (data_profile, "DataProfileIntrospectionSupport"),
+    (ddl_extraction, "DdlExtractionIntrospectionSupport"),
 ]
 
 
@@ -108,14 +105,20 @@ class TestLegacyNamesAreGone:
 
 
 class TestFamiliesImportFromTheirOwnModules:
-    @pytest.mark.parametrize("module,sync_name,async_name", FAMILY_MODULES)
-    def test_each_family_class_comes_from_its_new_module(self, module, sync_name, async_name):
-        sync = getattr(module, sync_name)
-        async_ = getattr(module, async_name)
-        assert sync.__module__ == module.__name__
-        assert async_.__module__ == module.__name__
-        assert getattr(dialect_protocols, sync_name) is sync
-        assert getattr(dialect_protocols, async_name) is async_
+    @pytest.mark.parametrize("module,protocol_name", FAMILY_MODULES)
+    def test_each_family_class_comes_from_its_new_module(self, module, protocol_name):
+        protocol = getattr(module, protocol_name)
+        assert protocol.__module__ == module.__name__
+        assert getattr(dialect_protocols, protocol_name) is protocol
+
+    def test_no_async_twin_survives(self):
+        """The async twins were deleted from core; none is re-exported here."""
+        twins = [
+            name
+            for name in dir(dialect_protocols)
+            if name.startswith("Async") and name.endswith("IntrospectionSupport")
+        ]
+        assert not twins, twins
 
     def test_the_family_modules_are_the_new_introspect_modules(self):
         expected = {

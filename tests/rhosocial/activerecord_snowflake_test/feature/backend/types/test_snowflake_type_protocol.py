@@ -50,7 +50,7 @@ from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDiale
 from rhosocial.activerecord.backend.impl.snowflake.introspection.type_parser import (
     SnowflakeTypeParser,
 )
-from rhosocial.activerecord.backend.impl.snowflake.mixins.types import (
+from rhosocial.activerecord.backend.impl.snowflake.mixins.data_type import (
     SNOWFLAKE_UUID_TYPE_MIN_VERSION,
 )
 from rhosocial.activerecord.backend.impl.snowflake.protocols import (

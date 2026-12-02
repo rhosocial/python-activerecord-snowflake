@@ -111,26 +111,22 @@ from rhosocial.activerecord.backend.suggestion.protocols import (
 INTROSPECTION_FAMILIES = [
     {
         "name": "structure",
-        "sync": dialect_protocols.StructureIntrospectionSupport,
-        "async_": dialect_protocols.AsyncStructureIntrospectionSupport,
+        "protocol": dialect_protocols.StructureIntrospectionSupport,
         "answered": True,
     },
     {
         "name": "operational-stats",
-        "sync": dialect_protocols.OperationalStatsIntrospectionSupport,
-        "async_": dialect_protocols.AsyncOperationalStatsIntrospectionSupport,
+        "protocol": dialect_protocols.OperationalStatsIntrospectionSupport,
         "answered": False,
     },
     {
         "name": "data-profile",
-        "sync": dialect_protocols.DataProfileIntrospectionSupport,
-        "async_": dialect_protocols.AsyncDataProfileIntrospectionSupport,
+        "protocol": dialect_protocols.DataProfileIntrospectionSupport,
         "answered": True,
     },
     {
         "name": "ddl-extraction",
-        "sync": dialect_protocols.DdlExtractionIntrospectionSupport,
-        "async_": dialect_protocols.AsyncDdlExtractionIntrospectionSupport,
+        "protocol": dialect_protocols.DdlExtractionIntrospectionSupport,
         "answered": False,
     },
 ]
@@ -141,9 +137,8 @@ INTROSPECTION_REFUSED = [f for f in INTROSPECTION_FAMILIES if not f["answered"]]
 #: Every protocol of a refused family, for the "nothing is both" partition
 #: check. These stay out of ``SNOWFLAKE_PROTOCOLS`` on purpose.
 INTROSPECTION_REFUSED_PROTOCOLS = [
-    protocol
+    family["protocol"]
     for family in INTROSPECTION_REFUSED
-    for protocol in (family["sync"], family["async_"])
 ]
 
 
@@ -177,15 +172,13 @@ SNOWFLAKE_PROTOCOLS = [
     GeneratedColumnSupport,
     ILIKESupport,
     # Introspection is four families; the two this dialect answers are
-    # positives, both sync and async form. The other two are classified
-    # negatives with an explicit refusal in
-    # ``TestIntrospectionFamilyClassification`` -- a structural isinstance
-    # cannot tell them apart, because core's family mixin supplies the
-    # refusing formatters.
+    # positives. The other two are classified negatives with an explicit
+    # refusal in ``TestIntrospectionFamilyClassification`` -- a structural
+    # isinstance cannot tell them apart, because core's family mixin supplies
+    # the refusing formatters. Core deleted the async twins of these families:
+    # they divided nothing, so there is one protocol per family.
     dialect_protocols.StructureIntrospectionSupport,
-    dialect_protocols.AsyncStructureIntrospectionSupport,
     dialect_protocols.DataProfileIntrospectionSupport,
-    dialect_protocols.AsyncDataProfileIntrospectionSupport,
     JSONSupport,
     JoinSupport,
     LateralJoinSupport,
@@ -484,13 +477,12 @@ class TestIntrospectionFamilyClassification:
 
     @pytest.mark.parametrize("family", INTROSPECTION_ANSWERED, ids=lambda f: f["name"])
     def test_an_answered_family_is_in_the_positive_list(self, dialect, family):
-        for protocol in (family["sync"], family["async_"]):
-            assert protocol in SNOWFLAKE_PROTOCOLS
-            assert isinstance(dialect, protocol)
+        assert family["protocol"] in SNOWFLAKE_PROTOCOLS
+        assert isinstance(dialect, family["protocol"])
 
     @pytest.mark.parametrize("family", INTROSPECTION_ANSWERED, ids=lambda f: f["name"])
     def test_an_answered_family_answers_at_least_one_probe(self, dialect, family):
-        probes = family_probes(family["sync"])
+        probes = family_probes(family["protocol"])
         assert probes, f"{family['name']} declares no probe"
         assert any(getattr(dialect, probe)() for probe in probes), (
             f"{family['name']} is classified as answered but answers no probe"
@@ -498,13 +490,12 @@ class TestIntrospectionFamilyClassification:
 
     @pytest.mark.parametrize("family", INTROSPECTION_REFUSED, ids=lambda f: f["name"])
     def test_an_absent_family_stays_out_of_the_positive_list(self, family):
-        for protocol in (family["sync"], family["async_"]):
-            assert protocol not in SNOWFLAKE_PROTOCOLS
-            assert protocol not in SNOWFLAKE_NOT_IMPLEMENTED
+        assert family["protocol"] not in SNOWFLAKE_PROTOCOLS
+        assert family["protocol"] not in SNOWFLAKE_NOT_IMPLEMENTED
 
     @pytest.mark.parametrize("family", INTROSPECTION_REFUSED, ids=lambda f: f["name"])
     def test_an_absent_family_answers_every_probe_false(self, dialect, family):
-        probes = family_probes(family["sync"])
+        probes = family_probes(family["protocol"])
         assert probes, f"{family['name']} declares no probe"
         answered = [probe for probe in probes if getattr(dialect, probe)() is not False]
         assert not answered, (
@@ -513,7 +504,7 @@ class TestIntrospectionFamilyClassification:
 
     @pytest.mark.parametrize("family", INTROSPECTION_REFUSED, ids=lambda f: f["name"])
     def test_an_absent_family_refuses_each_formatter_by_name(self, dialect, family):
-        formatters = family_formatters(family["sync"])
+        formatters = family_formatters(family["protocol"])
         assert formatters, f"{family['name']} declares no formatter"
         for name in formatters:
             with pytest.raises(UnsupportedFeatureError) as caught:
@@ -524,7 +515,7 @@ class TestIntrospectionFamilyClassification:
     @pytest.mark.parametrize("family", INTROSPECTION_REFUSED, ids=lambda f: f["name"])
     def test_an_absent_family_is_not_declared_by_this_backend(self, dialect, family):
         own = "rhosocial.activerecord.backend.impl.snowflake"
-        for name in get_own_protocol_methods(family["sync"]):
+        for name in get_own_protocol_methods(family["protocol"]):
             winner = next(k for k in type(dialect).__mro__ if name in k.__dict__)
             assert not winner.__module__.startswith(own), (
                 f"{family['name']} is classified absent, but "
@@ -547,17 +538,6 @@ class TestProtocolNonOverlap:
             # Snowflake's ARRAY protocol restates the generic ARRAY capability.
             ("ArraySupport", "SnowflakeArraySupport"),
             ("SnowflakeArraySupport", "ArraySupport"),
-            # Core declares each async introspection family as a mirror of its
-            # sync twin: same probe names, same formatter names. Those are
-            # deliberate sync/async pairs, not two colliding interfaces.
-            ("StructureIntrospectionSupport", "AsyncStructureIntrospectionSupport"),
-            ("AsyncStructureIntrospectionSupport", "StructureIntrospectionSupport"),
-            ("OperationalStatsIntrospectionSupport", "AsyncOperationalStatsIntrospectionSupport"),
-            ("AsyncOperationalStatsIntrospectionSupport", "OperationalStatsIntrospectionSupport"),
-            ("DataProfileIntrospectionSupport", "AsyncDataProfileIntrospectionSupport"),
-            ("AsyncDataProfileIntrospectionSupport", "DataProfileIntrospectionSupport"),
-            ("DdlExtractionIntrospectionSupport", "AsyncDdlExtractionIntrospectionSupport"),
-            ("AsyncDdlExtractionIntrospectionSupport", "DdlExtractionIntrospectionSupport"),
         }
 
         from itertools import combinations

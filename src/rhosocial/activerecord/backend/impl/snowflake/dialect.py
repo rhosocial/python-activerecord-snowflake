@@ -14,10 +14,6 @@ Snowflake SQL is largely ANSI SQL compliant with extensions for:
 from typing import Any, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.statements import (
-        BeginTransactionStatement,
-        SetTransactionStatement,
-    )
     from .expression.value_types.identifier import SnowflakeIdentifierExpression
 
 from rhosocial.activerecord.backend.dialect.base import SQLDialectBase
@@ -96,6 +92,10 @@ from .mixins import (
     SnowflakeTypeDDLMixin,
     SnowflakeDataTypeSuggestionsMixin,
     SnowflakeTypeSupportMixin,
+    # Database-assigned integer columns: core's generic mixin for this domain is
+    # not a base of this dialect, so the answer is this backend's own and is
+    # grouped under snowflake:database_assigned_column by its module.
+    SnowflakeDatabaseAssignedColumnMixin,
     # Column types: which column class each common Python type means on this
     # server. Core's ColumnTypeMixin was removed in the suggestion refactor, so
     # this mixin is standalone and answers ColumnTypeSuggestionSupport itself.
@@ -261,6 +261,10 @@ class SnowflakeDialect(
     ColumnAttributeMixin,
     AutoIncrementColumnMixin,
     IdentityColumnMixin,
+    # Database-assigned integer columns: core's generic mixin for this domain is
+    # not a base of this dialect, so the answer is this backend's own and is
+    # grouped under snowflake:database_assigned_column by its module.
+    SnowflakeDatabaseAssignedColumnMixin,
     SnowflakeTypeDDLMixin,
     # Suggested data types: the DDL half of the type answer. Ahead of
     # SnowflakeTypeSupportMixin, which inherits core's
@@ -392,185 +396,6 @@ class SnowflakeDialect(
         """
         sql = self._render_dynamic_identifier(expr.identifier)
         return sql, (expr.identifier,)
-
-    def format_begin_transaction_statement(self, expr: "BeginTransactionStatement") -> Tuple[str, tuple]:
-        """Format BEGIN TRANSACTION for Snowflake, consuming its mode pairs.
-
-        Snowflake's BEGIN takes no transaction characteristics; in particular
-        it has no ``DEFERRABLE`` / ``NOT DEFERRABLE`` mode, which
-        :meth:`supports_deferrable_transaction` already answers ``False`` for,
-        and no ``WAIT`` / ``NO WAIT`` clause, which
-        :meth:`supports_transaction_wait` answers ``False`` for. The shared
-        formatter renders a bare ``BEGIN`` and ignores these pairs, so each
-        requested spelling is refused by name here instead of being silently
-        dropped. With neither pair set the base rendering is unchanged.
-
-        https://docs.snowflake.com/en/sql-reference/sql/begin
-        """
-        from rhosocial.activerecord.backend.dialect.exceptions import (
-            UnsupportedFeatureError,
-        )
-
-        params = expr.get_params()
-        self._refuse_transaction_wait(params, "BEGIN TRANSACTION")
-        if params.get("deferrable"):
-            raise UnsupportedFeatureError(
-                self.name,
-                "BEGIN TRANSACTION DEFERRABLE",
-                suggestion="Snowflake does not support DEFERRABLE transactions.",
-            )
-        if params.get("not_deferrable"):
-            raise UnsupportedFeatureError(
-                self.name,
-                "BEGIN TRANSACTION NOT DEFERRABLE",
-                suggestion="Snowflake does not support DEFERRABLE transactions.",
-            )
-        return super().format_begin_transaction_statement(expr)
-
-    def format_set_transaction_statement(self, expr: "SetTransactionStatement") -> Tuple[str, tuple]:
-        """Format SET TRANSACTION statement for Snowflake.
-
-        Snowflake only supports READ COMMITTED isolation level, so
-        no SET TRANSACTION is needed and the statement renders as nothing.
-        Its grammar has no ``WAIT`` / ``NO WAIT`` clause (and no SET
-        TRANSACTION statement at all), so a requested spelling is refused by
-        name rather than dropped along with the rest of the statement.
-
-        https://docs.snowflake.com/en/sql-reference/sql/begin
-        """
-        self._refuse_transaction_wait(expr.get_params(), "SET TRANSACTION")
-        return ("", ())
-
-    # ========== DataType Support ==========
-
-    def supports_data_type_integer(self) -> bool:
-        return True
-
-    def supports_data_type_tinyint(self) -> bool:
-        # Rendered, not substituted: TINYINT is one of Snowflake's own integer
-        # names.  It stores NUMBER(38, 0) like every other one — see
-        # SnowflakeTypeSupportMixin.format_data_type_tinyint.
-        return True
-
-    def supports_data_type_bigint(self) -> bool:
-        return True
-
-    def supports_data_type_smallint(self) -> bool:
-        return True
-
-    def supports_data_type_float(self) -> bool:
-        return True
-
-    def supports_data_type_real(self) -> bool:
-        # Snowflake's REAL is its 64-bit FLOAT; the word exists, the 4-byte
-        # width does not.  Rendered so the requested spelling stays visible.
-        return True
-
-    def supports_data_type_double(self) -> bool:
-        return True
-
-    def supports_data_type_decimal(self) -> bool:
-        return True
-
-    def supports_data_type_boolean(self) -> bool:
-        return True
-
-    def supports_data_type_varchar(self) -> bool:
-        return True
-
-    def supports_data_type_char(self) -> bool:
-        return True
-
-    def supports_data_type_text(self) -> bool:
-        return True
-
-    def supports_data_type_blob(self) -> bool:
-        return True
-
-    def supports_data_type_custom(self) -> bool:
-        # So that the introspection parser's honest-ignorance fallback can be
-        # written back out verbatim; the name is validated in CustomType's
-        # constructor.
-        return True
-
-    def supports_data_type_datetime(self) -> bool:
-        return True
-
-    def supports_data_type_date(self) -> bool:
-        return True
-
-    def supports_data_type_time(self) -> bool:
-        return True
-
-    def supports_data_type_timetz(self) -> bool:
-        # Snowflake has no TIME WITH TIME ZONE, so this renders TIME — but the
-        # concept is accepted rather than refused because the zone is the only
-        # part that has no storage, and the time of day does.
-        return True
-
-    def supports_data_type_timestamp(self) -> bool:
-        return True
-
-    def supports_data_type_timestamptz(self) -> bool:
-        # Rendered as TIMESTAMP_TZ, which stores the offset with the value.
-        return True
-
-    def supports_data_type_json(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_varchar(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_number(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_float(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_boolean(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_timestamp_ltz(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_timestamp_ntz(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_timestamp_tz(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_date(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_time(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_blob(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_variant(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_object(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_array(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_geography(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_geometry(self) -> bool:
-        return True
-
-    def supports_database_assigned_integer_column(self) -> bool:
-        """Snowflake assigns the value through its ``IDENTITY`` column property.
-
-        The ``AUTOINCREMENT`` / ``IDENTITY`` property supplies the next value
-        when the column is omitted on INSERT; Snowflake's identity probe already
-        answers ``True`` as a policy choice.
-        """
-        return True
 
     # ========== Snowflake-Specific SQL Formatting ==========
 

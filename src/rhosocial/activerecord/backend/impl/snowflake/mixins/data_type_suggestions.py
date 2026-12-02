@@ -69,7 +69,6 @@ from rhosocial.activerecord.backend.expression.types import (
 from rhosocial.activerecord.backend.suggestion.definitions import (
     DataTypeSuggestion,
     ExtraDataTypeSuggestion,
-    SubstituteAdviceSuggestion,
 )
 from ..expression.types.types import (
     SnowflakeArrayType,
@@ -144,11 +143,6 @@ class SnowflakeDataTypeSuggestionsMixin:
     def suggest_extra_data_types(self) -> ExtraDataTypeSuggestion:
         """No backend-owned extra data types."""
         return ExtraDataTypeSuggestion(table={})
-
-    def suggest_substitute_advice(self, name: str) -> SubstituteAdviceSuggestion:
-        """No additional caveat for a substituted concept."""
-        return SubstituteAdviceSuggestion(advice="")
-
 
 __all__ = [
     "SNOWFLAKE_DATA_TYPE_SUGGESTIONS",

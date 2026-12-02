@@ -43,7 +43,7 @@ class SnowflakeTypeSupport(DataTypeSupport, Protocol):
         False below Snowflake 10.8, which has no ``CREATE TYPE`` — and so no
         name for the reference to name.  Declaring the gate separately from the
         formatter is what lets
-        :meth:`~...mixins.types.SnowflakeTypeSupportMixin.format_data_type_snowflake_user_defined`
+        :meth:`~...mixins.data_type.SnowflakeTypeSupportMixin.format_data_type_snowflake_user_defined`
         refuse with a version in the message instead of writing DDL the server
         will reject.
         """
@@ -59,10 +59,10 @@ class SnowflakeTypeSupport(DataTypeSupport, Protocol):
         absent from the manual's inventory before then.
 
         The gate is separate from the formatter for the same reason the UDT one
-        is: :meth:`~...mixins.types.SnowflakeTypeSupportMixin.format_data_type_snowflake_uuid`
+        is: :meth:`~...mixins.data_type.SnowflakeTypeSupportMixin.format_data_type_snowflake_uuid`
         has to refuse with the version in the message rather than write a word
         the server will reject.  It is also what
-        :meth:`~...mixins.types.SnowflakeTypeSupportMixin.suggest_substitute_types`
+        :meth:`~...mixins.data_type.SnowflakeTypeSupportMixin.suggest_substitute_types`
         switches on — ``SnowflakeUuidType`` from 10.2 on, ``VarCharType`` below it.
         """
         ...
