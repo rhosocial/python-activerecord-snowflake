@@ -52,6 +52,8 @@ if TYPE_CHECKING:  # pragma: no cover
 
 class SnowflakeSequenceMixin:
     """Snowflake's own ``CREATE`` / ``ALTER`` / ``DROP SEQUENCE`` renderers."""
+    # Container: a statement / type aggregation, not one capability question.
+    __capability_kind__ = "container"
 
     def format_create_sequence_statement(
         self, expr: "CreateSequenceStatement"

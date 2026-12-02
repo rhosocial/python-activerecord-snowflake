@@ -8,6 +8,8 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 
 class SnowflakeGeneratedColumnMixin:
     """Snowflake generated (computed) column support."""
+    # Ungated: each member names its own independent probe (or is only a spelling).
+    __capability_gate__ = False
 
     def format_identity_clause(self, expr) -> Tuple[str, tuple]:
         """Render Snowflake's ``IDENTITY(seed, step)`` column property.

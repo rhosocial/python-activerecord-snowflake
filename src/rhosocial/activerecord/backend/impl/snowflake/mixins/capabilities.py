@@ -8,6 +8,8 @@ class SnowflakeCapabilityMixin:
 
     Aggregated capability checks for Snowflake features.
     """
+    # Container: a statement / type aggregation, not one capability question.
+    __capability_kind__ = "container"
 
     def supports_cte(self) -> bool:
         """Snowflake supports CTEs including recursive CTEs."""

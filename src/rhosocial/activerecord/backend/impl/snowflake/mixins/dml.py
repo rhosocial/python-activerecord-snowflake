@@ -18,6 +18,8 @@ class SnowflakeDMLMixin:
     ``SnowflakeInsertExpression`` carries the ``overwrite`` flag as a typed
     field so no core changes are required.
     """
+    # Container: a statement / type aggregation, not one capability question.
+    __capability_kind__ = "container"
 
     def supports_insert_overwrite(self) -> bool:
         """Snowflake supports the INSERT OVERWRITE statement."""

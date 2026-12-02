@@ -23,6 +23,8 @@ class SnowflakeDatabaseMixin:
     Snowflake has rich database support including CLONE, TRANSIENT,
     MANAGED ACCESS, REPLICATION, FAILOVER, and more.
     """
+    # Container: a statement / type aggregation, not one capability question.
+    __capability_kind__ = "container"
 
     def supports_database(self) -> bool:
         return True

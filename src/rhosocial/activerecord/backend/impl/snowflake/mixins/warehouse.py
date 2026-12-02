@@ -4,6 +4,7 @@
 from typing import Tuple, TYPE_CHECKING
 
 from ..expression.statements.ddl.warehouse import SnowflakeAlterWarehouseMode
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
     from ..expression.statements.ddl.warehouse import (
@@ -18,9 +19,16 @@ if TYPE_CHECKING:
 
 class SnowflakeWarehouseMixin:
     """Mixin for Snowflake virtual warehouse (compute resource) support."""
+    __capability_gate__ = True
 
     def supports_warehouse(self) -> bool:
         """Snowflake supports virtual warehouses."""
+        return True
+
+    def validate_warehouse_gate(self) -> bool:
+        """One check: this dialect renders the feature. Returns True or raises."""
+        if not self.supports_warehouse():
+            raise UnsupportedFeatureError(self.name, 'WAREHOUSE')
         return True
 
     def format_warehouse_options_expression(
@@ -41,6 +49,7 @@ class SnowflakeWarehouseMixin:
         https://docs.snowflake.com/en/sql-reference/sql/create-warehouse
         https://docs.snowflake.com/en/sql-reference/sql/alter-warehouse
         """
+        self.validate_warehouse_gate()
         parts: list[str] = []
         if expr.warehouse_size is not None:
             parts.append(f"WAREHOUSE_SIZE = {self.format_literal(expr.warehouse_size)}")
@@ -76,6 +85,7 @@ class SnowflakeWarehouseMixin:
             Tuple of (SQL string, empty params tuple).
 
         """
+        self.validate_warehouse_gate()
         parts = ["CREATE"]
         if expr.or_replace:
             parts.append("OR REPLACE")
@@ -137,6 +147,7 @@ class SnowflakeWarehouseMixin:
             ValueError: RENAME without ``new_name``, or SET with no property.
 
         """
+        self.validate_warehouse_gate()
         mode = expr.mode
         parts = ["ALTER WAREHOUSE", self.format_identifier(expr.name)]
         if mode is SnowflakeAlterWarehouseMode.SUSPEND:
@@ -200,6 +211,7 @@ class SnowflakeWarehouseMixin:
             Tuple of (SQL string, empty params tuple).
 
         """
+        self.validate_warehouse_gate()
         parts = ["DROP WAREHOUSE"]
         if expr.if_exists:
             parts.append("IF EXISTS")

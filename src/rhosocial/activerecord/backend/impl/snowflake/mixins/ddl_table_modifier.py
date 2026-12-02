@@ -27,6 +27,8 @@ if TYPE_CHECKING:  # pragma: no cover
 
 class SnowflakeTableModifierMixin:
     """Mixin for Snowflake table DDL modifier support."""
+    # Container: a statement / type aggregation, not one capability question.
+    __capability_kind__ = "container"
 
     def supports_create_or_replace_table(self) -> bool:
         """Snowflake supports CREATE OR REPLACE TABLE."""

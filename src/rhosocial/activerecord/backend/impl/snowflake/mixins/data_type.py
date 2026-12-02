@@ -26,7 +26,6 @@ from rhosocial.activerecord.backend.expression.types import (
     BooleanType,
     CharType,
     CustomType,
-    DataType,
     DateType,
     DateTimeType,
     DecimalType,
@@ -96,6 +95,8 @@ class SnowflakeTypeSupportMixin(DataTypeMixin, DataTypeSupport):
     ``DataTypeMixin``). Snowflake-specific types carry ``snowflake_``-prefixed
     names; core types render their real Snowflake SQL.
     """
+    # Container: a statement / type aggregation, not one capability question.
+    __capability_kind__ = "container"
 
     # Snowflake precision limits
     _SNOW_NUMBER_PRECISION_MAX = 38

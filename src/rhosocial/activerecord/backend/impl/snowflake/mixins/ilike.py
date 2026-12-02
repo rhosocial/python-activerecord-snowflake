@@ -1,6 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/snowflake/mixins/ilike.py
 """Snowflake ILIKE support mixin."""
 from typing import Tuple, TYPE_CHECKING
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.expression.predicates import ILikePredicate
@@ -8,9 +9,16 @@ if TYPE_CHECKING:  # pragma: no cover
 
 class SnowflakeILIKEMixin:
     """Snowflake native ILIKE operator support."""
+    __capability_gate__ = True
 
     def supports_ilike(self) -> bool:
         """Snowflake supports the native ILIKE operator."""
+        return True
+
+    def validate_ilike_gate(self) -> bool:
+        """One check: this dialect renders the feature. Returns True or raises."""
+        if not self.supports_ilike():
+            raise UnsupportedFeatureError(self.name, 'ILIKE')
         return True
 
     def format_ilike_predicate(
@@ -36,6 +44,7 @@ class SnowflakeILIKEMixin:
         ``LOWER(...) LIKE LOWER(...)`` default does. Case-insensitivity is the
         operator's job here, so folding the pattern would change what matches.
         """
+        self.validate_ilike_gate()
         column = expr.column
         if isinstance(column, str):
             col_sql = self.format_identifier(column)

@@ -22,6 +22,8 @@ if TYPE_CHECKING:  # pragma: no cover
 
 class SnowflakeTrimMixin:
     """Mixin rendering the TRIM family as Snowflake's TRIM/LTRIM/RTRIM."""
+    # Ungated: each member names its own independent probe (or is only a spelling).
+    __capability_gate__ = False
 
     _TRIM_FUNCTIONS = {"BOTH": "TRIM", "LEADING": "LTRIM", "TRAILING": "RTRIM"}
 

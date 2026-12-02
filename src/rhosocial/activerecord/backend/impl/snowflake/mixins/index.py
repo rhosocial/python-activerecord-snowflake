@@ -53,6 +53,8 @@ if TYPE_CHECKING:  # pragma: no cover
 
 class SnowflakeIndexMixin:
     """Plain-index answers for a dialect whose index DDL is hybrid-table only."""
+    # Container: a statement / type aggregation, not one capability question.
+    __capability_kind__ = "container"
 
     def supports_indexes(self) -> bool:
         """Whether ordinary tables have indexes.

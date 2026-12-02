@@ -4,6 +4,7 @@
 from typing import Tuple, TYPE_CHECKING
 
 from ..expression.statements.ddl.task import SnowflakeAlterTaskMode
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
     from ..expression.statements.ddl.task import (
@@ -16,9 +17,17 @@ if TYPE_CHECKING:
 
 class SnowflakeTaskMixin:
     """Mixin for Snowflake task (scheduler) support."""
+    __capability_group__ = "tasks"
+    __capability_gate__ = True
 
     def supports_tasks(self) -> bool:
         """Snowflake supports tasks."""
+        return True
+
+    def validate_tasks_gate(self) -> bool:
+        """One check: this dialect renders the feature. Returns True or raises."""
+        if not self.supports_tasks():
+            raise UnsupportedFeatureError(self.name, 'TASK')
         return True
 
     def format_create_task_statement(
@@ -33,6 +42,7 @@ class SnowflakeTaskMixin:
             Tuple of (SQL string, empty params tuple).
 
         """
+        self.validate_tasks_gate()
         parts = ["CREATE"]
         if expr.or_replace:
             parts.append("OR REPLACE")
@@ -96,6 +106,7 @@ class SnowflakeTaskMixin:
             ValueError: ADD/REMOVE AFTER without ``after``, or SET with
                 no property.
         """
+        self.validate_tasks_gate()
         parts = ["ALTER TASK"]
         if expr.if_exists:
             parts.append("IF EXISTS")
@@ -153,6 +164,7 @@ class SnowflakeTaskMixin:
             Tuple of (SQL string, empty params tuple).
 
         """
+        self.validate_tasks_gate()
         parts = ["EXECUTE TASK", self.format_identifier(expr.name)]
         if expr.retry_last:
             parts.append("RETRY LAST")
@@ -170,6 +182,7 @@ class SnowflakeTaskMixin:
             Tuple of (SQL string, empty params tuple).
 
         """
+        self.validate_tasks_gate()
         parts = ["DROP TASK"]
         if expr.if_exists:
             parts.append("IF EXISTS")

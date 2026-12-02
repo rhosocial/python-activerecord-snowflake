@@ -12,6 +12,8 @@ if TYPE_CHECKING:
 
 class SnowflakePivotMixin:
     """Mixin for Snowflake PIVOT / UNPIVOT clause support."""
+    # Ungated: each member names its own independent probe (or is only a spelling).
+    __capability_gate__ = False
 
     def supports_pivot(self) -> bool:
         """Snowflake supports the PIVOT clause."""

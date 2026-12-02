@@ -3,6 +3,7 @@
 
 from enum import Enum
 from typing import Any, Tuple, TYPE_CHECKING
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
     from ..expression.statements.ddl.file_format import (
@@ -30,9 +31,17 @@ def _format_ff_value(value: Any, escape: callable) -> str:
 
 class SnowflakeFileFormatMixin:
     """Mixin for Snowflake file format support."""
+    __capability_group__ = "file_formats"
+    __capability_gate__ = True
 
     def supports_file_formats(self) -> bool:
         """Snowflake supports named file formats."""
+        return True
+
+    def validate_file_formats_gate(self) -> bool:
+        """One check: this dialect renders the feature. Returns True or raises."""
+        if not self.supports_file_formats():
+            raise UnsupportedFeatureError(self.name, 'FILE FORMAT')
         return True
 
     def format_create_file_format_statement(
@@ -47,6 +56,7 @@ class SnowflakeFileFormatMixin:
             Tuple of (SQL string, empty params tuple).
 
         """
+        self.validate_file_formats_gate()
         parts = ["CREATE"]
         if expr.or_replace:
             parts.append("OR REPLACE")
@@ -84,6 +94,7 @@ class SnowflakeFileFormatMixin:
         Raises:
             ValueError: when no ``SET`` property is specified.
         """
+        self.validate_file_formats_gate()
         options: list[str] = []
         for key, value in expr.options.items():
             options.append(
@@ -115,6 +126,7 @@ class SnowflakeFileFormatMixin:
             Tuple of (SQL string, empty params tuple).
 
         """
+        self.validate_file_formats_gate()
         parts = ["DROP FILE FORMAT"]
         if expr.if_exists:
             parts.append("IF EXISTS")

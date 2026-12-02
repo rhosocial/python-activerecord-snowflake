@@ -4,6 +4,7 @@
 from typing import Tuple, TYPE_CHECKING
 
 from ..expression.statements.ddl.pipe import SnowflakeAlterPipeMode
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
     from ..expression.statements.ddl.pipe import (
@@ -15,9 +16,17 @@ if TYPE_CHECKING:
 
 class SnowflakePipeMixin:
     """Mixin for Snowflake pipe (Snowpipe) support."""
+    __capability_group__ = "pipes"
+    __capability_gate__ = True
 
     def supports_pipes(self) -> bool:
         """Snowflake supports pipes."""
+        return True
+
+    def validate_pipes_gate(self) -> bool:
+        """One check: this dialect renders the feature. Returns True or raises."""
+        if not self.supports_pipes():
+            raise UnsupportedFeatureError(self.name, 'PIPE')
         return True
 
     def format_create_pipe_statement(
@@ -34,6 +43,7 @@ class SnowflakePipeMixin:
         Raises:
             ValueError: when ``copy_sql`` is not specified.
         """
+        self.validate_pipes_gate()
         if expr.copy_sql is None:
             raise ValueError("CREATE PIPE requires a copy_sql body")
         parts = ["CREATE"]
@@ -82,6 +92,7 @@ class SnowflakePipeMixin:
         Raises:
             ValueError: SET with no property.
         """
+        self.validate_pipes_gate()
         parts = ["ALTER PIPE"]
         if expr.if_exists:
             parts.append("IF EXISTS")
@@ -127,6 +138,7 @@ class SnowflakePipeMixin:
             Tuple of (SQL string, empty params tuple).
 
         """
+        self.validate_pipes_gate()
         parts = ["DROP PIPE"]
         if expr.if_exists:
             parts.append("IF EXISTS")

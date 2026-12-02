@@ -15,7 +15,6 @@ from rhosocial.activerecord.backend.expression.statements import (
 
 from ..expression.statements.ddl.type import (
     SnowflakeCreateTypeExpression,
-    SnowflakeDropTypeExpression,
     SnowflakeObjectTypeDefinition,
     SnowflakeScalarTypeDefinition,
     SnowflakeSetTypeCommentAction,
@@ -30,6 +29,8 @@ SNOWFLAKE_TYPE_DDL_MIN_VERSION = (10, 8, 0)
 
 class SnowflakeTypeDDLMixin(UserDefinedTypeMixin):
     """Snowflake UDT capability gates and TYPE DDL formatters."""
+    # Container: a statement / type aggregation, not one capability question.
+    __capability_kind__ = "container"
 
     _TYPE_DEFINITION_TYPES = (
         SnowflakeScalarTypeDefinition,

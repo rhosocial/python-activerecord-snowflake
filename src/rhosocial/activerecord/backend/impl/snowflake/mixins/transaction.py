@@ -23,6 +23,8 @@ class SnowflakeTransactionMixin:
     ALTER SESSION SET TRANSACTION_ISOLATION_LEVEL is not needed
     as Snowflake only supports READ COMMITTED.
     """
+    # Ungated: each member names its own independent probe (or is only a spelling).
+    __capability_gate__ = False
 
     _ISOLATION_LEVELS = {
         IsolationLevel.READ_COMMITTED: 'READ COMMITTED',

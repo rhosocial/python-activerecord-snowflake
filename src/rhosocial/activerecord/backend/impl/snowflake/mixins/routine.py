@@ -4,6 +4,7 @@
 from typing import Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.suggestion.definitions import FunctionSuggestion
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
     from ..expression.statements.ddl.routine import (
@@ -15,9 +16,17 @@ if TYPE_CHECKING:
 
 class SnowflakeRoutineMixin:
     """Mixin for Snowflake stored procedure / UDF support."""
+    __capability_group__ = "routines"
+    __capability_gate__ = True
 
     def supports_routines(self) -> bool:
         """Snowflake supports procedures and functions."""
+        return True
+
+    def validate_routines_gate(self) -> bool:
+        """One check: this dialect renders the feature. Returns True or raises."""
+        if not self.supports_routines():
+            raise UnsupportedFeatureError(self.name, 'ROUTINE')
         return True
 
     def suggest_functions(self) -> "FunctionSuggestion":
@@ -43,6 +52,7 @@ class SnowflakeRoutineMixin:
             Tuple of (SQL string, empty params tuple).
 
         """
+        self.validate_routines_gate()
         parts = ["CREATE"]
         if expr.or_replace:
             parts.append("OR REPLACE")
@@ -93,6 +103,7 @@ class SnowflakeRoutineMixin:
             Tuple of (SQL string, empty params tuple).
 
         """
+        self.validate_routines_gate()
         parts = ["CREATE"]
         if expr.or_replace:
             parts.append("OR REPLACE")
@@ -147,6 +158,7 @@ class SnowflakeRoutineMixin:
             Tuple of (SQL string, empty params tuple).
 
         """
+        self.validate_routines_gate()
         parts = [f"DROP {expr.routine_type.value}"]
         if expr.if_exists:
             parts.append("IF EXISTS")

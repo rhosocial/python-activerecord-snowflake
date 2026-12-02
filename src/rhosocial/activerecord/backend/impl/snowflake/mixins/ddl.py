@@ -35,6 +35,8 @@ class SnowflakeAlterColumnModifierMixin:
 
     https://docs.snowflake.com/en/sql-reference/sql/alter-table
     """
+    # Container: a statement / type aggregation, not one capability question.
+    __capability_kind__ = "container"
 
     def supports_add_column_if_not_exists(self) -> bool:
         """Snowflake supports ``ADD COLUMN IF NOT EXISTS``."""

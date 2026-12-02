@@ -93,8 +93,8 @@ from .mixins import (
     SnowflakeDataTypeSuggestionsMixin,
     SnowflakeTypeSupportMixin,
     # Database-assigned integer columns: core's generic mixin for this domain is
-    # not a base of this dialect, so the answer is this backend's own and is
-    # grouped under snowflake:database_assigned_column by its module.
+    # not a base of this dialect, so the answer is this backend's own; its
+    # stable group id is snowflake:database_assigned_integer_column.
     SnowflakeDatabaseAssignedColumnMixin,
     # Column types: which column class each common Python type means on this
     # server. Core's ColumnTypeMixin was removed in the suggestion refactor, so
@@ -262,8 +262,8 @@ class SnowflakeDialect(
     AutoIncrementColumnMixin,
     IdentityColumnMixin,
     # Database-assigned integer columns: core's generic mixin for this domain is
-    # not a base of this dialect, so the answer is this backend's own and is
-    # grouped under snowflake:database_assigned_column by its module.
+    # not a base of this dialect, so the answer is this backend's own, with the
+    # stable group id snowflake:database_assigned_integer_column.
     SnowflakeDatabaseAssignedColumnMixin,
     SnowflakeTypeDDLMixin,
     # Suggested data types: the DDL half of the type answer. Ahead of
@@ -348,6 +348,8 @@ class SnowflakeDialect(
     Version is represented as (major, minor, patch) and used for
     feature gating where applicable.
     """
+    # Container: a statement / type aggregation, not one capability question.
+    __capability_kind__ = "container"
 
     def __init__(
         self,

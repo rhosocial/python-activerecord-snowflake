@@ -102,6 +102,8 @@ class SnowflakeIntrospectionMixin:
     defect -- a clause added in one branch and forgotten in another is
     invisible in a concatenation and obvious in a tree.
     """
+    # Container: a statement / type aggregation, not one capability question.
+    __capability_kind__ = "container"
 
     def supports_warehouse_introspection(self) -> bool:
         """Snowflake answers for its warehouses from ``SHOW WAREHOUSES``.

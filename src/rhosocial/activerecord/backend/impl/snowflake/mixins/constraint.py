@@ -365,6 +365,8 @@ class SnowflakeConstraintMixin:
     as "this is what a server was seen to do"; see the module docstring for the
     evidence level, the five inverted defaults and the known render-path gaps.
     """
+    # Ungated: each member names its own independent probe (or is only a spelling).
+    __capability_gate__ = False
 
     # ------------------------------------------------------------------
     # Column level -- ``inlineConstraint``

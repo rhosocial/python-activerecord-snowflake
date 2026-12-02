@@ -21,6 +21,7 @@ class SnowflakeTruncateMixin:
     refused by name rather than silently dropped.
     https://docs.snowflake.com/en/sql-reference/sql/truncate-table
     """
+    __capability_gate__ = True
 
     def supports_truncate(self) -> bool:
         """Snowflake renders ``TRUNCATE [ TABLE ] [ IF EXISTS ] <name>``.
@@ -29,6 +30,12 @@ class SnowflakeTruncateMixin:
         what this dialect declines (see the refusals below).
         https://docs.snowflake.com/en/sql-reference/sql/truncate-table
         """
+        return True
+
+    def validate_truncate_gate(self) -> bool:
+        """One check: this dialect renders the feature. Returns True or raises."""
+        if not self.supports_truncate():
+            raise UnsupportedFeatureError(self.name, 'TRUNCATE')
         return True
 
     def format_truncate_statement(self, expr: "TruncateStatement") -> Tuple[str, tuple]:
@@ -46,19 +53,11 @@ class SnowflakeTruncateMixin:
                 spelling raises, naming itself, so a parameter added to the
                 expression can never be dropped silently.
         """
+        self.validate_truncate_gate()
         if not isinstance(expr.table, Table):
             raise TypeError(
                 f"{type(expr).__name__}.table must be a Table, "
                 f"got {type(expr.table).__name__}"
-            )
-        if not self.supports_truncate():
-            raise UnsupportedFeatureError(
-                self.name,
-                "TRUNCATE",
-                suggestion=(
-                    "This dialect does not render TRUNCATE; Snowflake's "
-                    "grammar is TRUNCATE [ TABLE ] [ IF EXISTS ] <name>."
-                ),
             )
         if expr.restart_identity or expr.continue_identity:
             feature = (

@@ -78,7 +78,11 @@ from rhosocial.activerecord.backend.dialect.protocols import (
     OrderedSetAggregationSupport,
     PartitionSupport,
     QualifyClauseSupport,
+    ReturningDeleteSupport,
+    ReturningInsertSupport,
+    ReturningOptionsSupport,
     ReturningSupport,
+    ReturningUpdateSupport,
     SequenceObjectSupport,
     SetOperationSupport,
     TableObjectSupport,
@@ -118,6 +122,9 @@ INTROSPECTION_FAMILIES = [
         "name": "operational-stats",
         "protocol": dialect_protocols.OperationalStatsIntrospectionSupport,
         "answered": False,
+        # The gate validator's refusal: core refuses the family as a whole, so
+        # this is the text every absent-family formatter reports.
+        "feature": "operational stats introspection",
     },
     {
         "name": "data-profile",
@@ -128,6 +135,7 @@ INTROSPECTION_FAMILIES = [
         "name": "ddl-extraction",
         "protocol": dialect_protocols.DdlExtractionIntrospectionSupport,
         "answered": False,
+        "feature": "DDL extraction",
     },
 ]
 
@@ -179,12 +187,21 @@ SNOWFLAKE_PROTOCOLS = [
     # they divided nothing, so there is one protocol per family.
     dialect_protocols.StructureIntrospectionSupport,
     dialect_protocols.DataProfileIntrospectionSupport,
+    # The container umbrella composes the four families; a container answers no
+    # single capability question, so it carries no gate of its own.
+    dialect_protocols.IntrospectionContainerSupport,
     JSONSupport,
     JoinSupport,
     LateralJoinSupport,
     MergeSupport,
     OrderedSetAggregationSupport,
     QualifyClauseSupport,
+    # RETURNING is split by statement domain plus a shared options container;
+    # the aggregate is the compatibility composition of all four.
+    ReturningOptionsSupport,
+    ReturningInsertSupport,
+    ReturningUpdateSupport,
+    ReturningDeleteSupport,
     ReturningSupport,
     SetOperationSupport,
     TransactionControlSupport,
@@ -503,14 +520,17 @@ class TestIntrospectionFamilyClassification:
         )
 
     @pytest.mark.parametrize("family", INTROSPECTION_REFUSED, ids=lambda f: f["name"])
-    def test_an_absent_family_refuses_each_formatter_by_name(self, dialect, family):
+    def test_an_absent_family_refuses_each_formatter_with_the_family_name(self, dialect, family):
         formatters = family_formatters(family["protocol"])
         assert formatters, f"{family['name']} declares no formatter"
         for name in formatters:
             with pytest.raises(UnsupportedFeatureError) as caught:
                 getattr(dialect, name)(None)
             assert dialect.name in str(caught.value)
-            assert name in str(caught.value)
+            # Core's family gate refuses the family before the formatter's own
+            # method-name refusal is reached, so the message names the family
+            # rather than the individual formatter.
+            assert family["feature"] in str(caught.value)
 
     @pytest.mark.parametrize("family", INTROSPECTION_REFUSED, ids=lambda f: f["name"])
     def test_an_absent_family_is_not_declared_by_this_backend(self, dialect, family):
@@ -526,12 +546,22 @@ class TestIntrospectionFamilyClassification:
 class TestProtocolNonOverlap:
     """Verify no method name overlap between the protocols Snowflake claims support."""
 
+    #: Composed aggregates that declare no members of their own. They are part
+    #: of the positive vocabulary, but add no interface surface of their own,
+    #: so they are exempt from the "declares something" check and contribute
+    #: nothing to the overlap comparison.
+    MEMBERLESS_AGGREGATES = {
+        "ReturningSupport",
+    }
+
     def test_no_overlap_between_snowflake_protocols(self):
         # Own members only: every named-object protocol inherits
         # NamespaceSupport by design, and a shared base is not a collision.
         method_map = {proto.__name__: get_own_protocol_methods(proto) for proto in SNOWFLAKE_PROTOCOLS}
 
         for name, members in method_map.items():
+            if name in self.MEMBERLESS_AGGREGATES:
+                continue
             assert len(members) > 0, f"Protocol {name} has no members defined"
 
         excluded_overlaps = {

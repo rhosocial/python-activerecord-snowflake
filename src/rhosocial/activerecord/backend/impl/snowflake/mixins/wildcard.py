@@ -58,6 +58,8 @@ class SnowflakeWildcardMixin:
     Snowflake node has no filter to render, so ``super()`` answers it -- which
     keeps core's bare ``*`` and ``rel.*`` paths byte-identical.
     """
+    # Ungated: each member names its own independent probe (or is only a spelling).
+    __capability_gate__ = False
 
     def format_all_columns_wildcard(
         self, expr: "Union[AllColumnsWildcard, SnowflakeAllColumnsWildcard]"

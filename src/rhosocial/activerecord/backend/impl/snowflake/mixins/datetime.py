@@ -26,6 +26,8 @@ class SnowflakeDateTimeMixin:
     error a reader can see, instead of an ``AttributeError`` raised later from
     inside the body.
     """
+    # Ungated: each member names its own independent probe (or is only a spelling).
+    __capability_gate__ = False
 
     def format_datetime_add_expression(
         self, expr: "DatetimeAddExpression"

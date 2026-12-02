@@ -32,12 +32,19 @@ class SnowflakeTimeTravelMixin:
     SQL-standard ``FOR SYSTEM_TIME AS OF`` form, which is not what Snowflake
     speaks.
     """
+    __capability_gate__ = True
 
     #: The two time-travel keywords Snowflake accepts, in its own spelling.
     _TIME_TRAVEL_KEYWORDS = ("AT", "BEFORE")
 
     def supports_time_travel(self) -> bool:
         """Snowflake supports time travel queries."""
+        return True
+
+    def validate_time_travel_gate(self) -> bool:
+        """One check: this dialect renders the feature. Returns True or raises."""
+        if not self.supports_time_travel():
+            raise UnsupportedFeatureError(self.name, 'TIME TRAVEL')
         return True
 
     def build_time_travel_point(self, keyword: str, point: Tuple[str, Any]) -> str:
@@ -100,6 +107,7 @@ class SnowflakeTimeTravelMixin:
             ValueError: no temporal options were given.
             UnsupportedFeatureError: an option Snowflake cannot express.
         """
+        self.validate_time_travel_gate()
         options: Dict[str, Any] = expr.options or {}
         if not options:
             raise ValueError(

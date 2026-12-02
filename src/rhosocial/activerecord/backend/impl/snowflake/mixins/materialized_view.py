@@ -22,9 +22,16 @@ class SnowflakeMaterializedViewMixin:
     Must stay before the core ``ViewMixin`` in ``SnowflakeDialect`` so this
     formatter takes precedence.
     """
+    __capability_gate__ = True
 
     def supports_materialized_view(self) -> bool:
         """Snowflake supports native materialized views."""
+        return True
+
+    def validate_materialized_view_gate(self) -> bool:
+        """One check: this dialect renders the feature. Returns True or raises."""
+        if not self.supports_materialized_view():
+            raise UnsupportedFeatureError(self.name, 'MATERIALIZED VIEW')
         return True
 
     def supports_with_data_clause(self) -> bool:
@@ -78,6 +85,7 @@ class SnowflakeMaterializedViewMixin:
         # at construction, so both it and the core expression arrive here holding
         # the right kind. The check stays because the object renders itself:
         # without it a View would produce ``CREATE MATERIALIZED VIEW "v"``.
+        self.validate_materialized_view_gate()
         if not isinstance(expr.view, MaterializedView):
             raise TypeError(
                 f"{type(expr).__name__}.view must be a MaterializedView, "

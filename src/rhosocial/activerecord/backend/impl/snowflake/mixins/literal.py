@@ -67,6 +67,8 @@ class SnowflakeLiteralValueMixin:
     ``format_literal`` -- because a mixin placed after the class it overrides
     never wins.
     """
+    # Container: a statement / type aggregation, not one capability question.
+    __capability_kind__ = "container"
 
     def format_literal(self, expr: Any) -> str:
         """Render *value* as inline SQL text, Snowflake's spelling where it has one.

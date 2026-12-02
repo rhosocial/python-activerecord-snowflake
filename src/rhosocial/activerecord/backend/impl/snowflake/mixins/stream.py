@@ -2,6 +2,7 @@
 """SnowflakeStreamMixin — stream (change data capture) DDL support."""
 
 from typing import Tuple, TYPE_CHECKING
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
     from ..expression.statements.ddl.stream import (
@@ -12,9 +13,16 @@ if TYPE_CHECKING:
 
 class SnowflakeStreamMixin:
     """Mixin for Snowflake stream (CDC) support."""
+    __capability_gate__ = True
 
     def supports_stream(self) -> bool:
         """Snowflake supports streams."""
+        return True
+
+    def validate_stream_gate(self) -> bool:
+        """One check: this dialect renders the feature. Returns True or raises."""
+        if not self.supports_stream():
+            raise UnsupportedFeatureError(self.name, 'STREAM')
         return True
 
     def format_create_stream_statement(
@@ -31,6 +39,7 @@ class SnowflakeStreamMixin:
         Raises:
             ValueError: when ``object_name`` is not specified.
         """
+        self.validate_stream_gate()
         if expr.object_name is None:
             raise ValueError("CREATE STREAM requires an object_name")
         parts = ["CREATE"]
@@ -81,6 +90,7 @@ class SnowflakeStreamMixin:
             Tuple of (SQL string, empty params tuple).
 
         """
+        self.validate_stream_gate()
         parts = ["DROP STREAM"]
         if expr.if_exists:
             parts.append("IF EXISTS")

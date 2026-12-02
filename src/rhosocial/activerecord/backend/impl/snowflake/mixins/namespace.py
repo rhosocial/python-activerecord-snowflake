@@ -66,6 +66,8 @@ class SnowflakeNamespaceMixin:
     :meth:`~...schema_namespace.NamespaceMixin.validate_namespace` -- the check
     below -- and then ask the shared renderer for the text.
     """
+    # Ungated: each member names its own independent probe (or is only a spelling).
+    __capability_gate__ = False
 
     def supports_catalog(self) -> bool:
         """Snowflake models a database above the schema."""
