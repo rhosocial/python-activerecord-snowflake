@@ -271,5 +271,5 @@ only if you want a group prefix other than the module-derived default.
   empty answer
 - **[Database introspection](../introspection/README.md)** — the catalogue
   questions `introspect` exposes
-- **[The Generic and Specific Layers](https://github.com/Rhosocial/python-activerecord/blob/feature/activerecord-migration/docs/en_US/backend/capability-surface.md)** —
+- **[The Generic and Specific Layers](https://github.com/Rhosocial/python-activerecord/blob/main/docs/en_US/backend/capability-surface.md)** —
   groups, provenance states and composition strategies
