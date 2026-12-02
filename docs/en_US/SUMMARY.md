@@ -27,6 +27,10 @@
 
 * [Database introspection](introspection/README.md)
 
+## Command Line
+
+* [Inspecting dialect support](cli.md)
+
 ## Testing
 
 * [Test configuration](testing/README.md)
