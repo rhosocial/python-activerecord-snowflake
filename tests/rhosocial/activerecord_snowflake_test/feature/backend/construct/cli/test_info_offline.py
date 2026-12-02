@@ -19,8 +19,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from rhosocial.activerecord.backend.dialect.capability_surface import (
+    describe_dialect, render_support_lines,
+)
 from rhosocial.activerecord.backend.impl.snowflake.cli import info as mod
 from rhosocial.activerecord.backend.impl.snowflake.cli import output as cli_output
+from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
 
 #: ``handle`` imports the backend lazily, so patch it at its source module.
 BACKEND_TARGET = "rhosocial.activerecord.backend.impl.snowflake.backend.SnowflakeBackend"
@@ -302,6 +306,57 @@ class TestDisplayHelpers:
 
 
 # ================================================================== #
+# Group-level capability surface
+# ================================================================== #
+
+
+class TestSupportSurfaceDisplay:
+    """The group-level report is rendered by core; this file only routes it."""
+
+    def _surface(self):
+        return describe_dialect(SnowflakeDialect(version=(8, 0, 0)))
+
+    def test_every_rendered_line_reaches_the_console(self):
+        surface = self._surface()
+        console = MagicMock()
+        mod._display_support_surface(console, surface, 0)
+        assert console.print.call_args_list[0].args == ()  # blank separator
+        printed = [c.args[0] for c in console.print.call_args_list[1:]]
+        assert len(printed) == len(render_support_lines(surface, 0))
+        assert any("Capability Groups (support degree)" in line for line in printed)
+        assert any("data_type" in line for line in printed)
+
+    def test_headings_are_styled_and_body_rows_are_literal(self):
+        console = MagicMock()
+        mod._display_support_surface(console, self._surface(), 0)
+        heading = console.print.call_args_list[1]
+        assert heading.args[0].startswith("[bold green]")
+        body = next(
+            c for c in console.print.call_args_list if c.args and c.args[0].startswith("    ")
+        )
+        assert body.kwargs.get("markup") is False
+
+    def test_verbose_lists_the_differing_members(self):
+        console = MagicMock()
+        mod._display_support_surface(console, self._surface(), 1)
+        text = "\n".join(str(c.args[0]) for c in console.print.call_args_list if c.args)
+        assert "Differences from the shared vocabulary:" in text
+        assert "Pass -v to list each differing member." not in text
+
+    def test_no_surface_prints_nothing(self):
+        console = MagicMock()
+        mod._display_support_surface(console, None, 0)
+        console.print.assert_not_called()
+
+    def test_info_rich_hands_the_surface_to_the_renderer(self):
+        with fake_rich_console():
+            with patch.object(mod, "_display_support_surface") as render:
+                mod._display_info_rich({"protocols": {}}, 3, "8.0.0", capability_surface={"x": 1})
+        render.assert_called_once()
+        assert render.call_args.args[1:] == ({"x": 1}, 3)
+
+
+# ================================================================== #
 # handle() routing
 # ================================================================== #
 
@@ -345,6 +400,15 @@ class TestHandleRouting:
         for group in payload["capabilities"].values():
             for entry in group.values():
                 assert entry["origin"] in {"reuse", "override", "proprietary"}
+
+    def test_json_carries_the_group_level_capability_surface(self):
+        payload = self._run_json()
+        surface = payload["capability_surface"]
+        assert surface["target"] == "snowflake"
+        assert surface["dialect_class"] == "SnowflakeDialect"
+        assert surface["totals"]["groups"] == len(surface["groups"])
+        assert surface["groups"]["snowflake:data_type"]["layer"] == "specific"
+        assert payload["protocols"] == payload["capabilities"]
 
     def test_version_flag_sets_the_simulated_version(self):
         payload = self._run_json(("--version", "7.32.0"))
@@ -391,6 +455,7 @@ class TestHandleRouting:
         provider.assert_called_once_with("table", ascii_borders=True)
         legacy, verbose, version, connected = render.call_args.args
         assert set(legacy) == {"snowflake", "protocols", "suggestions"}
+        assert render.call_args.kwargs["capability_surface"]["target"] == "snowflake"
         assert legacy["snowflake"]["type"] == "snowflake"
         assert verbose == 2
         assert version == "8.0.0"

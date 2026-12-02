@@ -7,9 +7,12 @@ falling back to --version flag when no connection is available.
 
 import argparse
 import json
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from rhosocial.activerecord.backend.dialect import capabilities as _cap
+from rhosocial.activerecord.backend.dialect.capability_surface import (
+    describe_dialect, render_support_lines,
+)
 from rhosocial.activerecord.backend.dialect.protocols import (
     WindowFunctionSupport, CTESupport, FilterClauseSupport,
     ReturningSupport, UpsertSupport, LateralJoinSupport, JoinSupport,
@@ -184,6 +187,9 @@ def handle(args):
         "features": {},
         "capabilities": capabilities,
         "suggestions": _cap.build_suggestion_report(dialect, args.verbose),
+        # Group-level support degree and the distance from the generic layer.
+        # Derived from the dialect class alone, so it is present offline too.
+        "capability_surface": describe_dialect(dialect),
         # compatibility alias for one release cycle
         "protocols": capabilities,
     }
@@ -196,7 +202,13 @@ def handle(args):
             "protocols": info["protocols"],
             "suggestions": info["suggestions"],
         }
-        _display_info_rich(info_legacy, args.verbose, version_display, is_connected)
+        _display_info_rich(
+            info_legacy,
+            args.verbose,
+            version_display,
+            is_connected,
+            capability_surface=info["capability_surface"],
+        )
 
     return info
 
@@ -331,7 +343,37 @@ def _display_protocol_group(
         _display_protocol_item(console, protocol_name, stats, verbose)
 
 
-def _display_info_rich(info: Dict, verbose: int, version_display: str, is_connected: bool = True):
+def _display_support_surface(
+    console: Any,
+    surface: Optional[Dict[str, Any]],
+    verbose: int
+) -> None:
+    """Print the group-level capability report through the console.
+
+    The layout belongs to ``render_support_lines``; this only decides which
+    lines are headings (styled) and that the member rows keep their column
+    alignment (printed without markup processing).
+    """
+    if not surface:
+        return
+
+    console.print()
+    for line in render_support_lines(surface, verbose):
+        if line and not line.startswith(" "):
+            console.print(f"[bold green]{line}[/bold green]", soft_wrap=True)
+        else:
+            # Body rows carry column alignment in their spacing: print them as
+            # literal text, and without wrapping so a row is never split.
+            console.print(line, markup=False, highlight=False, soft_wrap=True)
+
+
+def _display_info_rich(
+    info: Dict,
+    verbose: int,
+    version_display: str,
+    is_connected: bool = True,
+    capability_surface: Optional[Dict[str, Any]] = None,
+):
     """Display info using rich console."""
     from rich.console import Console
 
@@ -362,5 +404,7 @@ def _display_info_rich(info: Dict, verbose: int, version_display: str, is_connec
             symbol = "[OK]" if supported else "[X]"
             color = "green" if supported else "red"
             console.print(f"    [{color}]{symbol}[/{color}] {proto_name}")
+
+    _display_support_surface(console, capability_surface, verbose)
 
     console.print()
