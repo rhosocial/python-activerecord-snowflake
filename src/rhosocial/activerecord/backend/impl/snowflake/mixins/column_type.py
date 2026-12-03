@@ -127,10 +127,7 @@ from rhosocial.activerecord.backend.expression.column_types import (
     UUIDColumn,
     VectorColumn,
 )
-from rhosocial.activerecord.backend.suggestion.definitions import (
-    ColumnTypeSuggestion,
-    ExtraColumnTypeSuggestion,
-)
+from ..suggestion.column_type_suggestion import SnowflakeColumnTypeSuggestionMixin
 
 #: The evidence level of this whole table, stated once so a reader (and a test)
 #: can find it without reading every entry. See the module docstring.
@@ -267,13 +264,13 @@ SNOWFLAKE_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
 }
 
 
-class SnowflakeColumnTypeMixin:
+class SnowflakeColumnTypeMixin(SnowflakeColumnTypeSuggestionMixin):
     """Snowflake's column-class answers: one class per common Python type.
 
-    The core column-type mixin was removed with the suggestion refactor, so this
-    mixin is standalone and implements the ``ColumnTypeSuggestionSupport``
-    contract itself. What differs from any other backend is the *answer*, not
-    the question.
+    The two answers live in :mod:`.suggestion.column_type_suggestion`, which
+    this class inherits; the name stays the dialect's base so the composition
+    site reads unchanged. The table below stays here with its evidence, and the
+    suggestion mixin reads it at call time.
 
     No entry is answered ``None``: every framework-committed type has a column
     class here, including ``dict`` and the four sequence types. That is a real
@@ -281,20 +278,6 @@ class SnowflakeColumnTypeMixin:
     where an entry genuinely has nowhere to go and ``None`` -- with a reason --
     is the honest answer.
     """
-
-    def suggest_column_types(self) -> ColumnTypeSuggestion:
-        """Snowflake's table, one column class per common Python type.
-
-        Every key of the framework's common types is answered with a class; no
-        entry is ``None``, and a future ``None`` would be a refusal that has to
-        carry its reason where the entry is written. The returned dict is a
-        copy, so a caller cannot corrupt what later lookups will read.
-        """
-        return ColumnTypeSuggestion(table=dict(SNOWFLAKE_COLUMN_TYPES))
-
-    def suggest_extra_column_types(self) -> ExtraColumnTypeSuggestion:
-        """No backend-owned extra column types."""
-        return ExtraColumnTypeSuggestion(table={})
 
 
 __all__ = [

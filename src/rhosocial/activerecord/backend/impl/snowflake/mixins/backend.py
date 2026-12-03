@@ -6,7 +6,7 @@ Snowflake backends, including adapter registration, error classification,
 and dialect property management.
 """
 import logging
-from typing import Any, Dict, List, NoReturn, Optional, Tuple, Type
+from typing import Any, Dict, List, NoReturn, Optional, Tuple
 
 from rhosocial.activerecord.backend.errors import (
     ConnectionError,
@@ -15,10 +15,6 @@ from rhosocial.activerecord.backend.errors import (
     OperationalError,
     QueryError,
     attach_diagnostics,
-)
-from rhosocial.activerecord.backend.suggestion.definitions import (
-    DataAdapterSuggestion,
-    ExtraDataAdapterSuggestion,
 )
 from rhosocial.activerecord.backend.type_adapter import SQLTypeAdapter
 
@@ -34,6 +30,10 @@ from ..adapters import (
     SnowflakeTimestampAdapter,
     SnowflakeVariantAdapter,
     SnowflakeVectorAdapter,
+)
+from ..suggestion.data_adapter_suggestion import SnowflakeDataAdapterSuggestionMixin
+from ..suggestion.extra_data_adapter_suggestion import (
+    SnowflakeExtraDataAdapterSuggestionMixin,
 )
 
 # Driver messages are the last-resort signal, after driver code and exception
@@ -110,12 +110,16 @@ _INVALID_CREDENTIAL_SIGNALS = (
 )
 
 
-class SnowflakeBackendMixin:
+class SnowflakeBackendMixin(
+    SnowflakeDataAdapterSuggestionMixin,
+    SnowflakeExtraDataAdapterSuggestionMixin,
+):
     """Shared non-I/O methods for Snowflake backend implementations.
 
     This mixin contains all non-I/O logic shared between sync and async
     Snowflake backends, including adapter registration, error classification,
-    and dialect property management.
+    and dialect property management. The two adapter-suggestion answers are
+    inherited from the suggestion package.
     """
 
     def _get_logger_name(self) -> str:
@@ -395,52 +399,6 @@ class SnowflakeBackendMixin:
             raise attach_diagnostics(OperationalError(error_msg), **diagnostics) from error
         self.log(logging.DEBUG, f"Database error: {error_msg}")
         raise attach_diagnostics(DatabaseError(error_msg), **diagnostics) from error
-
-    def suggest_data_adapters(self) -> DataAdapterSuggestion:
-        """Provide default type adapter suggestions for Snowflake.
-
-        Maps Python types to their Snowflake-compatible driver representations
-        by retrieving registered adapters from the adapter_registry.
-        Types that are natively compatible (str, int, float) are omitted.
-        """
-        from datetime import date, datetime, time
-        from decimal import Decimal
-        from uuid import UUID
-        from enum import Enum
-
-        from rhosocial.activerecord.backend.adapters.network import IPAddress
-
-        suggestions: Dict[Type, Tuple[SQLTypeAdapter, Type]] = {}
-
-        type_mappings = [
-            (bool, int),
-            (datetime, str),
-            (date, str),
-            (time, str),
-            (Decimal, float),
-            (UUID, str),
-            (dict, str),
-            (list, str),
-            (Enum, str),
-            (IPAddress, str),
-        ]
-
-        for py_type, db_type in type_mappings:
-            adapter = self.adapter_registry.get_adapter(py_type, db_type)
-            if adapter:
-                suggestions[py_type] = (adapter, db_type)
-            else:
-                self.log(
-                    logging.DEBUG,
-                    f"No adapter found for ({py_type.__name__}, {db_type.__name__}). "
-                    "Suggestion will not be provided for this type."
-                )
-
-        return DataAdapterSuggestion(table=suggestions)
-
-    def suggest_extra_data_adapters(self) -> ExtraDataAdapterSuggestion:
-        """No backend-owned extra adapter types."""
-        return ExtraDataAdapterSuggestion(table={})
 
     def get_type_adapters(self) -> List["SQLTypeAdapter"]:
         """Return the adapter instances this backend provides.
