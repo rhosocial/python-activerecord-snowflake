@@ -124,24 +124,26 @@ from .mixins import (
     SnowflakeTruncateMixin,
     SnowflakeWildcardMixin,
     SnowflakeLiteralValueMixin,
-    SnowflakeGeneratedValueSuggestionMixin,
-    SnowflakeStringConcatenationSuggestionMixin,
-    SnowflakeCreateTableLayoutSuggestionMixin,
-    SnowflakeColumnReorderSuggestionMixin,
-    SnowflakeTableConstraintChangeSuggestionMixin,
-    SnowflakeTableIndexChangeSuggestionMixin,
-    SnowflakePartitionSchemeChangeSuggestionMixin,
-    SnowflakePartitionBuildSuggestionMixin,
-    SnowflakePartitionAddSuggestionMixin,
-    SnowflakePartitionDropSuggestionMixin,
-    SnowflakePartitionRetentionSuggestionMixin,
-    SnowflakePartitionTableDropSuggestionMixin,
-    SnowflakePartitionTableAlterSuggestionMixin,
-    SnowflakePartitionSplitSuggestionMixin,
-    SnowflakePartitionMergeSuggestionMixin,
 )
 
-from .suggestion import SnowflakeDMLReturningSuggestionMixin
+from .suggestion import (
+    SnowflakeColumnReorderSuggestionMixin,
+    SnowflakeCreateTableLayoutSuggestionMixin,
+    SnowflakeDMLReturningSuggestionMixin,
+    SnowflakeGeneratedValueSuggestionMixin,
+    SnowflakePartitionAddSuggestionMixin,
+    SnowflakePartitionBuildSuggestionMixin,
+    SnowflakePartitionDropSuggestionMixin,
+    SnowflakePartitionMergeSuggestionMixin,
+    SnowflakePartitionRetentionSuggestionMixin,
+    SnowflakePartitionSchemeChangeSuggestionMixin,
+    SnowflakePartitionSplitSuggestionMixin,
+    SnowflakePartitionTableAlterSuggestionMixin,
+    SnowflakePartitionTableDropSuggestionMixin,
+    SnowflakeStringConcatenationSuggestionMixin,
+    SnowflakeTableConstraintChangeSuggestionMixin,
+    SnowflakeTableIndexChangeSuggestionMixin,
+)
 
 
 class SnowflakeDialect(

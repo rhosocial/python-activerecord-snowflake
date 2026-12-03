@@ -3,8 +3,9 @@
 
 from typing import Tuple, TYPE_CHECKING
 
-from rhosocial.activerecord.backend.suggestion.definitions import FunctionSuggestion
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
+from ..suggestion.function_suggestion import SnowflakeFunctionSuggestionMixin
 
 if TYPE_CHECKING:
     from ..expression.statements.ddl.routine import (
@@ -14,8 +15,12 @@ if TYPE_CHECKING:
     )
 
 
-class SnowflakeRoutineMixin:
-    """Mixin for Snowflake stored procedure / UDF support."""
+class SnowflakeRoutineMixin(SnowflakeFunctionSuggestionMixin):
+    """Mixin for Snowflake stored procedure / UDF support.
+
+    The function-catalogue answer is inherited from the suggestion package;
+    what stays here is the capability gate and the three routine formatters.
+    """
     __capability_group__ = "routines"
     __capability_gate__ = True
 
@@ -28,17 +33,6 @@ class SnowflakeRoutineMixin:
         if not self.supports_routines():
             raise UnsupportedFeatureError(self.name, 'ROUTINE')
         return True
-
-    def suggest_functions(self) -> "FunctionSuggestion":
-        """Return the SQL function catalogue this dialect renders.
-
-        Snowflake ships a large built-in function library, but this backend
-        does not publish a catalogue. The suggestion says so with
-        ``state="no-protocol"`` rather than an empty ``"actions"`` catalogue,
-        which would read as "renders no functions" and make a function-gated
-        test assert against a vocabulary that does not exist.
-        """
-        return FunctionSuggestion({}, state="no-protocol")
 
     def format_create_procedure_statement(
         self, expr: "SnowflakeCreateProcedureStatement"

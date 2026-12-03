@@ -8,21 +8,24 @@ CLONE, stage, warehouse, stream, task, pipe, file format, routine,
 undrop, materialized view, table modifiers support.
 """
 
-from .create_table_layout_suggestion import SnowflakeCreateTableLayoutSuggestionMixin
-from .generated_value_suggestion import SnowflakeGeneratedValueSuggestionMixin
-from .string_concatenation_suggestion import SnowflakeStringConcatenationSuggestionMixin
-from .column_reorder_suggestion import SnowflakeColumnReorderSuggestionMixin
-from .table_constraint_change_suggestion import SnowflakeTableConstraintChangeSuggestionMixin
-from .table_index_change_suggestion import SnowflakeTableIndexChangeSuggestionMixin
-from .partition_scheme_change_suggestion import SnowflakePartitionSchemeChangeSuggestionMixin
-from .partition_build_suggestion import SnowflakePartitionBuildSuggestionMixin
-from .partition_add_suggestion import SnowflakePartitionAddSuggestionMixin
-from .partition_drop_suggestion import SnowflakePartitionDropSuggestionMixin
-from .partition_retention_suggestion import SnowflakePartitionRetentionSuggestionMixin
-from .partition_table_drop_suggestion import SnowflakePartitionTableDropSuggestionMixin
-from .partition_table_alter_suggestion import SnowflakePartitionTableAlterSuggestionMixin
-from .partition_split_suggestion import SnowflakePartitionSplitSuggestionMixin
-from .partition_merge_suggestion import SnowflakePartitionMergeSuggestionMixin
+from ..suggestion import (
+    SnowflakeColumnReorderSuggestionMixin,
+    SnowflakeCreateTableLayoutSuggestionMixin,
+    SnowflakeFunctionSuggestionMixin,
+    SnowflakeGeneratedValueSuggestionMixin,
+    SnowflakePartitionAddSuggestionMixin,
+    SnowflakePartitionBuildSuggestionMixin,
+    SnowflakePartitionDropSuggestionMixin,
+    SnowflakePartitionMergeSuggestionMixin,
+    SnowflakePartitionRetentionSuggestionMixin,
+    SnowflakePartitionSchemeChangeSuggestionMixin,
+    SnowflakePartitionSplitSuggestionMixin,
+    SnowflakePartitionTableAlterSuggestionMixin,
+    SnowflakePartitionTableDropSuggestionMixin,
+    SnowflakeStringConcatenationSuggestionMixin,
+    SnowflakeTableConstraintChangeSuggestionMixin,
+    SnowflakeTableIndexChangeSuggestionMixin,
+)
 from .array import SnowflakeArrayMixin
 from .backend import SnowflakeBackendMixin
 from .clone import SnowflakeCloneMixin
@@ -76,6 +79,7 @@ from .ddl_database import SnowflakeDatabaseMixin
 from .sequence import SnowflakeSequenceMixin
 
 __all__ = [
+    'SnowflakeFunctionSuggestionMixin',
     'SnowflakeCreateTableLayoutSuggestionMixin',
     'SnowflakeGeneratedValueSuggestionMixin',
     'SnowflakePartitionBuildSuggestionMixin',
