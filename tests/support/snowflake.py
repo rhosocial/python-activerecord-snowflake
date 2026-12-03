@@ -60,12 +60,14 @@ EMULATOR_SCENARIO = "fakesnow"
 # and naming it here keeps both shapes identical from the test's point of view.
 EMULATOR_SCHEMA = "PUBLIC"
 
-# fakesnow reports version ``(0, 0, 0)``; capability probes that gate RETURNING
-# on a server version would then disable the code path CRUD tests exercise.
-# Pinning a contemporary Snowflake version is the emulator's answer, not the
-# backend's (the dialect still renders everything itself). The emulator's
-# missing INSERT ... RETURNING and generated-PK support is handled by explicit
-# skips in tests/conftest.py, which say "the emulator cannot answer this".
+# fakesnow reports version ``(0, 0, 0)``; version-gated probes would then take
+# the wrong branch for the paths CRUD tests exercise (for example the native
+# UUID type, which needs a contemporary server version). Pinning a contemporary
+# Snowflake version is the emulator's answer, not the backend's (the dialect
+# still renders everything itself). The RETURNING probes are constants and stay
+# False, so no version can turn on INSERT ... RETURNING. The emulator's missing
+# INSERT ... RETURNING and generated-PK support is handled by explicit skips in
+# tests/conftest.py, which say "the emulator cannot answer this".
 EMULATOR_VERSION = (8, 0, 0)
 
 DDL_OPTIONS = ExecutionOptions(stmt_type=StatementType.DDL)

@@ -163,17 +163,28 @@ class SnowflakeCapabilityMixin:
         """Snowflake supports introspection."""
         return True
 
+    # --- DML RETURNING ------------------------------------------------------
+    #
+    # Snowflake has no DML ``RETURNING`` clause.  The connector version is not a
+    # proxy for one: ``LAST_QUERY_ID()`` plus ``RESULT_SCAN`` is the nearest
+    # mechanism, and an ``INSERT`` leaves only the inserted row count there, not
+    # the new row.  These three probes answered True from version 7.32.0 in an
+    # earlier revision; they now answer the engine's actual grammar so a
+    # formatter cannot emit a clause the server rejects.  The insert-return
+    # policy lives in ``suggestion.dml_returning_suggestion`` (FOLLOW_UP when a
+    # unique key exists, otherwise no return).
+
     def supports_returning_insert(self) -> bool:
-        """Snowflake supports RETURNING for INSERT from version 7.32.0+."""
-        return self.version_at_least((7, 32, 0))
+        """Snowflake has no ``INSERT ... RETURNING``."""
+        return False
 
     def supports_returning_update(self) -> bool:
-        """Snowflake supports RETURNING for UPDATE from version 7.32.0+."""
-        return self.version_at_least((7, 32, 0))
+        """Snowflake has no ``UPDATE ... RETURNING``."""
+        return False
 
     def supports_returning_delete(self) -> bool:
-        """Snowflake supports RETURNING for DELETE from version 7.32.0+."""
-        return self.version_at_least((7, 32, 0))
+        """Snowflake has no ``DELETE ... RETURNING``."""
+        return False
 
     def supports_filter_clause(self) -> bool:
         """Snowflake supports FILTER clause."""

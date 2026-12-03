@@ -53,11 +53,12 @@ Two distinctions matter when reading a probe:
    connected role may not read the view, the engine's error arrives at
    execution. See [Database introspection](../introspection/README.md).
 
-Most probes are constants on the dialect. A few `RETURNING`-related probes
-consult the connector version through `version_at_least((7, 32, 0))`; all
-introspection probes are constants, so no introspection family is gated on a
-server version. What gates an introspection answer is a privilege or an account
-limit, not a version floor.
+Most probes are constants on the dialect. The `RETURNING` probes are constants
+too, and they answer `False`: Snowflake has no DML-level `RETURNING`, whatever
+the connector version, and `LAST_QUERY_ID`/`RESULT_SCAN` reports only an INSERT's
+row count rather than the inserted row. All introspection probes are constants,
+so no introspection family is gated on a server version. What gates an
+introspection answer is a privilege or an account limit, not a version floor.
 
 ## The CLI gate
 

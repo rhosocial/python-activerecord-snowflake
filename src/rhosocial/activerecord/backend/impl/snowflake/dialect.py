@@ -141,10 +141,16 @@ from .mixins import (
     SnowflakePartitionMergeSuggestionMixin,
 )
 
+from .suggestion import SnowflakeDMLReturningSuggestionMixin
+
 
 class SnowflakeDialect(
-    # Backend suggestion first: no core mixin may shadow its answer. The layout
-    # answer is assembled from this dialect's own capability probes below.
+    # Backend suggestion first: no core mixin may shadow its answer. This is
+    # the INSERT-return policy: Snowflake has no DML RETURNING, so the answer
+    # is a same-transaction follow-up read when a key exists, or no return.
+    SnowflakeDMLReturningSuggestionMixin,
+    # The layout answer is assembled from this dialect's own capability probes
+    # below.
     SnowflakeCreateTableLayoutSuggestionMixin,
     SnowflakeGeneratedValueSuggestionMixin,
     # The four multi-step change points. No column-position action exists;

@@ -47,10 +47,14 @@ sql, params = stmt.to_sql()
 ## No `RETURNING`
 
 Do not expect `INSERT ... RETURNING id` (or the UPDATE/DELETE equivalents) to
-work here. The supported pattern is a `MERGE` for the write plus a separate
-query when you need the resulting row. A few `supports_returning_*` probes in
-the dialect consult the connector version via `version_at_least((7, 32, 0))`;
-they are not a promise that DML-level `RETURNING` is available on this engine.
+work here. Snowflake has no DML-level `RETURNING` clause, and the connector
+version does not add one: `LAST_QUERY_ID()` plus `RESULT_SCAN` is the nearest
+mechanism, and an `INSERT` leaves only the inserted row count there, not the new
+row. The supported pattern is a `MERGE` for the write plus a separate query when
+you need the resulting row; the dialect's `supports_returning_*` probes therefore
+answer `False` at every version. The INSERT-return policy lives in
+`suggest_dml_returning`: a follow-up read in the same transaction when a natural
+or caller-supplied key identifies the row, otherwise no return.
 See [Capability boundaries](../introduction/capability_boundaries.md).
 
 ## INSERT OVERWRITE

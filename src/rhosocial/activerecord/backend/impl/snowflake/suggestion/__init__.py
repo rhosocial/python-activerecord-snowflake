@@ -1,19 +1,19 @@
 # src/rhosocial/activerecord/backend/impl/snowflake/suggestion/__init__.py
-"""Snowflake's seven type-suggestion answers, one module each.
+"""Snowflake's suggestion answers, one module each.
 
-Each mixin answers exactly one half of a suggestion contract -- the
-framework-modelled table and the backend-owned table are separate modules --
-and returns the frozen dataclasses core defines in
+Each mixin returns the frozen dataclasses core defines in
 ``backend.suggestion.definitions``. The dialect and backend compose them as
 bases, so a caller still reaches the methods through ``SnowflakeDialect`` /
 ``SnowflakeBackend``. Keeping the answers here, out of the capability mixins,
 leaves the capability modules to state *what the server can do* while these
-state *what a bare Python type becomes*.
+state which route a caller should take -- which class a Python type becomes,
+or which mechanism an INSERT uses to hand the new record back.
 """
 
 from .column_type_suggestion import SnowflakeColumnTypeSuggestionMixin
 from .data_adapter_suggestion import SnowflakeDataAdapterSuggestionMixin
 from .data_type_suggestion import SnowflakeDataTypeSuggestionMixin
+from .dml_returning_suggestion import SnowflakeDMLReturningSuggestionMixin
 from .specific_column_type_suggestion import SnowflakeSpecificColumnTypeSuggestionMixin
 from .specific_data_adapter_suggestion import SnowflakeSpecificDataAdapterSuggestionMixin
 from .specific_data_type_suggestion import SnowflakeSpecificDataTypeSuggestionMixin
@@ -23,6 +23,7 @@ __all__ = [
     "SnowflakeColumnTypeSuggestionMixin",
     "SnowflakeDataAdapterSuggestionMixin",
     "SnowflakeDataTypeSuggestionMixin",
+    "SnowflakeDMLReturningSuggestionMixin",
     "SnowflakeSpecificColumnTypeSuggestionMixin",
     "SnowflakeSpecificDataAdapterSuggestionMixin",
     "SnowflakeSpecificDataTypeSuggestionMixin",

@@ -188,21 +188,19 @@ class TestSnowflakeDialectCapabilities:
     def test_supports_modify_column(self, dialect):
         assert dialect.supports_modify_column() is True
 
-    def test_returning_clause_version_dependent(self, dialect):
-        """RETURNING support depends on Snowflake server version."""
-        assert dialect.supports_returning_insert() is True
-        assert dialect.supports_returning_update() is True
-        assert dialect.supports_returning_delete() is True
+    def test_returning_clause_is_never_supported(self):
+        """Snowflake has no DML RETURNING, whatever the connector version says.
 
-        old_dialect = SnowflakeDialect(version=(7, 31, 0))
-        assert old_dialect.supports_returning_insert() is False
-        assert old_dialect.supports_returning_update() is False
-        assert old_dialect.supports_returning_delete() is False
-
-        boundary_dialect = SnowflakeDialect(version=(7, 32, 0))
-        assert boundary_dialect.supports_returning_insert() is True
-        assert boundary_dialect.supports_returning_update() is True
-        assert boundary_dialect.supports_returning_delete() is True
+        ``LAST_QUERY_ID`` plus ``RESULT_SCAN`` only reports the inserted row
+        count for an INSERT, so it cannot stand in for a ``RETURNING`` result
+        row.  The probes stay constant ``False`` instead of tracking a version
+        floor that never bought the feature.
+        """
+        for version in ((7, 31, 0), (7, 32, 0), (8, 0, 0), (10, 2, 0)):
+            checked = SnowflakeDialect(version=version)
+            assert checked.supports_returning_insert() is False
+            assert checked.supports_returning_update() is False
+            assert checked.supports_returning_delete() is False
 
     def test_returning_predicates_do_not_raise_without_a_version(self):
         """An unconfirmed version is "not supported", not an exception.

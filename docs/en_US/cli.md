@@ -46,7 +46,7 @@ Capability Groups (support degree):
     constraint                           15 members  (15 reuse)  yes=2 no=1
     ...
   This backend's own vocabulary (specific layer)
-    capabilities                         71 members  (62 override, 9 proprietary)  yes=41 no=27
+    capabilities                         71 members  (62 override, 9 proprietary)  yes=38 no=30
     data_type                            76 members  (76 proprietary)  yes=36 no=2
     show                                  2 members  (2 proprietary)  yes=1 no=0
     ...
@@ -336,11 +336,14 @@ parameters.
 ### The version decides which answers are in force
 
 `supports_*()` on this dialect reads a version fixed when the dialect is
-constructed — `8.0.0` by default, or what `--version` names. That is not
-cosmetic: at `7.0.0` the `snowflake:capabilities` tally drops from
-`yes=41 no=27` to `yes=38 no=30`, because the three RETURNING probes
+constructed — `8.0.0` by default, or what `--version` names. Version-gated
+answers such as `supports_data_type_snowflake_uuid` change with it. Not every
+probe is version-gated, though: the three RETURNING probes
 (`supports_returning_insert`, `supports_returning_update`,
-`supports_returning_delete`) consult `version_at_least((7, 32, 0))`.
+`supports_returning_delete`) answer `False` at **every** version, because
+Snowflake has no DML `RETURNING` and the connector version does not add one. The
+`snowflake:capabilities` tally is therefore `yes=38 no=30` at both `7.0.0` and
+`8.0.0`.
 
 So the general order "connect, adapt, then ask" is the right instinct, but here
 the adapt step does not discover anything: `introspect_and_adapt()` is a
