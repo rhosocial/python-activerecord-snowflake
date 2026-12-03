@@ -32,8 +32,8 @@ from ..adapters import (
     SnowflakeVectorAdapter,
 )
 from ..suggestion.data_adapter_suggestion import SnowflakeDataAdapterSuggestionMixin
-from ..suggestion.extra_data_adapter_suggestion import (
-    SnowflakeExtraDataAdapterSuggestionMixin,
+from ..suggestion.specific_data_adapter_suggestion import (
+    SnowflakeSpecificDataAdapterSuggestionMixin,
 )
 
 # Driver messages are the last-resort signal, after driver code and exception
@@ -112,7 +112,7 @@ _INVALID_CREDENTIAL_SIGNALS = (
 
 class SnowflakeBackendMixin(
     SnowflakeDataAdapterSuggestionMixin,
-    SnowflakeExtraDataAdapterSuggestionMixin,
+    SnowflakeSpecificDataAdapterSuggestionMixin,
 ):
     """Shared non-I/O methods for Snowflake backend implementations.
 

@@ -166,7 +166,7 @@ def test_the_backend_offers_no_extra_types(dialect):
     answer here. An entry added later would be a new vocabulary item and
     belongs in this test deliberately.
     """
-    assert dialect.suggest_extra_column_types().table == {}
+    assert dialect.suggest_specific_column_types().table == {}
 
 
 # ---------------------------------------------------------------------------

@@ -1,26 +1,28 @@
 # src/rhosocial/activerecord/backend/impl/snowflake/suggestion/column_type_suggestion.py
-"""Snowflake's answer to ``ColumnTypeSuggestionSupport``.
+"""Snowflake's answer to the framework-modelled ``ColumnTypeSuggestionSupport`` table.
 
 The table itself stays in :mod:`.mixins.column_type` with the evidence and the
 provisional marking, because that is where it was written and read; this module
-owns only the two methods that hand it to a caller. The import is deferred to
-call time so that the mixin module -- which subclasses this one -- can be
-imported without a cycle.
+owns only the method that hands it to a caller. The import is deferred to call
+time so that the mixin module -- which subclasses this one -- can be imported
+without a cycle.
 
 Nothing here chooses a column class for a field: the model layer does the
 lookup. This module states which class each framework-committed Python type
-means on this server, and nothing more.
+means on this server, and nothing more. The backend-owned table is the sibling
+module :mod:`.specific_column_type_suggestion`, whose mixin this one inherits so
+that a single base still answers both halves of the contract.
 """
 
 from __future__ import annotations
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
     ColumnTypeSuggestion,
-    ExtraColumnTypeSuggestion,
 )
+from .specific_column_type_suggestion import SnowflakeSpecificColumnTypeSuggestionMixin
 
 
-class SnowflakeColumnTypeSuggestionMixin:
+class SnowflakeColumnTypeSuggestionMixin(SnowflakeSpecificColumnTypeSuggestionMixin):
     """Snowflake's column-class answers: one class per common Python type.
 
     The core column-type mixin was removed with the suggestion refactor, so this
@@ -46,10 +48,6 @@ class SnowflakeColumnTypeSuggestionMixin:
         from ..mixins.column_type import SNOWFLAKE_COLUMN_TYPES
 
         return ColumnTypeSuggestion(table=dict(SNOWFLAKE_COLUMN_TYPES))
-
-    def suggest_extra_column_types(self) -> ExtraColumnTypeSuggestion:
-        """No backend-owned extra column types."""
-        return ExtraColumnTypeSuggestion(table={})
 
 
 __all__ = ["SnowflakeColumnTypeSuggestionMixin"]

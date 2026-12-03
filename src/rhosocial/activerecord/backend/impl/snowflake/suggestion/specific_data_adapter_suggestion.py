@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/snowflake/suggestion/extra_data_adapter_suggestion.py
+# src/rhosocial/activerecord/backend/impl/snowflake/suggestion/specific_data_adapter_suggestion.py
 """Snowflake's answer to the extra (backend-owned) adapter table.
 
 Snowflake registers adapters for its own value classes, but none of them carries
@@ -10,16 +10,16 @@ empty table is a decision, not an omission.
 from __future__ import annotations
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
-    ExtraDataAdapterSuggestion,
+    SpecificDataAdapterSuggestion,
 )
 
 
-class SnowflakeExtraDataAdapterSuggestionMixin:
+class SnowflakeSpecificDataAdapterSuggestionMixin:
     """Answer the backend-owned adapter table."""
 
-    def suggest_extra_data_adapters(self) -> ExtraDataAdapterSuggestion:
+    def suggest_specific_data_adapters(self) -> SpecificDataAdapterSuggestion:
         """No backend-owned extra adapter types."""
-        return ExtraDataAdapterSuggestion(table={})
+        return SpecificDataAdapterSuggestion(table={})
 
 
-__all__ = ["SnowflakeExtraDataAdapterSuggestionMixin"]
+__all__ = ["SnowflakeSpecificDataAdapterSuggestionMixin"]

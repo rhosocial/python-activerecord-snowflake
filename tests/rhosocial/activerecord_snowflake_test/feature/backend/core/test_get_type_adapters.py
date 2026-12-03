@@ -87,7 +87,7 @@ def test_inventory_includes_the_snowflake_specific_adapters(backend):
 def test_default_adapter_suggestions_is_unchanged(backend):
     assert callable(backend.suggest_data_adapters)
     assert backend.suggest_data_adapters().table
-    assert backend.suggest_extra_data_adapters().table == {}
+    assert backend.suggest_specific_data_adapters().table == {}
 
 
 def test_suggest_data_adapters_maps_ipaddress_to_text(backend):
