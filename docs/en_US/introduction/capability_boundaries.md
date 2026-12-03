@@ -60,6 +60,25 @@ row count rather than the inserted row. All introspection probes are constants,
 so no introspection family is gated on a server version. What gates an
 introspection answer is a privilege or an account limit, not a version floor.
 
+## Insert read-back
+
+Snowflake can declare an `IDENTITY` column, but it has no DML-level `RETURNING`;
+`LAST_QUERY_ID()` plus `RESULT_SCAN` exposes only the inserted row count, not the
+row. The dialect's `suggest_dml_returning` therefore answers:
+
+- `FOLLOW_UP` when the caller holds a natural or caller-supplied key. The read
+  is `scope=SINGLE` and must join the same explicit transaction
+  (`SAME_TRANSACTION`), because Snowflake sees its own writes only inside that
+  transaction.
+- `NONE` when the only key is database-generated: the row is writable, but its
+  identity cannot be recovered.
+
+Bulk writes get no per-row backfill either; the follow-up scope stays `SINGLE`.
+A `bulk_create` that needs every key must supply caller keys or fall back to
+per-row writes. See the core
+[DML write-back](https://github.com/rhosocial/python-activerecord/blob/main/docs/en_US/backend/dml_returning.md)
+chapter for the full decision flow.
+
 ## The CLI gate
 
 The command-line `introspect` surface derives its advertised types from the same
