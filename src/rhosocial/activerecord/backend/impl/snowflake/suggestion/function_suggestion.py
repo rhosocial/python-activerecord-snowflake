@@ -24,7 +24,7 @@ class SnowflakeFunctionSuggestionMixin:
         which would read as "renders no functions" and make a function-gated
         test assert against a vocabulary that does not exist.
         """
-        return FunctionSuggestion({}, state="no-protocol")
+        return FunctionSuggestion(frozenset(), state="no-protocol")
 
 
 __all__ = ["SnowflakeFunctionSuggestionMixin"]

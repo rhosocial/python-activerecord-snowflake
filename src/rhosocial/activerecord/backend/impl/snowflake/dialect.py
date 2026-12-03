@@ -130,6 +130,7 @@ from .suggestion import (
     SnowflakeColumnReorderSuggestionMixin,
     SnowflakeCreateTableLayoutSuggestionMixin,
     SnowflakeDMLReturningSuggestionMixin,
+    SnowflakeGeneratedKeySuggestionMixin,
     SnowflakeGeneratedValueSuggestionMixin,
     SnowflakePartitionAddSuggestionMixin,
     SnowflakePartitionBuildSuggestionMixin,
@@ -154,6 +155,7 @@ class SnowflakeDialect(
     # The layout answer is assembled from this dialect's own capability probes
     # below.
     SnowflakeCreateTableLayoutSuggestionMixin,
+    SnowflakeGeneratedKeySuggestionMixin,
     SnowflakeGeneratedValueSuggestionMixin,
     # The four multi-step change points. No column-position action exists;
     # constraint ADD is possible from the enriched declarations, and a drop can

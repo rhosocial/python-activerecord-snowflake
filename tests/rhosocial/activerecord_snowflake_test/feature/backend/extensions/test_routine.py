@@ -46,7 +46,7 @@ class TestSnowflakeRoutineProtocol:
 
         suggestion = dialect.suggest_functions()
         assert isinstance(suggestion, FunctionSuggestion)
-        assert suggestion.functions == {}
+        assert suggestion.functions == frozenset()
 
 
 class TestSnowflakeCreateProcedure:
