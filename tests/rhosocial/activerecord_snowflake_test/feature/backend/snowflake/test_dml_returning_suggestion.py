@@ -1,18 +1,22 @@
 # tests/rhosocial/activerecord_snowflake_test/feature/backend/snowflake/test_dml_returning_suggestion.py
-"""Snowflake's INSERT-return suggestion.
+"""Snowflake's DML-return suggestion.
 
 Snowflake has no DML ``RETURNING``.  The suggestion can only offer a follow-up
-read when some unique key identifies the new row, and it must say that the read
-belongs in the same explicit transaction: Snowflake is READ COMMITTED, and a
-transaction sees its own writes while a different session does not.
+read, and that read is operation-aware: INSERT and UPDATE read after the write,
+while DELETE must read before the write.  Every follow-up joins the same explicit
+transaction: Snowflake is READ COMMITTED, and a transaction sees its own writes
+while a different session does not.
 """
 
 import pytest
 
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    DMLOperation,
     DMLReturningRequest,
     DMLReturningSuggestion,
+    FollowUpKeySource,
+    FollowUpTiming,
     ObjectKind,
     PrimaryKeyShape,
     ReturningColumns,
@@ -45,6 +49,7 @@ def make_request(
     natural_key=False,
     caller_key=False,
     bulk=False,
+    operation=DMLOperation.INSERT,
 ):
     return DMLReturningRequest(
         object_kind=object_kind,
@@ -52,6 +57,7 @@ def make_request(
         natural_key=natural_key,
         caller_key=caller_key,
         bulk=bulk,
+        operation=operation,
     )
 
 
@@ -63,9 +69,10 @@ def assert_no_return(answer):
     assert answer.value_type is ReturningValueType.NONE
     assert answer.scope is ReturningScope.NONE
     assert answer.consistency is ReturningConsistency.NONE
+    assert answer.follow_up is None
 
 
-def assert_follow_up(answer):
+def assert_follow_up(answer, *, timing, key_source):
     assert answer.writable is True
     assert answer.mechanism is ReturningMechanism.FOLLOW_UP
     assert answer.result is ReturningResult.ROW
@@ -74,6 +81,14 @@ def assert_follow_up(answer):
     assert answer.scope is ReturningScope.SINGLE
     assert answer.consistency is ReturningConsistency.SAME_TRANSACTION
 
+    plan = answer.follow_up
+    assert plan is not None
+    assert plan.timing is timing
+    assert plan.key_source is key_source
+    assert plan.columns is ReturningColumns.ANY
+    assert plan.scope is ReturningScope.SINGLE
+    assert plan.consistency is ReturningConsistency.SAME_TRANSACTION
+
 
 def test_protocol_is_satisfied(dialect):
     assert isinstance(dialect, DMLReturningSuggestionSupport)
@@ -81,9 +96,7 @@ def test_protocol_is_satisfied(dialect):
 
 def test_answer_is_declared_in_the_suggestion_package(dialect):
     method = type(dialect).suggest_dml_returning
-    assert method.__module__.endswith(
-        "backend.impl.snowflake.suggestion.dml_returning_suggestion"
-    )
+    assert method.__module__.endswith("backend.impl.snowflake.suggestion.dml_returning_suggestion")
     assert ".suggestion." in method.__module__
 
 
@@ -96,6 +109,11 @@ def test_suggestion_mixin_is_the_first_dialect_base(dialect):
     assert type(dialect).__bases__[0] is SnowflakeDMLReturningSuggestionMixin
 
 
+@pytest.mark.parametrize(
+    "operation",
+    [DMLOperation.INSERT, DMLOperation.UPDATE, DMLOperation.DELETE],
+    ids=["insert", "update", "delete"],
+)
 @pytest.mark.parametrize(
     "primary_key,natural_key,caller_key",
     [
@@ -117,13 +135,14 @@ def test_suggestion_mixin_is_the_first_dialect_base(dialect):
         "identity-both-keys",
     ],
 )
-def test_a_view_is_never_writable(dialect, primary_key, natural_key, caller_key):
+def test_a_view_is_never_writable(dialect, operation, primary_key, natural_key, caller_key):
     answer = dialect.suggest_dml_returning(
         make_request(
             object_kind=ObjectKind.VIEW,
             primary_key=primary_key,
             natural_key=natural_key,
             caller_key=caller_key,
+            operation=operation,
         )
     )
     assert answer.writable is False
@@ -133,6 +152,7 @@ def test_a_view_is_never_writable(dialect, primary_key, natural_key, caller_key)
     assert answer.value_type is ReturningValueType.NONE
     assert answer.scope is ReturningScope.NONE
     assert answer.consistency is ReturningConsistency.NONE
+    assert answer.follow_up is None
 
 
 @pytest.mark.parametrize(
@@ -140,53 +160,159 @@ def test_a_view_is_never_writable(dialect, primary_key, natural_key, caller_key)
     [IDENTITY_KEY, STRING_KEY, COMPOSITE_KEY, None],
     ids=["identity", "string", "composite", "keyless"],
 )
-def test_a_table_without_a_key_is_writable_but_returns_nothing(dialect, primary_key):
+def test_an_insert_without_a_caller_or_natural_key_returns_nothing(dialect, primary_key):
     """A generated key cannot be recovered: RESULT_SCAN only shows a row count."""
-    answer = dialect.suggest_dml_returning(make_request(primary_key=primary_key))
+    answer = dialect.suggest_dml_returning(
+        make_request(primary_key=primary_key, operation=DMLOperation.INSERT)
+    )
     assert_no_return(answer)
 
 
-def test_natural_key_follows_up_in_the_same_transaction(dialect):
-    """BEGIN; INSERT; SELECT by the natural key; COMMIT."""
-    answer = dialect.suggest_dml_returning(
-        make_request(primary_key=IDENTITY_KEY, natural_key=True)
+def test_insert_caller_key_reads_back_by_the_primary_key(dialect):
+    """BEGIN; INSERT; SELECT by the caller-supplied key; COMMIT."""
+    answer = dialect.suggest_dml_returning(make_request(primary_key=STRING_KEY, caller_key=True))
+    assert_follow_up(
+        answer,
+        timing=FollowUpTiming.AFTER_WRITE,
+        key_source=FollowUpKeySource.PRIMARY_KEY,
     )
-    assert_follow_up(answer)
 
 
-def test_caller_supplied_key_follows_up_in_the_same_transaction(dialect):
-    answer = dialect.suggest_dml_returning(
-        make_request(primary_key=STRING_KEY, caller_key=True)
+def test_insert_natural_key_reads_back_by_the_natural_key(dialect):
+    answer = dialect.suggest_dml_returning(make_request(primary_key=IDENTITY_KEY, natural_key=True))
+    assert_follow_up(
+        answer,
+        timing=FollowUpTiming.AFTER_WRITE,
+        key_source=FollowUpKeySource.NATURAL_KEY,
     )
-    assert_follow_up(answer)
+
+
+def test_insert_prefers_the_caller_key_over_the_natural_key(dialect):
+    answer = dialect.suggest_dml_returning(
+        make_request(primary_key=IDENTITY_KEY, natural_key=True, caller_key=True)
+    )
+    assert_follow_up(
+        answer,
+        timing=FollowUpTiming.AFTER_WRITE,
+        key_source=FollowUpKeySource.PRIMARY_KEY,
+    )
 
 
 def test_a_string_key_without_a_caller_value_has_no_return(dialect):
     """The string key exists but the caller has not supplied it."""
-    answer = dialect.suggest_dml_returning(make_request(primary_key=STRING_KEY))
+    answer = dialect.suggest_dml_returning(
+        make_request(primary_key=STRING_KEY, operation=DMLOperation.INSERT)
+    )
     assert_no_return(answer)
 
 
 @pytest.mark.parametrize("bulk", [False, True], ids=["single", "bulk"])
-def test_bulk_does_not_widen_the_follow_up_scope(dialect, bulk):
+@pytest.mark.parametrize(
+    "operation",
+    [DMLOperation.INSERT, DMLOperation.UPDATE, DMLOperation.DELETE],
+    ids=["insert", "update", "delete"],
+)
+def test_bulk_does_not_widen_the_follow_up_scope(dialect, operation, bulk):
     """No Snowflake statement returns a batch of written rows.
 
     The mechanism stays available, but ``scope=SINGLE`` tells a bulk caller it
     must fall back to per-row writes (or refuse the batch).
     """
     answer = dialect.suggest_dml_returning(
-        make_request(primary_key=STRING_KEY, caller_key=True, bulk=bulk)
+        make_request(primary_key=STRING_KEY, caller_key=True, bulk=bulk, operation=operation)
     )
-    assert_follow_up(answer)
     assert answer.scope is ReturningScope.SINGLE
+    assert answer.follow_up is not None
+    assert answer.follow_up.scope is ReturningScope.SINGLE
 
 
 @pytest.mark.parametrize("bulk", [False, True], ids=["single", "bulk"])
-def test_bulk_without_a_key_still_returns_nothing(dialect, bulk):
-    answer = dialect.suggest_dml_returning(
-        make_request(primary_key=IDENTITY_KEY, bulk=bulk)
-    )
+def test_bulk_insert_without_a_key_still_returns_nothing(dialect, bulk):
+    answer = dialect.suggest_dml_returning(make_request(primary_key=IDENTITY_KEY, bulk=bulk))
     assert_no_return(answer)
+
+
+def test_update_caller_key_reads_the_row_after_the_write(dialect):
+    answer = dialect.suggest_dml_returning(
+        make_request(primary_key=STRING_KEY, caller_key=True, operation=DMLOperation.UPDATE)
+    )
+    assert_follow_up(
+        answer,
+        timing=FollowUpTiming.AFTER_WRITE,
+        key_source=FollowUpKeySource.PRIMARY_KEY,
+    )
+
+
+def test_update_without_a_caller_key_reads_by_the_write_predicate(dialect):
+    answer = dialect.suggest_dml_returning(
+        make_request(primary_key=IDENTITY_KEY, operation=DMLOperation.UPDATE)
+    )
+    assert_follow_up(
+        answer,
+        timing=FollowUpTiming.AFTER_WRITE,
+        key_source=FollowUpKeySource.WRITE_PREDICATE,
+    )
+
+
+def test_delete_caller_key_reads_the_row_before_the_write(dialect):
+    answer = dialect.suggest_dml_returning(
+        make_request(primary_key=STRING_KEY, caller_key=True, operation=DMLOperation.DELETE)
+    )
+    assert_follow_up(
+        answer,
+        timing=FollowUpTiming.BEFORE_WRITE,
+        key_source=FollowUpKeySource.PRIMARY_KEY,
+    )
+
+
+def test_delete_without_a_caller_key_reads_by_the_write_predicate(dialect):
+    answer = dialect.suggest_dml_returning(
+        make_request(primary_key=IDENTITY_KEY, operation=DMLOperation.DELETE)
+    )
+    assert_follow_up(
+        answer,
+        timing=FollowUpTiming.BEFORE_WRITE,
+        key_source=FollowUpKeySource.WRITE_PREDICATE,
+    )
+
+
+def test_delete_never_reads_after_the_write(dialect):
+    """Once the deletion commits, a later read cannot find the row."""
+    for caller_key in (False, True):
+        answer = dialect.suggest_dml_returning(
+            make_request(caller_key=caller_key, operation=DMLOperation.DELETE)
+        )
+        assert answer.mechanism is ReturningMechanism.FOLLOW_UP
+        assert answer.follow_up is not None
+        assert answer.follow_up.timing is FollowUpTiming.BEFORE_WRITE
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [DMLOperation.INSERT, DMLOperation.UPDATE, DMLOperation.DELETE],
+    ids=["insert", "update", "delete"],
+)
+def test_every_follow_up_shares_the_writes_transaction(dialect, operation):
+    answer = dialect.suggest_dml_returning(make_request(caller_key=True, operation=operation))
+    assert answer.mechanism is ReturningMechanism.FOLLOW_UP
+    assert answer.consistency is ReturningConsistency.SAME_TRANSACTION
+    assert answer.follow_up is not None
+    assert answer.follow_up.consistency is ReturningConsistency.SAME_TRANSACTION
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [DMLOperation.INSERT, DMLOperation.UPDATE, DMLOperation.DELETE],
+    ids=["insert", "update", "delete"],
+)
+def test_a_non_follow_up_answer_carries_no_recipe(dialect, operation):
+    """A keyless INSERT is the only non-follow-up writable answer here."""
+    answer = dialect.suggest_dml_returning(
+        make_request(primary_key=IDENTITY_KEY, operation=operation)
+    )
+    if answer.mechanism is ReturningMechanism.FOLLOW_UP:
+        pytest.skip(f"{operation.value} answers with a follow-up")
+    assert answer.follow_up is None
 
 
 def test_every_answer_uses_a_legal_value(dialect):
@@ -203,3 +329,7 @@ def test_every_answer_uses_a_legal_value(dialect):
         assert isinstance(answer.value_type, ReturningValueType)
         assert isinstance(answer.scope, ReturningScope)
         assert isinstance(answer.consistency, ReturningConsistency)
+        if answer.mechanism is ReturningMechanism.FOLLOW_UP:
+            assert answer.follow_up is not None
+        else:
+            assert answer.follow_up is None

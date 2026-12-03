@@ -52,9 +52,13 @@ version does not add one: `LAST_QUERY_ID()` plus `RESULT_SCAN` is the nearest
 mechanism, and an `INSERT` leaves only the inserted row count there, not the new
 row. The supported pattern is a `MERGE` for the write plus a separate query when
 you need the resulting row; the dialect's `supports_returning_*` probes therefore
-answer `False` at every version. The INSERT-return policy lives in
-`suggest_dml_returning`: a follow-up read in the same transaction when a natural
-or caller-supplied key identifies the row, otherwise no return.
+answer `False` at every version. The write-read-back policy lives in
+`suggest_dml_returning` and is operation-aware: an INSERT reads after the write
+when a caller-supplied or natural key identifies the row (otherwise it returns
+nothing), an UPDATE reads after the write by the key or the write predicate, and
+a DELETE reads before the write, because the row is gone afterwards. Each
+follow-up carries a `FollowUpReadPlan` and shares the write's explicit
+transaction.
 See [Capability boundaries](../introduction/capability_boundaries.md).
 
 ## INSERT OVERWRITE

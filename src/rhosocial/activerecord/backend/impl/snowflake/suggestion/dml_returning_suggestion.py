@@ -5,22 +5,34 @@ Snowflake has no DML-level ``RETURNING`` clause.  Its nearest mechanism --
 ``LAST_QUERY_ID()`` followed by ``RESULT_SCAN`` -- cannot stand in for one: an
 ``INSERT`` only leaves the number of inserted rows behind, not the row itself,
 so any generated key is already out of reach by the time the statement returns.
-The suggestion therefore offers only the two honest routes:
 
-* a caller that holds a unique key (natural or caller-supplied) writes and then
-  reads the row back in the same explicit transaction;
-* a table whose only key is database-generated, with no key the caller can
-  supply, is writable but has no way to hand the new row back.
+The honest answer is a follow-up read, and it is operation-aware:
 
-The two INSERT forms are the backend's concern; this module states the policy
-only and never renders SQL or queries the database.
+* INSERT and UPDATE read the row *after* the write, by a key the caller holds
+  (primary or natural) or by the write predicate.
+* DELETE must read *before* the write: once the deletion commits a later read
+  cannot find the row.
+
+Every follow-up joins the same explicit transaction as the write.  Snowflake is
+READ COMMITTED, and a transaction sees its own writes, so the read must share
+that transaction rather than merely the session.
+
+An INSERT whose only key is database-generated, and that gets neither a caller
+key nor a natural key, is writable but has no way to hand the new row back.
+
+This module states the policy only and never renders SQL or queries the database.
 """
 
 from __future__ import annotations
 
+from typing import Optional
+
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    DMLOperation,
     DMLReturningRequest,
     DMLReturningSuggestion,
+    FollowUpKeySource,
+    FollowUpTiming,
     ObjectKind,
     ReturningColumns,
     ReturningConsistency,
@@ -28,11 +40,68 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     ReturningResult,
     ReturningScope,
     ReturningValueType,
+    follow_up_read,
+)
+
+_NOT_WRITABLE = DMLReturningSuggestion(
+    writable=False,
+    mechanism=ReturningMechanism.NONE,
+    result=ReturningResult.NONE,
+    columns=ReturningColumns.NONE,
+    value_type=ReturningValueType.NONE,
+    scope=ReturningScope.NONE,
+    consistency=ReturningConsistency.NONE,
+)
+
+_NO_RETURN = DMLReturningSuggestion(
+    writable=True,
+    mechanism=ReturningMechanism.NONE,
+    result=ReturningResult.NONE,
+    columns=ReturningColumns.NONE,
+    value_type=ReturningValueType.NONE,
+    scope=ReturningScope.NONE,
+    consistency=ReturningConsistency.NONE,
 )
 
 
+def _follow_up_plan(
+    key_source: FollowUpKeySource, *, timing: FollowUpTiming
+) -> DMLReturningSuggestion:
+    """Build a single-row follow-up that shares the write's transaction.
+
+    Snowflake does not let another session see an uncommitted write, so the
+    read has to join the same explicit transaction regardless of timing.
+    """
+    consistency = ReturningConsistency.SAME_TRANSACTION
+    return DMLReturningSuggestion(
+        writable=True,
+        mechanism=ReturningMechanism.FOLLOW_UP,
+        result=ReturningResult.ROW,
+        columns=ReturningColumns.ANY,
+        value_type=ReturningValueType.ANY,
+        scope=ReturningScope.SINGLE,
+        consistency=consistency,
+        follow_up=follow_up_read(key_source, timing=timing, consistency=consistency),
+    )
+
+
+def _insert_follow_up_key(
+    request: DMLReturningRequest,
+) -> Optional[FollowUpKeySource]:
+    """Which key an INSERT read-back can use, if any.
+
+    A primary key only identifies the new row when the caller supplies its
+    value; a database-generated key is out of reach.
+    """
+    if request.caller_key:
+        return FollowUpKeySource.PRIMARY_KEY
+    if request.natural_key:
+        return FollowUpKeySource.NATURAL_KEY
+    return None
+
+
 class SnowflakeDMLReturningSuggestionMixin:
-    """How a Snowflake INSERT hands the new record back.
+    """How a Snowflake write hands the affected row back.
 
     Deliberately a plain class, like the other Snowflake suggestion mixins: the
     dialect satisfies ``DMLReturningSuggestionSupport`` structurally, so no
@@ -45,48 +114,35 @@ class SnowflakeDMLReturningSuggestionMixin:
     while the scope says how far that mechanism reaches.
     """
 
-    def suggest_dml_returning(
-        self, request: DMLReturningRequest
-    ) -> DMLReturningSuggestion:
-        """Answer how the caller obtains the new record or its generated key."""
+    def suggest_dml_returning(self, request: DMLReturningRequest) -> DMLReturningSuggestion:
+        """Answer how the caller obtains the written row or its generated key."""
         if request.object_kind is ObjectKind.VIEW:
-            return DMLReturningSuggestion(
-                writable=False,
-                mechanism=ReturningMechanism.NONE,
-                result=ReturningResult.NONE,
-                columns=ReturningColumns.NONE,
-                value_type=ReturningValueType.NONE,
-                scope=ReturningScope.NONE,
-                consistency=ReturningConsistency.NONE,
-            )
+            return _NOT_WRITABLE
 
-        if request.natural_key or request.caller_key:
-            # The write and the read-back share one explicit transaction.
-            # Snowflake is READ COMMITTED, and a transaction sees its own
-            # writes, so the follow-up read must join that transaction rather
-            # than merely the session.
-            return DMLReturningSuggestion(
-                writable=True,
-                mechanism=ReturningMechanism.FOLLOW_UP,
-                result=ReturningResult.ROW,
-                columns=ReturningColumns.ANY,
-                value_type=ReturningValueType.ANY,
-                scope=ReturningScope.SINGLE,
-                consistency=ReturningConsistency.SAME_TRANSACTION,
-            )
+        if request.operation is DMLOperation.INSERT:
+            key_source = _insert_follow_up_key(request)
+            if key_source is not None:
+                return _follow_up_plan(key_source, timing=FollowUpTiming.AFTER_WRITE)
+            # Writable, but no key identifies the row.  A database-generated
+            # key cannot be recovered, and LAST_QUERY_ID()/RESULT_SCAN would
+            # only show the inserted row count.
+            return _NO_RETURN
 
-        # Writable, but no key identifies the row.  A database-generated key
-        # cannot be recovered, and LAST_QUERY_ID()/RESULT_SCAN would only show
-        # the inserted row count.
-        return DMLReturningSuggestion(
-            writable=True,
-            mechanism=ReturningMechanism.NONE,
-            result=ReturningResult.NONE,
-            columns=ReturningColumns.NONE,
-            value_type=ReturningValueType.NONE,
-            scope=ReturningScope.NONE,
-            consistency=ReturningConsistency.NONE,
+        if request.operation is DMLOperation.UPDATE:
+            key_source = (
+                FollowUpKeySource.PRIMARY_KEY
+                if request.caller_key
+                else FollowUpKeySource.WRITE_PREDICATE
+            )
+            return _follow_up_plan(key_source, timing=FollowUpTiming.AFTER_WRITE)
+
+        # DELETE: only a pre-read can capture the row.
+        key_source = (
+            FollowUpKeySource.PRIMARY_KEY
+            if request.caller_key
+            else FollowUpKeySource.WRITE_PREDICATE
         )
+        return _follow_up_plan(key_source, timing=FollowUpTiming.BEFORE_WRITE)
 
 
 __all__ = ["SnowflakeDMLReturningSuggestionMixin"]
