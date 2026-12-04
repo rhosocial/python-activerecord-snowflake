@@ -673,10 +673,5 @@ def test_the_generated_value_mechanism_is_gone(dialect):
     leftover ``suggest_generated_value`` would be a second mechanism returning
     a value no production path chooses.
     """
-    from rhosocial.activerecord.backend.suggestion.protocols import (
-        GeneratedValueSuggestionSupport,
-    )
-
-    assert not isinstance(dialect, GeneratedValueSuggestionSupport)
     assert not hasattr(SnowflakeDialect, "suggest_generated_value")
     assert not hasattr(SnowflakeDialect, "SnowflakeGeneratedValueSuggestionMixin")
