@@ -10,6 +10,9 @@ from rhosocial.activerecord.testsuite.feature.rules.contracts.subject import (
     ExpressionSubject,
     Root,
 )
+from rhosocial.activerecord.testsuite.feature.rules.contracts.suggestion import (
+    SuggestionSubject,
+)
 
 IMPL = "rhosocial.activerecord.backend.impl.snowflake"
 PREFIX = "Snowflake"
@@ -34,3 +37,33 @@ def registry() -> object:
     """Snowflake's published expression table: core's kinds plus its own."""
     module = importlib.import_module(f"{IMPL}.expression_registry")
     return module.SNOWFLAKE_EXPRESSION_REGISTRY
+
+
+SUGGESTION_BASELINE = {
+    "SUG-01": frozenset(
+        {
+            "create_table_layout_suggestion.py::state=actions",
+            "function_suggestion.py::state=no-protocol",
+        }
+    ),
+    "SUG-02": frozenset(
+        {
+            "suggestion/function_suggestion.py::no-protocol",
+        }
+    ),
+}
+
+
+@pytest.fixture
+def suggestion_subject() -> SuggestionSubject:
+    """This backend's suggestion tree, described by its own package."""
+    suggestion = importlib.import_module(f"{IMPL}.suggestion")
+    backend = impl_root_of(suggestion)
+    label = IMPL.rsplit(".", 1)[-1]
+    return SuggestionSubject(label=label, roots=(Root(label, backend, IMPL),))
+
+
+@pytest.fixture
+def suggestion_baseline():
+    """This backend's pinned suggestion-shape violations."""
+    return SUGGESTION_BASELINE
