@@ -6,16 +6,21 @@ Snowflake has no DML-level ``RETURNING`` clause.  Its nearest mechanism --
 ``INSERT`` only leaves the number of inserted rows behind, not the row itself,
 so any generated key is already out of reach by the time the statement returns.
 
-The honest answer is a follow-up read, and it is operation-aware:
+The honest answer is a follow-up read for INSERT and UPDATE:
 
 * INSERT and UPDATE read the row *after* the write, by a key the caller holds
-  (primary or natural) or by the write predicate.
-* DELETE must read *before* the write: once the deletion commits a later read
-  cannot find the row.
+  (primary or natural) or by the write predicate.  The write holds its row
+  locks until commit, so no read lock is needed.
 
 Every follow-up joins the same explicit transaction as the write.  Snowflake is
 READ COMMITTED, and a transaction sees its own writes, so the read must share
 that transaction rather than merely the session.
+
+DELETE gets no follow-up at all.  Its row would only be capturable by a read
+*before* the write, and Snowflake offers neither a read lock (SELECT takes no
+row lock) nor a stronger isolation than READ COMMITTED; another transaction can
+change the row between the read and the delete, so the pre-read cannot promise
+it captured the row the delete removes.
 
 An INSERT whose only key is database-generated, and that gets neither a caller
 key nor a natural key, is writable but has no way to hand the new row back.
@@ -32,6 +37,7 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
+    FollowUpLock,
     FollowUpTiming,
     ObjectKind,
     ReturningColumns,
@@ -68,6 +74,20 @@ _NO_RETURN_REASON = (
 _BATCH_REASON = (
     "Snowflake exposes no statement that returns a batch of written rows; the "
     "follow-up reads one row at a time"
+)
+
+_DELETE_REASON = (
+    "a deleted row is only capturable by a read before the DELETE, and "
+    "Snowflake's SELECT takes no row lock while READ COMMITTED offers no "
+    "stronger isolation, so another transaction can change the row between the "
+    "read and the delete; the pre-read cannot promise it captured the row the "
+    "delete removes"
+)
+
+_DELETE_ALTERNATIVES = (
+    "read the row before the DELETE and accept that only the caller's own "
+    "concurrency control can keep it stable",
+    "copy the row into a caller-owned table inside the same transaction before the DELETE",
 )
 
 
@@ -113,6 +133,22 @@ def _no_return(request: DMLReturningRequest) -> DMLReturningSuggestion:
     )
 
 
+def _delete_no_return(request: DMLReturningRequest) -> DMLReturningSuggestion:
+    """A DELETE cannot hand its row back: no stable read exists for it."""
+    return DMLReturningSuggestion(
+        writable=True,
+        mechanism=ReturningMechanism.NONE,
+        result=ReturningResult.NONE,
+        columns=ReturningColumns.NONE,
+        value_type=ReturningValueType.NONE,
+        scope=ReturningScope.NONE,
+        consistency=ReturningConsistency.NONE,
+        alternatives=_DELETE_ALTERNATIVES,
+        reason=_DELETE_REASON,
+        property_reports=_reports(bulk=request.bulk),
+    )
+
+
 def _follow_up_plan(
     request: DMLReturningRequest,
     key_source: FollowUpKeySource,
@@ -122,7 +158,8 @@ def _follow_up_plan(
     """Build a single-row follow-up that shares the write's transaction.
 
     Snowflake does not let another session see an uncommitted write, so the
-    read has to join the same explicit transaction regardless of timing.
+    read has to join the same explicit transaction.  The write holds its row
+    locks until commit and the read follows it, so the read takes no lock.
     """
     consistency = ReturningConsistency.SAME_TRANSACTION
     return DMLReturningSuggestion(
@@ -133,7 +170,12 @@ def _follow_up_plan(
         value_type=ReturningValueType.ANY,
         scope=ReturningScope.SINGLE,
         consistency=consistency,
-        follow_up=follow_up_read(key_source, timing=timing, consistency=consistency),
+        follow_up=follow_up_read(
+            key_source,
+            timing=timing,
+            consistency=consistency,
+            lock=FollowUpLock.NONE,
+        ),
         property_reports=_reports(bulk=request.bulk),
     )
 
@@ -189,13 +231,9 @@ class SnowflakeDMLReturningSuggestionMixin:
             )
             return _follow_up_plan(request, key_source, timing=FollowUpTiming.AFTER_WRITE)
 
-        # DELETE: only a pre-read can capture the row.
-        key_source = (
-            FollowUpKeySource.PRIMARY_KEY
-            if request.caller_key
-            else FollowUpKeySource.WRITE_PREDICATE
-        )
-        return _follow_up_plan(request, key_source, timing=FollowUpTiming.BEFORE_WRITE)
+        # DELETE: only a pre-read could capture the row, and Snowflake cannot
+        # make that pre-read stable (SELECT takes no lock; READ COMMITTED).
+        return _delete_no_return(request)
 
 
 __all__ = ["SnowflakeDMLReturningSuggestionMixin"]

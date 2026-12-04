@@ -1,21 +1,21 @@
 # tests/rhosocial/activerecord_snowflake_test/feature/backend/snowflake/test_dml_returning_suggestion.py
 """Snowflake's DML-return suggestion.
 
-Snowflake has no DML ``RETURNING``.  The suggestion can only offer a follow-up
-read, and that read is operation-aware: INSERT and UPDATE read after the write,
-while DELETE must read before the write.  Every follow-up joins the same explicit
-transaction: Snowflake is READ COMMITTED, and a transaction sees its own writes
-while a different session does not.
+Snowflake has no DML ``RETURNING``.  INSERT and UPDATE can only offer a
+follow-up read after the write; DELETE gets none, because the only possible
+read is before the write and Snowflake cannot make that pre-read stable (SELECT
+takes no row lock and the engine is READ COMMITTED).  Every INSERT/UPDATE
+follow-up joins the same explicit transaction: Snowflake is READ COMMITTED, and
+a transaction sees its own writes while a different session does not.
 """
 
 import pytest
-
-from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
 from rhosocial.activerecord.backend.suggestion.definitions import (
     DMLOperation,
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
+    FollowUpLock,
     FollowUpTiming,
     ObjectKind,
     PrimaryKeyShape,
@@ -29,6 +29,8 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
 from rhosocial.activerecord.backend.suggestion.protocols import (
     DMLReturningSuggestionSupport,
 )
+
+from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
 
 
 @pytest.fixture
@@ -116,6 +118,8 @@ def assert_follow_up(answer, *, timing, key_source, bulk=False):
     assert plan.columns is ReturningColumns.ANY
     assert plan.scope is ReturningScope.SINGLE
     assert plan.consistency is ReturningConsistency.SAME_TRANSACTION
+    # The write holds its row locks until commit; the read follows it unlocked.
+    assert plan.lock is FollowUpLock.NONE
     assert_property_reports(answer, bulk=bulk)
 
 
@@ -240,8 +244,8 @@ def test_a_string_key_without_a_caller_value_has_no_return(dialect):
 @pytest.mark.parametrize("bulk", [False, True], ids=["single", "bulk"])
 @pytest.mark.parametrize(
     "operation",
-    [DMLOperation.INSERT, DMLOperation.UPDATE, DMLOperation.DELETE],
-    ids=["insert", "update", "delete"],
+    [DMLOperation.INSERT, DMLOperation.UPDATE],
+    ids=["insert", "update"],
 )
 def test_bulk_does_not_widen_the_follow_up_scope(dialect, operation, bulk):
     """No Snowflake statement returns a batch of written rows.
@@ -256,6 +260,19 @@ def test_bulk_does_not_widen_the_follow_up_scope(dialect, operation, bulk):
     assert answer.follow_up is not None
     assert answer.follow_up.scope is ReturningScope.SINGLE
     assert_property_reports(answer, bulk=bulk)
+
+
+@pytest.mark.parametrize("bulk", [False, True], ids=["single", "bulk"])
+def test_bulk_delete_still_returns_nothing(dialect, bulk):
+    answer = dialect.suggest_dml_returning(
+        make_request(
+            primary_key=STRING_KEY,
+            caller_key=True,
+            bulk=bulk,
+            operation=DMLOperation.DELETE,
+        )
+    )
+    assert_no_return(answer, bulk=bulk)
 
 
 @pytest.mark.parametrize("bulk", [False, True], ids=["single", "bulk"])
@@ -293,43 +310,36 @@ def test_update_without_a_caller_key_reads_by_the_write_predicate(dialect):
     )
 
 
-def test_delete_caller_key_reads_the_row_before_the_write(dialect):
+@pytest.mark.parametrize(
+    "caller_key,primary_key",
+    [(True, STRING_KEY), (False, IDENTITY_KEY)],
+    ids=["caller-key", "write-predicate"],
+)
+def test_delete_never_offers_a_follow_up(dialect, caller_key, primary_key):
+    """A pre-read is the only way, and Snowflake cannot make it stable.
+
+    ``SELECT`` takes no row lock and the engine is READ COMMITTED, so another
+    transaction can change the row between the read and the DELETE.  Rather
+    than promise a row the delete may not have removed, the answer is no
+    mechanism at all.
+    """
     answer = dialect.suggest_dml_returning(
-        make_request(primary_key=STRING_KEY, caller_key=True, operation=DMLOperation.DELETE)
-    )
-    assert_follow_up(
-        answer,
-        timing=FollowUpTiming.BEFORE_WRITE,
-        key_source=FollowUpKeySource.PRIMARY_KEY,
-    )
-
-
-def test_delete_without_a_caller_key_reads_by_the_write_predicate(dialect):
-    answer = dialect.suggest_dml_returning(
-        make_request(primary_key=IDENTITY_KEY, operation=DMLOperation.DELETE)
-    )
-    assert_follow_up(
-        answer,
-        timing=FollowUpTiming.BEFORE_WRITE,
-        key_source=FollowUpKeySource.WRITE_PREDICATE,
-    )
-
-
-def test_delete_never_reads_after_the_write(dialect):
-    """Once the deletion commits, a later read cannot find the row."""
-    for caller_key in (False, True):
-        answer = dialect.suggest_dml_returning(
-            make_request(caller_key=caller_key, operation=DMLOperation.DELETE)
+        make_request(
+            primary_key=primary_key,
+            caller_key=caller_key,
+            operation=DMLOperation.DELETE,
         )
-        assert answer.mechanism is ReturningMechanism.FOLLOW_UP
-        assert answer.follow_up is not None
-        assert answer.follow_up.timing is FollowUpTiming.BEFORE_WRITE
+    )
+    assert_no_return(answer)
+    assert "row lock" in answer.reason
+    assert "READ COMMITTED" in answer.reason
+    assert answer.alternatives
 
 
 @pytest.mark.parametrize(
     "operation",
-    [DMLOperation.INSERT, DMLOperation.UPDATE, DMLOperation.DELETE],
-    ids=["insert", "update", "delete"],
+    [DMLOperation.INSERT, DMLOperation.UPDATE],
+    ids=["insert", "update"],
 )
 def test_every_follow_up_shares_the_writes_transaction(dialect, operation):
     answer = dialect.suggest_dml_returning(make_request(caller_key=True, operation=operation))
@@ -337,6 +347,7 @@ def test_every_follow_up_shares_the_writes_transaction(dialect, operation):
     assert answer.consistency is ReturningConsistency.SAME_TRANSACTION
     assert answer.follow_up is not None
     assert answer.follow_up.consistency is ReturningConsistency.SAME_TRANSACTION
+    assert answer.follow_up.lock is FollowUpLock.NONE
 
 
 @pytest.mark.parametrize(
@@ -345,7 +356,7 @@ def test_every_follow_up_shares_the_writes_transaction(dialect, operation):
     ids=["insert", "update", "delete"],
 )
 def test_a_non_follow_up_answer_carries_no_recipe(dialect, operation):
-    """A keyless INSERT is the only non-follow-up writable answer here."""
+    """A keyless INSERT and every DELETE answer without a recipe."""
     answer = dialect.suggest_dml_returning(
         make_request(primary_key=IDENTITY_KEY, operation=operation)
     )
