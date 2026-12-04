@@ -9,20 +9,17 @@ There is therefore no mechanism to split one partition into two; the explicit "u
 unavailable rather than guessing. Unconditional, consults no probe.
 """
 
-from typing import TYPE_CHECKING
-
-from ....suggestion import PartitionSplitSuggestion, partition_property_reports
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
+from ....suggestion import (
+    PartitionRequest,
+    PartitionSplitSuggestion,
+    partition_property_reports,
+)
 
 
 class SnowflakePartitionSplitSuggestionMixin:
     """Answer Snowflake's lack of declarative partitioning explicitly."""
 
-    def suggest_partition_split(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> PartitionSplitSuggestion:
+    def suggest_partition_split(self, request: PartitionRequest) -> PartitionSplitSuggestion:
         return PartitionSplitSuggestion(
             False,
             reason=(
@@ -30,7 +27,7 @@ class SnowflakePartitionSplitSuggestionMixin:
                 "user-addressable, so no partition can be split into two."
             ),
             property_reports=partition_property_reports(
-                ("strategy", "table", "partition", "definitions"),
+                request.requested,
                 (),
                 {
                     "strategy": "no RANGE/LIST/HASH strategy exposes splittable partitions",

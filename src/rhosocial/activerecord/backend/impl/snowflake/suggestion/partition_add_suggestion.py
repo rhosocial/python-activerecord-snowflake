@@ -9,20 +9,17 @@ There is therefore no mechanism to add or attach a partition; the explicit "unsu
 unavailable rather than guessing. Unconditional, consults no probe.
 """
 
-from typing import TYPE_CHECKING
-
-from ....suggestion import PartitionAddSuggestion, partition_property_reports
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
+from ....suggestion import (
+    PartitionAddSuggestion,
+    PartitionRequest,
+    partition_property_reports,
+)
 
 
 class SnowflakePartitionAddSuggestionMixin:
     """Answer Snowflake's lack of declarative partitioning explicitly."""
 
-    def suggest_partition_add(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> PartitionAddSuggestion:
+    def suggest_partition_add(self, request: PartitionRequest) -> PartitionAddSuggestion:
         return PartitionAddSuggestion(
             False,
             reason=(
@@ -30,7 +27,7 @@ class SnowflakePartitionAddSuggestionMixin:
                 "partition object exists to add or attach."
             ),
             property_reports=partition_property_reports(
-                ("strategy", "table", "partition", "definitions"),
+                request.requested,
                 (),
                 {
                     "strategy": "no RANGE/LIST/HASH strategy can be attached",

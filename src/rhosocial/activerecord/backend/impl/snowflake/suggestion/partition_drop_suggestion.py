@@ -9,20 +9,17 @@ There is therefore no mechanism to drop or detach a partition; the explicit "uns
 unavailable rather than guessing. Unconditional, consults no probe.
 """
 
-from typing import TYPE_CHECKING
-
-from ....suggestion import PartitionDropSuggestion, partition_property_reports
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
+from ....suggestion import (
+    PartitionDropSuggestion,
+    PartitionRequest,
+    partition_property_reports,
+)
 
 
 class SnowflakePartitionDropSuggestionMixin:
     """Answer Snowflake's lack of declarative partitioning explicitly."""
 
-    def suggest_partition_drop(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> PartitionDropSuggestion:
+    def suggest_partition_drop(self, request: PartitionRequest) -> PartitionDropSuggestion:
         return PartitionDropSuggestion(
             False,
             reason=(
@@ -30,7 +27,7 @@ class SnowflakePartitionDropSuggestionMixin:
                 "partition exists to drop or detach."
             ),
             property_reports=partition_property_reports(
-                ("strategy", "table", "names"),
+                request.requested,
                 (),
                 {
                     "strategy": "no RANGE/LIST/HASH strategy can be dropped",

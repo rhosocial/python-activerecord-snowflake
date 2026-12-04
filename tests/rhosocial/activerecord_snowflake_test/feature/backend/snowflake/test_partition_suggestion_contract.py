@@ -14,6 +14,7 @@ import pytest
 from rhosocial.activerecord.backend.dialect.partition_capability import (
     PartitionCapability,
 )
+from rhosocial.activerecord.backend.suggestion import PartitionRequest
 from rhosocial.activerecord.backend.suggestion.protocols import (
     PartitionAddSuggestionSupport,
     PartitionBuildSuggestionSupport,
@@ -52,6 +53,23 @@ REQUESTED = {
     "merge": ("strategy", "table", "partitions"),
 }
 
+#: One explicit request per intent, each narrowed to the properties pinned
+#: above so the refusal's reports stay exactly the same.
+REQUESTS = {
+    "build": lambda: PartitionRequest.for_build("HASH", requested=REQUESTED["build"]),
+    "add": lambda: PartitionRequest.for_add("RANGE", requested=REQUESTED["add"]),
+    "drop": lambda: PartitionRequest.for_drop("LIST", requested=REQUESTED["drop"]),
+    "retention": lambda: PartitionRequest.for_retention("RANGE", requested=REQUESTED["retention"]),
+    "table_drop": lambda: PartitionRequest.for_table_drop(
+        "HASH", requested=REQUESTED["table_drop"]
+    ),
+    "table_alter": lambda: PartitionRequest.for_table_alter(
+        "RANGE", requested=REQUESTED["table_alter"]
+    ),
+    "split": lambda: PartitionRequest.for_split("LIST", requested=REQUESTED["split"]),
+    "merge": lambda: PartitionRequest.for_merge("RANGE", requested=REQUESTED["merge"]),
+}
+
 
 @pytest.fixture
 def dialect():
@@ -65,14 +83,14 @@ def test_every_protocol_is_satisfied(dialect, intent, method, protocol):
 
 @pytest.mark.parametrize("intent,method,protocol", INTENTS, ids=[i[0] for i in INTENTS])
 def test_every_intent_reports_explicit_unsupported(dialect, intent, method, protocol):
-    suggestion = getattr(dialect, method)(None, None)
+    suggestion = getattr(dialect, method)(REQUESTS[intent]())
     assert suggestion.operations is False
 
 
 def test_nothing_is_silently_no_action(dialect):
     """Silence (None) would hide the capability gap; False names it."""
-    for _intent, method, _protocol in INTENTS:
-        assert getattr(dialect, method)(None, None).operations is not None
+    for intent, method, _protocol in INTENTS:
+        assert getattr(dialect, method)(REQUESTS[intent]()).operations is not None
 
 
 def test_automatic_partitioning_does_not_turn_a_suggestion_into_an_action(dialect):
@@ -84,14 +102,14 @@ def test_automatic_partitioning_does_not_turn_a_suggestion_into_an_action(dialec
     """
     assert dialect.partition_capability() is PartitionCapability.AUTOMATIC
     assert dialect.supports_table_partitioning() is False
-    for _intent, method, _protocol in INTENTS:
-        assert getattr(dialect, method)(None, None).operations is False
+    for intent, method, _protocol in INTENTS:
+        assert getattr(dialect, method)(REQUESTS[intent]()).operations is False
 
 
 @pytest.mark.parametrize("intent,method,protocol", INTENTS, ids=[i[0] for i in INTENTS])
 def test_refusal_names_the_engine_managed_reason(dialect, intent, method, protocol):
     """A refusal explains itself; it does not lean on the caller to guess."""
-    suggestion = getattr(dialect, method)(None, None)
+    suggestion = getattr(dialect, method)(REQUESTS[intent]())
     assert suggestion.reason
     assert "micro-partition" in suggestion.reason.lower()
 
@@ -100,7 +118,7 @@ def test_refusal_names_the_engine_managed_reason(dialect, intent, method, protoc
 def test_property_reports_cover_the_request_only(dialect, intent, method, protocol):
     """Every requested property is reported, none is invented, all refused."""
     requested = REQUESTED[intent]
-    reports = getattr(dialect, method)(None, None).property_reports
+    reports = getattr(dialect, method)(REQUESTS[intent]()).property_reports
     assert [report.name for report in reports] == list(requested)
     assert len(reports) == len(requested)
     assert all(report.honoured is False for report in reports)
@@ -110,8 +128,8 @@ def test_property_reports_cover_the_request_only(dialect, intent, method, protoc
 @pytest.mark.parametrize("intent,method,protocol", INTENTS, ids=[i[0] for i in INTENTS])
 def test_outcome_keeps_the_refusal_explanation(dialect, intent, method, protocol):
     """The consumed outcome carries reason and reports, not just ``False``."""
-    suggestion = getattr(dialect, method)(None, None)
-    outcome = partition_suggestion_outcome(dialect, intent, None, None)
+    suggestion = getattr(dialect, method)(REQUESTS[intent]())
+    outcome = partition_suggestion_outcome(dialect, intent, REQUESTS[intent]())
     assert outcome.state == "unsupported"
     assert outcome.reason == suggestion.reason
     assert outcome.property_reports == suggestion.property_reports

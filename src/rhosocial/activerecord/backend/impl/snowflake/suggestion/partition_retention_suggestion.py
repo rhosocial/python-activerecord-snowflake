@@ -9,19 +9,18 @@ There is therefore no mechanism to retire old partitions by a cutoff; the explic
 unavailable rather than guessing. Unconditional, consults no probe.
 """
 
-from typing import TYPE_CHECKING
-
-from ....suggestion import PartitionRetentionSuggestion, partition_property_reports
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
+from ....suggestion import (
+    PartitionRequest,
+    PartitionRetentionSuggestion,
+    partition_property_reports,
+)
 
 
 class SnowflakePartitionRetentionSuggestionMixin:
     """Answer Snowflake's lack of declarative partitioning explicitly."""
 
     def suggest_partition_retention(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: PartitionRequest
     ) -> PartitionRetentionSuggestion:
         return PartitionRetentionSuggestion(
             False,
@@ -30,7 +29,7 @@ class SnowflakePartitionRetentionSuggestionMixin:
                 "user-visible boundaries, so a cutoff selects nothing to retire."
             ),
             property_reports=partition_property_reports(
-                ("strategy", "table", "definitions", "cutoff"),
+                request.requested,
                 (),
                 {
                     "strategy": "no RANGE/LIST/HASH strategy exposes partition boundaries",

@@ -9,19 +9,18 @@ There is therefore no mechanism to alter the table's partitioning scheme; the ex
 unavailable rather than guessing. Unconditional, consults no probe.
 """
 
-from typing import TYPE_CHECKING
-
-from ....suggestion import PartitionTableAlterSuggestion, partition_property_reports
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
+from ....suggestion import (
+    PartitionRequest,
+    PartitionTableAlterSuggestion,
+    partition_property_reports,
+)
 
 
 class SnowflakePartitionTableAlterSuggestionMixin:
     """Answer Snowflake's lack of declarative partitioning explicitly."""
 
     def suggest_partition_table_alter(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: PartitionRequest
     ) -> PartitionTableAlterSuggestion:
         return PartitionTableAlterSuggestion(
             False,
@@ -32,7 +31,7 @@ class SnowflakePartitionTableAlterSuggestionMixin:
                 "partitioning."
             ),
             property_reports=partition_property_reports(
-                ("strategy", "table", "mode"),
+                request.requested,
                 (),
                 {
                     "strategy": "no RANGE/LIST/HASH strategy exists to alter",

@@ -9,20 +9,17 @@ There is therefore no mechanism to declare a partitioned table at CREATE time; t
 unavailable rather than guessing. Unconditional, consults no probe.
 """
 
-from typing import TYPE_CHECKING
-
-from ....suggestion import PartitionBuildSuggestion, partition_property_reports
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
+from ....suggestion import (
+    PartitionBuildSuggestion,
+    PartitionRequest,
+    partition_property_reports,
+)
 
 
 class SnowflakePartitionBuildSuggestionMixin:
     """Answer Snowflake's lack of declarative partitioning explicitly."""
 
-    def suggest_partition_build(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> PartitionBuildSuggestion:
+    def suggest_partition_build(self, request: PartitionRequest) -> PartitionBuildSuggestion:
         return PartitionBuildSuggestion(
             False,
             alternatives=("CLUSTER BY",),
@@ -32,7 +29,7 @@ class SnowflakePartitionBuildSuggestionMixin:
                 "partition clause to build."
             ),
             property_reports=partition_property_reports(
-                ("strategy", "table", "keys", "definitions"),
+                request.requested,
                 (),
                 {
                     "strategy": "no RANGE/LIST/HASH strategy can be declared",

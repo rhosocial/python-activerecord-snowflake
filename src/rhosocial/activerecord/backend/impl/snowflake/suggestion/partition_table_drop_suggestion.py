@@ -9,19 +9,18 @@ There is therefore no mechanism to drop the whole partitioned table; the explici
 unavailable rather than guessing. Unconditional, consults no probe.
 """
 
-from typing import TYPE_CHECKING
-
-from ....suggestion import PartitionTableDropSuggestion, partition_property_reports
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
+from ....suggestion import (
+    PartitionRequest,
+    PartitionTableDropSuggestion,
+    partition_property_reports,
+)
 
 
 class SnowflakePartitionTableDropSuggestionMixin:
     """Answer Snowflake's lack of declarative partitioning explicitly."""
 
     def suggest_partition_table_drop(
-        self, strategy: "PartitionByClause", plan: object
+        self, request: PartitionRequest
     ) -> PartitionTableDropSuggestion:
         return PartitionTableDropSuggestion(
             False,
@@ -32,7 +31,7 @@ class SnowflakePartitionTableDropSuggestionMixin:
                 "describe; the table itself can be dropped with ordinary DDL."
             ),
             property_reports=partition_property_reports(
-                ("strategy", "table"),
+                request.requested,
                 (),
                 {
                     "strategy": "no RANGE/LIST/HASH scheme exists to drop",

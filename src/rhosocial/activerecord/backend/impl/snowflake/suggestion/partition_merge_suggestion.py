@@ -9,20 +9,17 @@ There is therefore no mechanism to merge two adjacent partitions; the explicit "
 unavailable rather than guessing. Unconditional, consults no probe.
 """
 
-from typing import TYPE_CHECKING
-
-from ....suggestion import PartitionMergeSuggestion, partition_property_reports
-
-if TYPE_CHECKING:  # pragma: no cover
-    from ....expression.statements import PartitionByClause
+from ....suggestion import (
+    PartitionMergeSuggestion,
+    PartitionRequest,
+    partition_property_reports,
+)
 
 
 class SnowflakePartitionMergeSuggestionMixin:
     """Answer Snowflake's lack of declarative partitioning explicitly."""
 
-    def suggest_partition_merge(
-        self, strategy: "PartitionByClause", plan: object
-    ) -> PartitionMergeSuggestion:
+    def suggest_partition_merge(self, request: PartitionRequest) -> PartitionMergeSuggestion:
         return PartitionMergeSuggestion(
             False,
             reason=(
@@ -30,7 +27,7 @@ class SnowflakePartitionMergeSuggestionMixin:
                 "user-addressable, so no two adjacent partitions can be merged."
             ),
             property_reports=partition_property_reports(
-                ("strategy", "table", "partitions"),
+                request.requested,
                 (),
                 {
                     "strategy": "no RANGE/LIST/HASH strategy exposes mergeable partitions",
