@@ -12,6 +12,7 @@ which mechanism an INSERT uses to hand the new record back, or what a change
 point should do.
 """
 
+from .batch_limits_suggestion import SnowflakeBatchLimitsSuggestionMixin
 from .column_reorder_suggestion import SnowflakeColumnReorderSuggestionMixin
 from .column_type_suggestion import SnowflakeColumnTypeSuggestionMixin
 from .create_table_layout_suggestion import SnowflakeCreateTableLayoutSuggestionMixin
@@ -42,6 +43,7 @@ from .table_constraint_change_suggestion import (
 from .table_index_change_suggestion import SnowflakeTableIndexChangeSuggestionMixin
 
 __all__ = [
+    "SnowflakeBatchLimitsSuggestionMixin",
     "SnowflakeColumnReorderSuggestionMixin",
     "SnowflakeColumnTypeSuggestionMixin",
     "SnowflakeCreateTableLayoutSuggestionMixin",

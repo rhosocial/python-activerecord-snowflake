@@ -127,6 +127,7 @@ from .mixins import (
 )
 
 from .suggestion import (
+    SnowflakeBatchLimitsSuggestionMixin,
     SnowflakeColumnReorderSuggestionMixin,
     SnowflakeCreateTableLayoutSuggestionMixin,
     SnowflakeDMLReturningSuggestionMixin,
@@ -155,6 +156,10 @@ class SnowflakeDialect(
     # below.
     SnowflakeCreateTableLayoutSuggestionMixin,
     SnowflakeGeneratedKeySuggestionMixin,
+    # How many rows one statement may carry. Snowflake documents a statement
+    # size, not a parameter count, so this answer is all-``None``; it is still
+    # listed because a caller must be able to ask the question.
+    SnowflakeBatchLimitsSuggestionMixin,
     # The four multi-step change points. No column-position action exists;
     # constraint ADD is possible from the enriched declarations, and a drop can
     # now be addressed by kind from the same declarations (CHECK by name); index
