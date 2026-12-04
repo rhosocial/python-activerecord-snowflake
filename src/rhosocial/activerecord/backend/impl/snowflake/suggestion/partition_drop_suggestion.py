@@ -11,7 +11,7 @@ unavailable rather than guessing. Unconditional, consults no probe.
 
 from typing import TYPE_CHECKING
 
-from ....suggestion import PartitionDropSuggestion
+from ....suggestion import PartitionDropSuggestion, partition_property_reports
 
 if TYPE_CHECKING:  # pragma: no cover
     from ....expression.statements import PartitionByClause
@@ -23,4 +23,19 @@ class SnowflakePartitionDropSuggestionMixin:
     def suggest_partition_drop(
         self, strategy: "PartitionByClause", plan: object
     ) -> PartitionDropSuggestion:
-        return PartitionDropSuggestion(False)
+        return PartitionDropSuggestion(
+            False,
+            reason=(
+                "Snowflake micro-partitions are engine-managed: no user-addressable "
+                "partition exists to drop or detach."
+            ),
+            property_reports=partition_property_reports(
+                ("strategy", "table", "names"),
+                (),
+                {
+                    "strategy": "no RANGE/LIST/HASH strategy can be dropped",
+                    "table": "the engine micro-partitions every table; no partition DDL target exists",
+                    "names": "partition names do not exist, so no name can be dropped",
+                },
+            ),
+        )

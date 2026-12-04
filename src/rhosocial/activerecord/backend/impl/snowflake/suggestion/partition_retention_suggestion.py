@@ -11,7 +11,7 @@ unavailable rather than guessing. Unconditional, consults no probe.
 
 from typing import TYPE_CHECKING
 
-from ....suggestion import PartitionRetentionSuggestion
+from ....suggestion import PartitionRetentionSuggestion, partition_property_reports
 
 if TYPE_CHECKING:  # pragma: no cover
     from ....expression.statements import PartitionByClause
@@ -23,4 +23,20 @@ class SnowflakePartitionRetentionSuggestionMixin:
     def suggest_partition_retention(
         self, strategy: "PartitionByClause", plan: object
     ) -> PartitionRetentionSuggestion:
-        return PartitionRetentionSuggestion(False)
+        return PartitionRetentionSuggestion(
+            False,
+            reason=(
+                "Snowflake micro-partitions are engine-managed and have no "
+                "user-visible boundaries, so a cutoff selects nothing to retire."
+            ),
+            property_reports=partition_property_reports(
+                ("strategy", "table", "definitions", "cutoff"),
+                (),
+                {
+                    "strategy": "no RANGE/LIST/HASH strategy exposes partition boundaries",
+                    "table": "the engine micro-partitions every table; no partition DDL target exists",
+                    "definitions": "partition definitions are not user-addressable",
+                    "cutoff": "no partition boundary is exposed, so a cutoff selects nothing",
+                },
+            ),
+        )

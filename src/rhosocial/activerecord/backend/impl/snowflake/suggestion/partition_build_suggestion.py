@@ -11,7 +11,7 @@ unavailable rather than guessing. Unconditional, consults no probe.
 
 from typing import TYPE_CHECKING
 
-from ....suggestion import PartitionBuildSuggestion
+from ....suggestion import PartitionBuildSuggestion, partition_property_reports
 
 if TYPE_CHECKING:  # pragma: no cover
     from ....expression.statements import PartitionByClause
@@ -23,4 +23,22 @@ class SnowflakePartitionBuildSuggestionMixin:
     def suggest_partition_build(
         self, strategy: "PartitionByClause", plan: object
     ) -> PartitionBuildSuggestion:
-        return PartitionBuildSuggestion(False)
+        return PartitionBuildSuggestion(
+            False,
+            alternatives=("CLUSTER BY",),
+            reason=(
+                "Snowflake has no declarative CREATE-time partitioning: standard "
+                "tables are micro-partitioned by the engine, so there is no "
+                "partition clause to build."
+            ),
+            property_reports=partition_property_reports(
+                ("strategy", "table", "keys", "definitions"),
+                (),
+                {
+                    "strategy": "no RANGE/LIST/HASH strategy can be declared",
+                    "table": "the engine micro-partitions every table; no partition DDL target exists",
+                    "keys": "keys become CLUSTER BY clustering keys, which are not partition keys",
+                    "definitions": "partition definitions cannot be declared at CREATE time",
+                },
+            ),
+        )

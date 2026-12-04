@@ -11,7 +11,7 @@ unavailable rather than guessing. Unconditional, consults no probe.
 
 from typing import TYPE_CHECKING
 
-from ....suggestion import PartitionTableAlterSuggestion
+from ....suggestion import PartitionTableAlterSuggestion, partition_property_reports
 
 if TYPE_CHECKING:  # pragma: no cover
     from ....expression.statements import PartitionByClause
@@ -23,4 +23,21 @@ class SnowflakePartitionTableAlterSuggestionMixin:
     def suggest_partition_table_alter(
         self, strategy: "PartitionByClause", plan: object
     ) -> PartitionTableAlterSuggestion:
-        return PartitionTableAlterSuggestion(False)
+        return PartitionTableAlterSuggestion(
+            False,
+            alternatives=("CLUSTER BY",),
+            reason=(
+                "Snowflake micro-partitions are engine-managed, so there is no "
+                "partition DDL to alter; CLUSTER BY changes clustering, not "
+                "partitioning."
+            ),
+            property_reports=partition_property_reports(
+                ("strategy", "table", "mode"),
+                (),
+                {
+                    "strategy": "no RANGE/LIST/HASH strategy exists to alter",
+                    "table": "the engine micro-partitions every table; no partition DDL target exists",
+                    "mode": "no partition scheme exists for the plan's mode to alter",
+                },
+            ),
+        )

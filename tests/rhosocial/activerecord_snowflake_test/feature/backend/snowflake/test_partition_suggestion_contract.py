@@ -6,15 +6,14 @@ tables are micro-partitioned automatically, and data layout is controlled by
 ``CLUSTER BY`` clustering keys, which is not partitioning. Every partition
 lifecycle suggestion therefore reports the explicit ``False`` state rather than
 silence, so a caller can distinguish "this backend has no mechanism" from "no
-action needed".
+action needed". Each refusal also names the engine-managed reason and reports
+the plan properties it was asked to honour, so the gap is explainable.
 """
 
 import pytest
-
 from rhosocial.activerecord.backend.dialect.partition_capability import (
     PartitionCapability,
 )
-from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
 from rhosocial.activerecord.backend.suggestion.protocols import (
     PartitionAddSuggestionSupport,
     PartitionBuildSuggestionSupport,
@@ -25,6 +24,9 @@ from rhosocial.activerecord.backend.suggestion.protocols import (
     PartitionTableAlterSuggestionSupport,
     PartitionTableDropSuggestionSupport,
 )
+from rhosocial.activerecord.base.derivation import partition_suggestion_outcome
+
+from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
 
 INTENTS = [
     ("build", "suggest_partition_build", PartitionBuildSuggestionSupport),
@@ -36,6 +38,19 @@ INTENTS = [
     ("split", "suggest_partition_split", PartitionSplitSuggestionSupport),
     ("merge", "suggest_partition_merge", PartitionMergeSuggestionSupport),
 ]
+
+#: The plan properties each intent asks about; a refusal must report all of
+#: them (and nothing it was not asked about).
+REQUESTED = {
+    "build": ("strategy", "table", "keys", "definitions"),
+    "add": ("strategy", "table", "partition", "definitions"),
+    "drop": ("strategy", "table", "names"),
+    "retention": ("strategy", "table", "definitions", "cutoff"),
+    "table_drop": ("strategy", "table"),
+    "table_alter": ("strategy", "table", "mode"),
+    "split": ("strategy", "table", "partition", "definitions"),
+    "merge": ("strategy", "table", "partitions"),
+}
 
 
 @pytest.fixture
@@ -71,3 +86,33 @@ def test_automatic_partitioning_does_not_turn_a_suggestion_into_an_action(dialec
     assert dialect.supports_table_partitioning() is False
     for _intent, method, _protocol in INTENTS:
         assert getattr(dialect, method)(None, None).operations is False
+
+
+@pytest.mark.parametrize("intent,method,protocol", INTENTS, ids=[i[0] for i in INTENTS])
+def test_refusal_names_the_engine_managed_reason(dialect, intent, method, protocol):
+    """A refusal explains itself; it does not lean on the caller to guess."""
+    suggestion = getattr(dialect, method)(None, None)
+    assert suggestion.reason
+    assert "micro-partition" in suggestion.reason.lower()
+
+
+@pytest.mark.parametrize("intent,method,protocol", INTENTS, ids=[i[0] for i in INTENTS])
+def test_property_reports_cover_the_request_only(dialect, intent, method, protocol):
+    """Every requested property is reported, none is invented, all refused."""
+    requested = REQUESTED[intent]
+    reports = getattr(dialect, method)(None, None).property_reports
+    assert [report.name for report in reports] == list(requested)
+    assert len(reports) == len(requested)
+    assert all(report.honoured is False for report in reports)
+    assert all(report.reason for report in reports)
+
+
+@pytest.mark.parametrize("intent,method,protocol", INTENTS, ids=[i[0] for i in INTENTS])
+def test_outcome_keeps_the_refusal_explanation(dialect, intent, method, protocol):
+    """The consumed outcome carries reason and reports, not just ``False``."""
+    suggestion = getattr(dialect, method)(None, None)
+    outcome = partition_suggestion_outcome(dialect, intent, None, None)
+    assert outcome.state == "unsupported"
+    assert outcome.reason == suggestion.reason
+    assert outcome.property_reports == suggestion.property_reports
+    assert outcome.reports_cover(REQUESTED[intent])
