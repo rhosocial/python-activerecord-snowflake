@@ -131,7 +131,6 @@ from .suggestion import (
     SnowflakeCreateTableLayoutSuggestionMixin,
     SnowflakeDMLReturningSuggestionMixin,
     SnowflakeGeneratedKeySuggestionMixin,
-    SnowflakeGeneratedValueSuggestionMixin,
     SnowflakePartitionAddSuggestionMixin,
     SnowflakePartitionBuildSuggestionMixin,
     SnowflakePartitionDropSuggestionMixin,
@@ -156,7 +155,6 @@ class SnowflakeDialect(
     # below.
     SnowflakeCreateTableLayoutSuggestionMixin,
     SnowflakeGeneratedKeySuggestionMixin,
-    SnowflakeGeneratedValueSuggestionMixin,
     # The four multi-step change points. No column-position action exists;
     # constraint ADD is possible from the enriched declarations, and a drop can
     # now be addressed by kind from the same declarations (CHECK by name); index

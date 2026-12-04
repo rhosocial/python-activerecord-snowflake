@@ -71,14 +71,22 @@ from rhosocial.activerecord.backend.expression import (
     TableUniqueConstraint,
 )
 from rhosocial.activerecord.backend.expression.objects import Table
-from rhosocial.activerecord.backend.expression.statements import ConstraintValidation
 from rhosocial.activerecord.backend.expression.statements import (
     AddTableConstraintAction,
     AlterTableStatement,
+    ConstraintValidation,
     DropTableConstraintAction,
 )
 from rhosocial.activerecord.backend.suggestion.definitions import (
     TableConstraintChangeSuggestion,
+    suggestion_property_reports,
+)
+
+#: The point fields this answer reads when it refuses a transition.
+_REQUESTED = (
+    "table_name",
+    "old_constraint_declarations",
+    "new_constraint_declarations",
 )
 
 #: The branches whose drop Snowflake can spell by kind plus column list.
@@ -87,6 +95,22 @@ _KEY_BRANCHES = (
     TableUniqueConstraint,
     TableForeignKeyConstraint,
 )
+
+
+def _refusal(
+    point: TableConstraintChangeSuggestion,
+    reason: str,
+    alternatives: tuple,
+) -> TableConstraintChangeSuggestion:
+    """Return ``point`` refused, with the route the caller can take instead."""
+    reports = suggestion_property_reports(_REQUESTED, (), {name: reason for name in _REQUESTED})
+    return replace(
+        point,
+        operations=False,
+        alternatives=alternatives,
+        reason=reason,
+        property_reports=reports,
+    )
 
 
 def _freeze(value: Any) -> Any:
@@ -172,7 +196,11 @@ class SnowflakeTableConstraintChangeSuggestionMixin:
         new = tuple(point.new_constraint_declarations)
 
         if any(not isinstance(declaration, TableConstraint) for declaration in old + new):
-            return replace(point, operations=False)
+            return _refusal(
+                point,
+                "the old/new constraint entries are not live TableConstraint declarations",
+                ("supply TableConstraint declarations",),
+            )
 
         if not old and not new:
             # No declarations means there is nothing to rebuild.  When the
@@ -180,7 +208,14 @@ class SnowflakeTableConstraintChangeSuggestionMixin:
             # the context this answer needs, which is unaddressable rather than
             # "nothing to do".
             no_action = not (point.old_constraints or point.new_constraints)
-            return replace(point, operations=None if no_action else False)
+            if no_action:
+                return replace(point, operations=None)
+            return _refusal(
+                point,
+                "the frozen projections cannot rebuild ADD/DROP actions "
+                "without the live declarations",
+                ("supply old_constraint_declarations and new_constraint_declarations",),
+            )
 
         kept: set = set()
         drops = []
@@ -197,7 +232,14 @@ class SnowflakeTableConstraintChangeSuggestionMixin:
                 kept.add(match)
                 continue
             if not self._can_drop_constraint(old_declaration):
-                return replace(point, operations=False)
+                return _refusal(
+                    point,
+                    "this old constraint has no form Snowflake's DROP grammar can address",
+                    (
+                        "rebuild the table",
+                        "drop the constraint by name after naming it",
+                    ),
+                )
             drops.append(
                 AlterTableStatement(
                     self,
@@ -211,7 +253,11 @@ class SnowflakeTableConstraintChangeSuggestionMixin:
             if index in kept:
                 continue
             if not self._can_add_constraint(new_declaration):
-                return replace(point, operations=False)
+                return _refusal(
+                    point,
+                    "this new constraint cannot be added by Snowflake's ALTER TABLE as declared",
+                    ("rebuild the table",),
+                )
             adds.append(
                 AlterTableStatement(
                     self,
@@ -239,17 +285,13 @@ class SnowflakeTableConstraintChangeSuggestionMixin:
         # CHECK and every non-kind branch: by name or not at all.
         return bool(declaration.name)
 
-    def _drop_constraint_action(
-        self, declaration: TableConstraint
-    ) -> DropTableConstraintAction:
+    def _drop_constraint_action(self, declaration: TableConstraint) -> DropTableConstraintAction:
         """The action for one old declaration.
 
         Key kinds use the by-kind form, which does not depend on a possibly
         generated name.  Everything else -- CHECK in practice -- uses the name.
         """
-        if isinstance(declaration.branch, _KEY_BRANCHES) and _by_kind_addressable(
-            declaration
-        ):
+        if isinstance(declaration.branch, _KEY_BRANCHES) and _by_kind_addressable(declaration):
             return DropTableConstraintAction(self, constraint=declaration)
         return DropTableConstraintAction(self, declaration.name)
 

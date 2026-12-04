@@ -19,10 +19,28 @@ Evidence: https://docs.snowflake.com/en/user-guide/tables-clustering-micropartit
 and the ``partition_capability()`` / ``supports_table_partitioning()`` probes
 in :mod:`..partition`.
 """
+
 from dataclasses import replace
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
     PartitionSchemeChangeSuggestion,
+    suggestion_property_reports,
+)
+
+#: The point fields this answer reads to describe the refused request.
+_REQUESTED = (
+    "table_name",
+    "old_partition_declaration",
+    "new_partition_declaration",
+)
+
+#: What the caller can do instead of partition DDL.
+_ALTERNATIVES = ("use CLUSTER BY to co-locate rows by these columns",)
+
+_REASON = (
+    "Snowflake partitions tables automatically into micro-partitions; "
+    "CLUSTER BY changes clustering, not the partition scheme, so no partition "
+    "DDL exists to apply this declaration"
 )
 
 
@@ -32,8 +50,21 @@ class SnowflakePartitionSchemeChangeSuggestionMixin:
     def suggest_partition_scheme_change(
         self, point: PartitionSchemeChangeSuggestion
     ) -> PartitionSchemeChangeSuggestion:
-        """Return ``point`` with ``operations=False`` (unaddressable)."""
-        return replace(point, operations=False)
+        """Return ``point`` with ``operations=False`` (unaddressable).
+
+        The refusal names the engine-managed reason and the clustering route
+        that remains available, and reports the fields it read.
+        """
+        reports = suggestion_property_reports(
+            _REQUESTED, (), {name: _REASON for name in _REQUESTED}
+        )
+        return replace(
+            point,
+            operations=False,
+            alternatives=_ALTERNATIVES,
+            reason=_REASON,
+            property_reports=reports,
+        )
 
 
 __all__ = ["SnowflakePartitionSchemeChangeSuggestionMixin"]

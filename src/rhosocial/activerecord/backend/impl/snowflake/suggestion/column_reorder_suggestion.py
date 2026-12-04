@@ -23,26 +23,51 @@ The grammar also takes one ``tableAction`` per statement, with no positional
 action among them; the formatter emits one action per statement for every
 dialect, so a reorder cannot ride along with other changes.
 """
+
 from dataclasses import replace
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
     ColumnReorderSuggestion,
+    suggestion_property_reports,
 )
+
+#: The point fields this answer reads to describe the refused request.
+_REQUESTED = ("table_name", "old_fields", "new_fields")
+
+#: What the caller can do instead of a positional ALTER action.
+_ALTERNATIVES = ("rebuild the table with the new column order",)
+
+_REASON = (
+    "Snowflake's ALTER TABLE has no column-position clause; changing the "
+    "ordinal position requires rebuilding the table and copying its rows"
+)
+
+
+def _refusal(point: ColumnReorderSuggestion, reason: str) -> ColumnReorderSuggestion:
+    """Return ``point`` refused, explaining why and what remains possible."""
+    reports = suggestion_property_reports(_REQUESTED, (), {name: reason for name in _REQUESTED})
+    return replace(
+        point,
+        operations=False,
+        alternatives=_ALTERNATIVES,
+        reason=reason,
+        property_reports=reports,
+    )
 
 
 class SnowflakeColumnReorderSuggestionMixin:
     """Answer the column-reorder decision point as explicitly unsupported."""
 
-    def suggest_column_reorder(
-        self, point: ColumnReorderSuggestion
-    ) -> ColumnReorderSuggestion:
+    def suggest_column_reorder(self, point: ColumnReorderSuggestion) -> ColumnReorderSuggestion:
         """Return ``point`` with ``operations=False`` (unaddressable).
 
         ``dataclasses.replace`` keeps the table name and the two column orders
         on the answer, so the caller sees exactly which request was refused.
-        No expression instances are constructed and no SQL is rendered.
+        The refusal names the alternative route and reports every point field
+        this answer read. No expression instances are constructed and no SQL
+        is rendered.
         """
-        return replace(point, operations=False)
+        return _refusal(point, _REASON)
 
 
 __all__ = ["SnowflakeColumnReorderSuggestionMixin"]

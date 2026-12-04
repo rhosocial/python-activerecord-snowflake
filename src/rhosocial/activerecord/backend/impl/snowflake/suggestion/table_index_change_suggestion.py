@@ -21,10 +21,23 @@ https://docs.snowflake.com/en/sql-reference/sql/create-hybrid-table
 (fetched 2026-11-25); pinned by
 ``tests/.../feature/backend/ddl/test_snowflake_index_capabilities.py``.
 """
+
 from dataclasses import replace
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
     TableIndexChangeSuggestion,
+    suggestion_property_reports,
+)
+
+#: The point fields this answer reads to describe the refused request.
+_REQUESTED = ("table_name", "old_index_declarations", "new_index_declarations")
+
+#: What the caller can do instead of ordinary-table index DDL.
+_ALTERNATIVES = ("recreate the table as a hybrid table",)
+
+_REASON = (
+    "Snowflake has no plain CREATE/DROP INDEX for ordinary tables; index DDL "
+    "exists only for hybrid tables, which this backend does not model"
 )
 
 
@@ -34,8 +47,21 @@ class SnowflakeTableIndexChangeSuggestionMixin:
     def suggest_table_index_change(
         self, point: TableIndexChangeSuggestion
     ) -> TableIndexChangeSuggestion:
-        """Return ``point`` with ``operations=False`` (unaddressable)."""
-        return replace(point, operations=False)
+        """Return ``point`` with ``operations=False`` (unaddressable).
+
+        The refusal reports the fields this answer read and the only route the
+        server does offer, instead of silently declining.
+        """
+        reports = suggestion_property_reports(
+            _REQUESTED, (), {name: _REASON for name in _REQUESTED}
+        )
+        return replace(
+            point,
+            operations=False,
+            alternatives=_ALTERNATIVES,
+            reason=_REASON,
+            property_reports=reports,
+        )
 
 
 __all__ = ["SnowflakeTableIndexChangeSuggestionMixin"]

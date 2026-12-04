@@ -196,6 +196,38 @@ def _sql(answer):
     return [statement.to_sql()[0] for statement in answer.operations]
 
 
+#: The point fields each answer reads when it refuses a change.
+REFUSAL_FIELDS = {
+    ColumnReorderSuggestion: ("table_name", "old_fields", "new_fields"),
+    TableConstraintChangeSuggestion: (
+        "table_name",
+        "old_constraint_declarations",
+        "new_constraint_declarations",
+    ),
+    TableIndexChangeSuggestion: (
+        "table_name",
+        "old_index_declarations",
+        "new_index_declarations",
+    ),
+    PartitionSchemeChangeSuggestion: (
+        "table_name",
+        "old_partition_declaration",
+        "new_partition_declaration",
+    ),
+}
+
+
+def _assert_explained_refusal(answer, value_class):
+    """A refusal must name a route and report exactly the fields it read."""
+    assert answer.operations is False
+    assert answer.alternatives, "a refusal must offer a route that remains"
+    assert answer.reason, "a refusal must explain why it cannot proceed"
+    names = [report.name for report in answer.property_reports]
+    assert names == list(REFUSAL_FIELDS[value_class])
+    assert all(report.honoured is False for report in answer.property_reports)
+    assert all(report.reason == answer.reason for report in answer.property_reports)
+
+
 @pytest.mark.parametrize("label,method,value_class,protocol,mixin", CASES, ids=IDS)
 def test_protocol_is_registered(dialect, label, method, value_class, protocol, mixin):
     assert isinstance(dialect, protocol)
@@ -216,6 +248,15 @@ def test_answer_is_the_explicit_unsupported_tri_state(
     # False is a distinct state: not a chain (tuple) and not silence (None).
     assert answer.operations is not None
     assert not isinstance(answer.operations, tuple)
+
+
+@pytest.mark.parametrize("label,method,value_class,protocol,mixin", CASES, ids=IDS)
+def test_answer_explains_the_refusal_and_reports_the_fields_it_read(
+    dialect, label, method, value_class, protocol, mixin
+):
+    """A bare ``False`` is not enough; the caller needs a reason and a route."""
+    answer = getattr(dialect, method)(_point(value_class))
+    _assert_explained_refusal(answer, value_class)
 
 
 @pytest.mark.parametrize("label,method,value_class,protocol,mixin", CASES, ids=IDS)
@@ -267,6 +308,7 @@ def test_constraint_point_without_declarations_is_unaddressable(dialect):
     answer = dialect.suggest_table_constraint_change(point)
     assert answer.operations is False
     assert answer.state == "unaddressable"
+    _assert_explained_refusal(answer, TableConstraintChangeSuggestion)
 
 
 # ---------------------------------------------------------------------------
@@ -318,12 +360,14 @@ def test_unnamed_check_removal_is_refused_because_check_needs_a_name(dialect):
     answer = _constraint_answer(dialect, old=(_check(dialect),))
     assert answer.operations is False
     assert answer.state == "unaddressable"
+    _assert_explained_refusal(answer, TableConstraintChangeSuggestion)
 
 
 def test_adding_a_check_is_refused_for_the_missing_enable_novalidate(dialect):
     answer = _constraint_answer(dialect, new=(_check(dialect, name="ck_age"),))
     assert answer.operations is False
     assert answer.state == "unaddressable"
+    _assert_explained_refusal(answer, TableConstraintChangeSuggestion)
 
 
 def test_same_name_primary_key_redefinition_drops_then_adds(dialect):

@@ -41,7 +41,46 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     ReturningScope,
     ReturningValueType,
     follow_up_read,
+    suggestion_property_reports,
 )
+
+#: Every request attribute this answer reports on.
+_REQUESTED = (
+    "object_kind",
+    "primary_key",
+    "natural_key",
+    "caller_key",
+    "bulk",
+    "operation",
+)
+
+#: The five facts every table answer reads; only ``bulk`` can stay unhonoured.
+_TABLE_FACTS = ("object_kind", "primary_key", "natural_key", "caller_key", "operation")
+
+_VIEW_REASON = "a view is not a writable object, so no DML return policy applies"
+
+_NO_RETURN_REASON = (
+    "Snowflake has no RETURNING clause, and LAST_QUERY_ID()/RESULT_SCAN only "
+    "reports the inserted row count; a database-generated key cannot be "
+    "recovered after the write"
+)
+
+_BATCH_REASON = (
+    "Snowflake exposes no statement that returns a batch of written rows; the "
+    "follow-up reads one row at a time"
+)
+
+
+def _reports(*, bulk: bool) -> tuple:
+    """Report the six request facts, explaining the one a batch cannot have."""
+    honoured = tuple(_TABLE_FACTS)
+    reasons = {}
+    if bulk:
+        reasons["bulk"] = _BATCH_REASON
+    else:
+        honoured = honoured + ("bulk",)
+    return suggestion_property_reports(_REQUESTED, honoured, reasons)
+
 
 _NOT_WRITABLE = DMLReturningSuggestion(
     writable=False,
@@ -51,21 +90,34 @@ _NOT_WRITABLE = DMLReturningSuggestion(
     value_type=ReturningValueType.NONE,
     scope=ReturningScope.NONE,
     consistency=ReturningConsistency.NONE,
+    reason=_VIEW_REASON,
+    property_reports=suggestion_property_reports(
+        _REQUESTED, ("object_kind",), {name: _VIEW_REASON for name in _REQUESTED}
+    ),
 )
 
-_NO_RETURN = DMLReturningSuggestion(
-    writable=True,
-    mechanism=ReturningMechanism.NONE,
-    result=ReturningResult.NONE,
-    columns=ReturningColumns.NONE,
-    value_type=ReturningValueType.NONE,
-    scope=ReturningScope.NONE,
-    consistency=ReturningConsistency.NONE,
-)
+
+def _no_return(request: DMLReturningRequest) -> DMLReturningSuggestion:
+    """A writable table with no key that identifies the written row."""
+    return DMLReturningSuggestion(
+        writable=True,
+        mechanism=ReturningMechanism.NONE,
+        result=ReturningResult.NONE,
+        columns=ReturningColumns.NONE,
+        value_type=ReturningValueType.NONE,
+        scope=ReturningScope.NONE,
+        consistency=ReturningConsistency.NONE,
+        alternatives=("supply a caller key", "declare a natural key"),
+        reason=_NO_RETURN_REASON,
+        property_reports=_reports(bulk=request.bulk),
+    )
 
 
 def _follow_up_plan(
-    key_source: FollowUpKeySource, *, timing: FollowUpTiming
+    request: DMLReturningRequest,
+    key_source: FollowUpKeySource,
+    *,
+    timing: FollowUpTiming,
 ) -> DMLReturningSuggestion:
     """Build a single-row follow-up that shares the write's transaction.
 
@@ -82,6 +134,7 @@ def _follow_up_plan(
         scope=ReturningScope.SINGLE,
         consistency=consistency,
         follow_up=follow_up_read(key_source, timing=timing, consistency=consistency),
+        property_reports=_reports(bulk=request.bulk),
     )
 
 
@@ -122,11 +175,11 @@ class SnowflakeDMLReturningSuggestionMixin:
         if request.operation is DMLOperation.INSERT:
             key_source = _insert_follow_up_key(request)
             if key_source is not None:
-                return _follow_up_plan(key_source, timing=FollowUpTiming.AFTER_WRITE)
+                return _follow_up_plan(request, key_source, timing=FollowUpTiming.AFTER_WRITE)
             # Writable, but no key identifies the row.  A database-generated
             # key cannot be recovered, and LAST_QUERY_ID()/RESULT_SCAN would
             # only show the inserted row count.
-            return _NO_RETURN
+            return _no_return(request)
 
         if request.operation is DMLOperation.UPDATE:
             key_source = (
@@ -134,7 +187,7 @@ class SnowflakeDMLReturningSuggestionMixin:
                 if request.caller_key
                 else FollowUpKeySource.WRITE_PREDICATE
             )
-            return _follow_up_plan(key_source, timing=FollowUpTiming.AFTER_WRITE)
+            return _follow_up_plan(request, key_source, timing=FollowUpTiming.AFTER_WRITE)
 
         # DELETE: only a pre-read can capture the row.
         key_source = (
@@ -142,7 +195,7 @@ class SnowflakeDMLReturningSuggestionMixin:
             if request.caller_key
             else FollowUpKeySource.WRITE_PREDICATE
         )
-        return _follow_up_plan(key_source, timing=FollowUpTiming.BEFORE_WRITE)
+        return _follow_up_plan(request, key_source, timing=FollowUpTiming.BEFORE_WRITE)
 
 
 __all__ = ["SnowflakeDMLReturningSuggestionMixin"]

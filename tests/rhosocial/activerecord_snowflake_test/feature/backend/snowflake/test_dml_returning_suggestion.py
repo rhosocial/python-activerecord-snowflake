@@ -61,7 +61,33 @@ def make_request(
     )
 
 
-def assert_no_return(answer):
+REQUESTED_FIELDS = (
+    "object_kind",
+    "primary_key",
+    "natural_key",
+    "caller_key",
+    "bulk",
+    "operation",
+)
+
+
+def assert_property_reports(answer, *, bulk):
+    """Every answer reports all six request facts, not just the ones it likes."""
+    names = [report.name for report in answer.property_reports]
+    assert names == list(REQUESTED_FIELDS)
+    unhonoured = [report for report in answer.property_reports if not report.honoured]
+    if bulk:
+        assert [report.name for report in unhonoured] == ["bulk"]
+        assert unhonoured[0].reason
+    elif answer.writable:
+        assert unhonoured == []
+    else:
+        # A view is refused outright: only the object kind is honoured.
+        assert [report.name for report in unhonoured] == list(REQUESTED_FIELDS[1:])
+        assert all(report.reason for report in unhonoured)
+
+
+def assert_no_return(answer, bulk=False):
     assert answer.writable is True
     assert answer.mechanism is ReturningMechanism.NONE
     assert answer.result is ReturningResult.NONE
@@ -70,9 +96,11 @@ def assert_no_return(answer):
     assert answer.scope is ReturningScope.NONE
     assert answer.consistency is ReturningConsistency.NONE
     assert answer.follow_up is None
+    assert answer.reason
+    assert_property_reports(answer, bulk=bulk)
 
 
-def assert_follow_up(answer, *, timing, key_source):
+def assert_follow_up(answer, *, timing, key_source, bulk=False):
     assert answer.writable is True
     assert answer.mechanism is ReturningMechanism.FOLLOW_UP
     assert answer.result is ReturningResult.ROW
@@ -88,6 +116,7 @@ def assert_follow_up(answer, *, timing, key_source):
     assert plan.columns is ReturningColumns.ANY
     assert plan.scope is ReturningScope.SINGLE
     assert plan.consistency is ReturningConsistency.SAME_TRANSACTION
+    assert_property_reports(answer, bulk=bulk)
 
 
 def test_protocol_is_satisfied(dialect):
@@ -153,6 +182,8 @@ def test_a_view_is_never_writable(dialect, operation, primary_key, natural_key, 
     assert answer.scope is ReturningScope.NONE
     assert answer.consistency is ReturningConsistency.NONE
     assert answer.follow_up is None
+    assert answer.reason
+    assert_property_reports(answer, bulk=False)
 
 
 @pytest.mark.parametrize(
@@ -224,12 +255,20 @@ def test_bulk_does_not_widen_the_follow_up_scope(dialect, operation, bulk):
     assert answer.scope is ReturningScope.SINGLE
     assert answer.follow_up is not None
     assert answer.follow_up.scope is ReturningScope.SINGLE
+    assert_property_reports(answer, bulk=bulk)
 
 
 @pytest.mark.parametrize("bulk", [False, True], ids=["single", "bulk"])
 def test_bulk_insert_without_a_key_still_returns_nothing(dialect, bulk):
     answer = dialect.suggest_dml_returning(make_request(primary_key=IDENTITY_KEY, bulk=bulk))
-    assert_no_return(answer)
+    assert_no_return(answer, bulk=bulk)
+
+
+def test_a_keyless_insert_names_the_routes_that_would_allow_a_read(dialect):
+    """The refusal is answerable: supply a key and the same table can be read."""
+    answer = dialect.suggest_dml_returning(make_request(primary_key=IDENTITY_KEY))
+    assert answer.mechanism is ReturningMechanism.NONE
+    assert answer.alternatives == ("supply a caller key", "declare a natural key")
 
 
 def test_update_caller_key_reads_the_row_after_the_write(dialect):
@@ -333,3 +372,29 @@ def test_every_answer_uses_a_legal_value(dialect):
             assert answer.follow_up is not None
         else:
             assert answer.follow_up is None
+
+
+ANSWER_CASES = [
+    ("view", make_request(object_kind=ObjectKind.VIEW)),
+    ("insert-keyless", make_request(primary_key=IDENTITY_KEY)),
+    ("insert-key", make_request(primary_key=STRING_KEY, caller_key=True)),
+    (
+        "update",
+        make_request(primary_key=STRING_KEY, caller_key=True, operation=DMLOperation.UPDATE),
+    ),
+    (
+        "delete",
+        make_request(primary_key=STRING_KEY, caller_key=True, operation=DMLOperation.DELETE),
+    ),
+    ("bulk-key", make_request(primary_key=STRING_KEY, caller_key=True, bulk=True)),
+]
+ANSWER_IDS = [case for case, _ in ANSWER_CASES]
+
+
+@pytest.mark.parametrize("dml_request", [request for _, request in ANSWER_CASES], ids=ANSWER_IDS)
+def test_every_answer_reports_all_six_request_facts(dialect, dml_request):
+    """``reportsCover`` holds for any answer: one report per request field."""
+    answer = dialect.suggest_dml_returning(dml_request)
+    names = [report.name for report in answer.property_reports]
+    assert names == list(REQUESTED_FIELDS)
+    assert all(isinstance(report.honoured, bool) for report in answer.property_reports)
