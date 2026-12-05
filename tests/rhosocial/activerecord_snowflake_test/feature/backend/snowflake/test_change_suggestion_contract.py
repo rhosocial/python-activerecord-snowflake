@@ -599,6 +599,13 @@ def test_index_change_refusal_names_the_rebuild_route(dialect):
     assert "recreate the table as a hybrid table" in answer.reason
 
 
+def test_partition_scheme_change_refusal_names_the_other_clause_route(dialect):
+    """CLUSTER BY is the engine's different clause for the same intent."""
+    answer = dialect.suggest_partition_scheme_change(_point(PartitionSchemeChangeSuggestion))
+    assert answer.alternatives == (ChangePointFallback.OTHER_CLAUSE,)
+    assert "use CLUSTER BY to co-locate rows by these columns" in answer.reason
+
+
 @pytest.mark.parametrize(
     "build,members,prose",
     [

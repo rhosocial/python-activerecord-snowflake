@@ -23,6 +23,7 @@ in :mod:`..partition`.
 from dataclasses import replace
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    ChangePointFallback,
     PartitionSchemeChangeSuggestion,
     suggestion_property_reports,
 )
@@ -34,13 +35,14 @@ _REQUESTED = (
     "new_partition_declaration",
 )
 
-#: What the caller can do instead of partition DDL.
-_ALTERNATIVES = ("use CLUSTER BY to co-locate rows by these columns",)
+#: The mechanism kind of the route that remains; the wording stays in ``reason``.
+_ALTERNATIVES = (ChangePointFallback.OTHER_CLAUSE,)
 
 _REASON = (
     "Snowflake partitions tables automatically into micro-partitions; "
     "CLUSTER BY changes clustering, not the partition scheme, so no partition "
-    "DDL exists to apply this declaration"
+    "DDL exists to apply this declaration; use CLUSTER BY to co-locate rows "
+    "by these columns"
 )
 
 
