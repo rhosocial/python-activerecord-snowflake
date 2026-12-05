@@ -20,11 +20,9 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     ObjectKind,
     PrimaryKeyShape,
     ReturningColumns,
-    ReturningConsistency,
     ReturningMechanism,
     ReturningResult,
     ReturningScope,
-    ReturningValueType,
 )
 from rhosocial.activerecord.backend.suggestion.protocols import (
     DMLReturningSuggestionSupport,
@@ -94,9 +92,7 @@ def assert_no_return(answer, bulk=False):
     assert answer.mechanism is ReturningMechanism.NONE
     assert answer.result is ReturningResult.NONE
     assert answer.columns is ReturningColumns.NONE
-    assert answer.value_type is ReturningValueType.NONE
     assert answer.scope is ReturningScope.NONE
-    assert answer.consistency is ReturningConsistency.NONE
     assert answer.follow_up is None
     assert answer.reason
     assert_property_reports(answer, bulk=bulk)
@@ -107,18 +103,15 @@ def assert_follow_up(answer, *, timing, key_source, bulk=False):
     assert answer.mechanism is ReturningMechanism.FOLLOW_UP
     assert answer.result is ReturningResult.ROW
     assert answer.columns is ReturningColumns.ANY
-    assert answer.value_type is ReturningValueType.ANY
     assert answer.scope is ReturningScope.SINGLE
-    assert answer.consistency is ReturningConsistency.SAME_TRANSACTION
 
     plan = answer.follow_up
     assert plan is not None
     assert plan.timing is timing
     assert plan.key_source is key_source
-    assert plan.columns is ReturningColumns.ANY
-    assert plan.scope is ReturningScope.SINGLE
-    assert plan.consistency is ReturningConsistency.SAME_TRANSACTION
-    # The write holds its row locks until commit; the read follows it unlocked.
+    # The plan is a recipe for one row; the answer's columns and scope say
+    # what the mechanism reaches, and the write holds its row locks until
+    # commit, so the read follows it unlocked.
     assert plan.lock is FollowUpLock.NONE
     assert_property_reports(answer, bulk=bulk)
 
@@ -182,9 +175,7 @@ def test_a_view_is_never_writable(dialect, operation, primary_key, natural_key, 
     assert answer.mechanism is ReturningMechanism.NONE
     assert answer.result is ReturningResult.NONE
     assert answer.columns is ReturningColumns.NONE
-    assert answer.value_type is ReturningValueType.NONE
     assert answer.scope is ReturningScope.NONE
-    assert answer.consistency is ReturningConsistency.NONE
     assert answer.follow_up is None
     assert answer.reason
     assert_property_reports(answer, bulk=False)
@@ -258,7 +249,7 @@ def test_bulk_does_not_widen_the_follow_up_scope(dialect, operation, bulk):
     )
     assert answer.scope is ReturningScope.SINGLE
     assert answer.follow_up is not None
-    assert answer.follow_up.scope is ReturningScope.SINGLE
+    assert answer.follow_up.timing is FollowUpTiming.AFTER_WRITE
     assert_property_reports(answer, bulk=bulk)
 
 
@@ -344,9 +335,10 @@ def test_delete_never_offers_a_follow_up(dialect, caller_key, primary_key):
 def test_every_follow_up_shares_the_writes_transaction(dialect, operation):
     answer = dialect.suggest_dml_returning(make_request(caller_key=True, operation=operation))
     assert answer.mechanism is ReturningMechanism.FOLLOW_UP
-    assert answer.consistency is ReturningConsistency.SAME_TRANSACTION
+    # FOLLOW_UP means the read joins the write's transaction; a separate
+    # consistency field would only be able to disagree with it.
     assert answer.follow_up is not None
-    assert answer.follow_up.consistency is ReturningConsistency.SAME_TRANSACTION
+    assert answer.follow_up.timing is FollowUpTiming.AFTER_WRITE
     assert answer.follow_up.lock is FollowUpLock.NONE
 
 
@@ -376,9 +368,7 @@ def test_every_answer_uses_a_legal_value(dialect):
         assert isinstance(answer.mechanism, ReturningMechanism)
         assert isinstance(answer.result, ReturningResult)
         assert isinstance(answer.columns, ReturningColumns)
-        assert isinstance(answer.value_type, ReturningValueType)
         assert isinstance(answer.scope, ReturningScope)
-        assert isinstance(answer.consistency, ReturningConsistency)
         if answer.mechanism is ReturningMechanism.FOLLOW_UP:
             assert answer.follow_up is not None
         else:

@@ -56,9 +56,9 @@ answer `False` at every version. The write-read-back policy lives in
 `suggest_dml_returning` and is operation-aware: an INSERT reads after the write
 when a caller-supplied or natural key identifies the row (otherwise it returns
 nothing), an UPDATE reads after the write by the key or the write predicate, and
-a DELETE reads before the write, because the row is gone afterwards. Each
-follow-up carries a `FollowUpReadPlan` and shares the write's explicit
-transaction.
+a DELETE returns nothing, because the only possible read is before the write and
+Snowflake cannot make that pre-read stable. Each follow-up carries a
+`FollowUpReadPlan` and shares the write's explicit transaction.
 See [Capability boundaries](../introduction/capability_boundaries.md).
 
 ## INSERT OVERWRITE

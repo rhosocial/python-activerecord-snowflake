@@ -65,7 +65,7 @@ introspection answer is a privilege or an account limit, not a version floor.
 Snowflake can declare an `IDENTITY` column, but it has no DML-level `RETURNING`;
 `LAST_QUERY_ID()` plus `RESULT_SCAN` exposes only the inserted row count, not the
 row. The dialect's `suggest_dml_returning` therefore answers with a follow-up
-read, and the timing depends on the operation:
+read for INSERT and UPDATE, and with nothing for DELETE:
 
 - **INSERT** reads *after* the write and yields `FOLLOW_UP` when the caller
   holds a key the read can name: a caller-supplied key (`PRIMARY_KEY`) or, failing
@@ -75,16 +75,17 @@ read, and the timing depends on the operation:
 - **UPDATE** always answers `FOLLOW_UP`, reading *after* the write by the
   caller-supplied key (`PRIMARY_KEY`) when there is one, otherwise by the write
   predicate (`WRITE_PREDICATE`).
-- **DELETE** always answers `FOLLOW_UP`, reading *before* the write: once the
-  deletion commits, a later read cannot find the row. The key source is
-  `PRIMARY_KEY` when the caller supplies it, otherwise `WRITE_PREDICATE`. A
-  DELETE is never answered with an after-write read.
+- **DELETE** always answers `NONE`: the only possible read is *before* the
+  write, and Snowflake's `SELECT` takes no row lock while READ COMMITTED offers
+  no stronger isolation, so another transaction can change the row between the
+  read and the delete. The answer instead names caller-side alternatives.
 
-Every follow-up carries a `FollowUpReadPlan` recipe (timing, key source,
-`columns=ANY`, `scope=SINGLE`, consistency) and must join the same explicit
-transaction as the write (`SAME_TRANSACTION`), because Snowflake sees its own
-writes only inside that transaction. The plan is a recipe, not SQL: the
-dialect states what to read and when, and ActiveRecord builds the read.
+Every follow-up carries a `FollowUpReadPlan` recipe (timing, key source, lock)
+and joins the same explicit transaction as the write, because Snowflake sees its
+own writes only inside that transaction. `FOLLOW_UP` already means "in the
+write's transaction", so the plan has no separate consistency field. The plan is
+a recipe, not SQL: the dialect states what to read, when, and by which key, and
+ActiveRecord builds the read.
 
 Bulk writes get no per-row backfill either; the follow-up scope stays `SINGLE`.
 A `bulk_create` that needs every key must supply caller keys or fall back to

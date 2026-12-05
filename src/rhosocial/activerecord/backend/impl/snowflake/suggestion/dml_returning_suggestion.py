@@ -41,11 +41,9 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     FollowUpTiming,
     ObjectKind,
     ReturningColumns,
-    ReturningConsistency,
     ReturningMechanism,
     ReturningResult,
     ReturningScope,
-    ReturningValueType,
     follow_up_read,
     suggestion_property_reports,
 )
@@ -107,9 +105,7 @@ _NOT_WRITABLE = DMLReturningSuggestion(
     mechanism=ReturningMechanism.NONE,
     result=ReturningResult.NONE,
     columns=ReturningColumns.NONE,
-    value_type=ReturningValueType.NONE,
     scope=ReturningScope.NONE,
-    consistency=ReturningConsistency.NONE,
     reason=_VIEW_REASON,
     property_reports=suggestion_property_reports(
         _REQUESTED, ("object_kind",), {name: _VIEW_REASON for name in _REQUESTED}
@@ -124,9 +120,7 @@ def _no_return(request: DMLReturningRequest) -> DMLReturningSuggestion:
         mechanism=ReturningMechanism.NONE,
         result=ReturningResult.NONE,
         columns=ReturningColumns.NONE,
-        value_type=ReturningValueType.NONE,
         scope=ReturningScope.NONE,
-        consistency=ReturningConsistency.NONE,
         alternatives=("supply a caller key", "declare a natural key"),
         reason=_NO_RETURN_REASON,
         property_reports=_reports(bulk=request.bulk),
@@ -140,9 +134,7 @@ def _delete_no_return(request: DMLReturningRequest) -> DMLReturningSuggestion:
         mechanism=ReturningMechanism.NONE,
         result=ReturningResult.NONE,
         columns=ReturningColumns.NONE,
-        value_type=ReturningValueType.NONE,
         scope=ReturningScope.NONE,
-        consistency=ReturningConsistency.NONE,
         alternatives=_DELETE_ALTERNATIVES,
         reason=_DELETE_REASON,
         property_reports=_reports(bulk=request.bulk),
@@ -161,19 +153,15 @@ def _follow_up_plan(
     read has to join the same explicit transaction.  The write holds its row
     locks until commit and the read follows it, so the read takes no lock.
     """
-    consistency = ReturningConsistency.SAME_TRANSACTION
     return DMLReturningSuggestion(
         writable=True,
         mechanism=ReturningMechanism.FOLLOW_UP,
         result=ReturningResult.ROW,
         columns=ReturningColumns.ANY,
-        value_type=ReturningValueType.ANY,
         scope=ReturningScope.SINGLE,
-        consistency=consistency,
         follow_up=follow_up_read(
             key_source,
             timing=timing,
-            consistency=consistency,
             lock=FollowUpLock.NONE,
         ),
         property_reports=_reports(bulk=request.bulk),
