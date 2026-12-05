@@ -34,6 +34,22 @@ class SnowflakeTransactionMixin:
         """Snowflake does not support READ ONLY / READ WRITE modes."""
         return False
 
+    def supports_isolation_level_read_uncommitted(self) -> bool:
+        """Snowflake has no READ UNCOMMITTED request; READ COMMITTED is its floor."""
+        return False
+
+    def supports_isolation_level_repeatable_read(self) -> bool:
+        """Snowflake documents READ COMMITTED as its only table isolation level."""
+        return False
+
+    def supports_isolation_level_serializable(self) -> bool:
+        """Snowflake documents READ COMMITTED as its only table isolation level."""
+        return False
+
+    def supports_isolation_level_snapshot(self) -> bool:
+        """Snowflake exposes no requestable SNAPSHOT level."""
+        return False
+
     def supports_isolation_level_in_begin(self) -> bool:
         """Snowflake only supports READ COMMITTED and not in BEGIN."""
         return False
