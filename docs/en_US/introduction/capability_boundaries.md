@@ -71,14 +71,20 @@ read for INSERT and UPDATE, and with nothing for DELETE:
   holds a key the read can name: a caller-supplied key (`PRIMARY_KEY`) or, failing
   that, a natural key (`NATURAL_KEY`). An INSERT whose only key is
   database-generated answers `NONE`: the row is writable, but its identity
-  cannot be recovered.
+  cannot be recovered. That refusal names one `DMLReturningFallback` mechanism —
+  `SUPPLY_KEY` — while the wording stays in `reason`: supply a caller key, or
+  declare a natural key, so the follow-up read can name the row.
 - **UPDATE** always answers `FOLLOW_UP`, reading *after* the write by the
   caller-supplied key (`PRIMARY_KEY`) when there is one, otherwise by the write
   predicate (`WRITE_PREDICATE`).
 - **DELETE** always answers `NONE`: the only possible read is *before* the
   write, and Snowflake's `SELECT` takes no row lock while READ COMMITTED offers
   no stronger isolation, so another transaction can change the row between the
-  read and the delete. The answer instead names caller-side alternatives.
+  read and the delete. The refusal names two `DMLReturningFallback` routes:
+  `FOLLOW_UP_READ` — read the row before the DELETE and accept that only the
+  caller's own concurrency control can keep it stable — and `WRITABLE_OBJECT` —
+  copy the row into a caller-owned table inside the same transaction before the
+  DELETE.
 
 Every follow-up carries a `FollowUpReadPlan` recipe (timing, key source, lock)
 and joins the same explicit transaction as the write, because Snowflake sees its
@@ -92,6 +98,42 @@ A `bulk_create` that needs every key must supply caller keys or fall back to
 per-row writes. See the core
 [DML write-back](https://github.com/rhosocial/python-activerecord/blob/main/docs/en_US/backend/dml_returning.md)
 chapter for the full decision flow.
+
+## Change points: refused with a vocabulary
+
+The four multi-step migration change points (column reorder, table constraint
+change, table index change, partition scheme change) are answered explicitly:
+`operations=False` — never `None` and never a guessed chain — when Snowflake
+cannot address the change. The constraint point is the one that still produces
+actions: its `DropTableConstraintAction` / `AddTableConstraintAction` chain
+renders `DROP PRIMARY KEY | UNIQUE | FOREIGN KEY (cols)` and `ADD CONSTRAINT
+...` from the live declarations, while a CHECK (an unnamed one has no drop
+address, and an `ADD` would need `ENABLE NOVALIDATE`) and the
+enforcement/deferral traits are refused.
+
+A refusal names its remaining routes with core's closed `ChangePointFallback`
+vocabulary rather than free text, so it reads the same way on every backend:
+
+- `REBUILD` — the route rebuilds the object: recreating the table as a hybrid
+  table is the only route to index DDL, rebuilding the table with the new column
+  order is the only route to a reorder, and rebuilding the table is the route
+  for a constraint Snowflake's `ALTER TABLE` grammar cannot address;
+- `SUPPLY_DECLARATION` — the change point could not resolve the transition on
+  its own: supply `old_constraint_declarations` /
+  `new_constraint_declarations` (live `TableConstraint` objects) so the ADD/DROP
+  chain can be built, or supply `TableConstraint` declarations when the frozen
+  projections carry something else;
+- `SUPPLY_FIELD` — a named fact is missing: name the constraint, then drop it by
+  name.
+
+Each member's wording stays in `reason`, so a caller that prints the answer gets
+the route in words and the mechanism kind in the closed vocabulary. The
+partition scheme change point, answered with the partition family's own
+`AUTOMATIC`-capacity refusal, keeps its `CLUSTER BY` wording in `reason`.
+
+See the core
+[suggestion contract](https://github.com/rhosocial/python-activerecord/blob/main/docs/en_US/backend/suggestions.md)
+for the full vocabularies.
 
 ## Partition lifecycle: refused with a vocabulary
 

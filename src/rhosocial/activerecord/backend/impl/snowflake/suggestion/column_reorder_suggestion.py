@@ -27,6 +27,7 @@ dialect, so a reorder cannot ride along with other changes.
 from dataclasses import replace
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    ChangePointFallback,
     ColumnReorderSuggestion,
     suggestion_property_reports,
 )
@@ -34,12 +35,13 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
 #: The point fields this answer reads to describe the refused request.
 _REQUESTED = ("table_name", "old_fields", "new_fields")
 
-#: What the caller can do instead of a positional ALTER action.
-_ALTERNATIVES = ("rebuild the table with the new column order",)
+#: The mechanism kind of the route that remains; the wording stays in ``reason``.
+_ALTERNATIVES = (ChangePointFallback.REBUILD,)
 
 _REASON = (
-    "Snowflake's ALTER TABLE has no column-position clause; changing the "
-    "ordinal position requires rebuilding the table and copying its rows"
+    "Snowflake's ALTER TABLE has no column-position clause; the ordinal "
+    "position cannot be changed in place, so the one route that remains is to "
+    "rebuild the table with the new column order, copying its rows"
 )
 
 

@@ -25,6 +25,7 @@ https://docs.snowflake.com/en/sql-reference/sql/create-hybrid-table
 from dataclasses import replace
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    ChangePointFallback,
     TableIndexChangeSuggestion,
     suggestion_property_reports,
 )
@@ -32,12 +33,13 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
 #: The point fields this answer reads to describe the refused request.
 _REQUESTED = ("table_name", "old_index_declarations", "new_index_declarations")
 
-#: What the caller can do instead of ordinary-table index DDL.
-_ALTERNATIVES = ("recreate the table as a hybrid table",)
+#: The mechanism kind of the route that remains; the wording stays in ``reason``.
+_ALTERNATIVES = (ChangePointFallback.REBUILD,)
 
 _REASON = (
     "Snowflake has no plain CREATE/DROP INDEX for ordinary tables; index DDL "
-    "exists only for hybrid tables, which this backend does not model"
+    "exists only for hybrid tables, which this backend does not model, so the "
+    "one route that remains is to recreate the table as a hybrid table"
 )
 
 

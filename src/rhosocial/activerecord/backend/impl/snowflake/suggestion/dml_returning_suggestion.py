@@ -34,6 +34,7 @@ from typing import Optional
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
     DMLOperation,
+    DMLReturningFallback,
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
@@ -66,7 +67,9 @@ _VIEW_REASON = "a view is not a writable object, so no DML return policy applies
 _NO_RETURN_REASON = (
     "Snowflake has no RETURNING clause, and LAST_QUERY_ID()/RESULT_SCAN only "
     "reports the inserted row count; a database-generated key cannot be "
-    "recovered after the write"
+    "recovered after the write, so the row is writable but no read can name it "
+    "- supply a caller key, or declare a natural key, so the follow-up read "
+    "has one"
 )
 
 _BATCH_REASON = (
@@ -79,13 +82,16 @@ _DELETE_REASON = (
     "Snowflake's SELECT takes no row lock while READ COMMITTED offers no "
     "stronger isolation, so another transaction can change the row between the "
     "read and the delete; the pre-read cannot promise it captured the row the "
-    "delete removes"
+    "delete removes - read the row before the DELETE and accept that only the "
+    "caller's own concurrency control can keep it stable, or copy the row into "
+    "a caller-owned table inside the same transaction before the DELETE"
 )
 
+#: The refusal speaks core's closed vocabulary; the wording above stays in
+#: ``reason``.
 _DELETE_ALTERNATIVES = (
-    "read the row before the DELETE and accept that only the caller's own "
-    "concurrency control can keep it stable",
-    "copy the row into a caller-owned table inside the same transaction before the DELETE",
+    DMLReturningFallback.FOLLOW_UP_READ,
+    DMLReturningFallback.WRITABLE_OBJECT,
 )
 
 
@@ -121,7 +127,9 @@ def _no_return(request: DMLReturningRequest) -> DMLReturningSuggestion:
         result=ReturningResult.NONE,
         columns=ReturningColumns.NONE,
         scope=ReturningScope.NONE,
-        alternatives=("supply a caller key", "declare a natural key"),
+        # Both routes - supply a caller key, declare a natural key - are the
+        # same mechanism kind; the wording stays in ``reason``.
+        alternatives=(DMLReturningFallback.SUPPLY_KEY,),
         reason=_NO_RETURN_REASON,
         property_reports=_reports(bulk=request.bulk),
     )

@@ -45,6 +45,11 @@ What is still refused, and why the answer is the explicit ``False``
    are in the ``DROP`` kind list; an unnamed declaration of any other branch
    has no address, so the transition is refused rather than guessed.
 
+Every refusal names its remaining routes with core's closed
+``ChangePointFallback`` vocabulary (``SUPPLY_DECLARATION`` for a missing live
+declaration, ``REBUILD`` and ``SUPPLY_FIELD`` for a grammar gap) instead of free
+text; the wording of each route stays in ``reason``.
+
 No two-anchor ``IF EXISTS`` / ``IF NOT EXISTS`` guard is emitted:
 ``supports_drop_constraint_if_exists()`` and
 ``supports_add_constraint_if_not_exists()`` are both ``False``.  The chain is
@@ -61,7 +66,7 @@ https://docs.snowflake.com/en/sql-reference/sql/create-table-constraint
 
 from dataclasses import replace
 from enum import Enum
-from typing import Any
+from typing import Any, Tuple
 
 from rhosocial.activerecord.backend.expression import (
     TableCheckConstraint,
@@ -78,6 +83,7 @@ from rhosocial.activerecord.backend.expression.statements import (
     DropTableConstraintAction,
 )
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    ChangePointFallback,
     TableConstraintChangeSuggestion,
     suggestion_property_reports,
 )
@@ -100,9 +106,13 @@ _KEY_BRANCHES = (
 def _refusal(
     point: TableConstraintChangeSuggestion,
     reason: str,
-    alternatives: tuple,
+    alternatives: Tuple[ChangePointFallback, ...],
 ) -> TableConstraintChangeSuggestion:
-    """Return ``point`` refused, with the route the caller can take instead."""
+    """Return ``point`` refused, with the route the caller can take instead.
+
+    ``alternatives`` names the mechanism kind of each route from core's closed
+    vocabulary; the words describing the route stay in ``reason``.
+    """
     reports = suggestion_property_reports(_REQUESTED, (), {name: reason for name in _REQUESTED})
     return replace(
         point,
@@ -198,8 +208,9 @@ class SnowflakeTableConstraintChangeSuggestionMixin:
         if any(not isinstance(declaration, TableConstraint) for declaration in old + new):
             return _refusal(
                 point,
-                "the old/new constraint entries are not live TableConstraint declarations",
-                ("supply TableConstraint declarations",),
+                "the old/new constraint entries are not live TableConstraint declarations; "
+                "supply TableConstraint declarations",
+                (ChangePointFallback.SUPPLY_DECLARATION,),
             )
 
         if not old and not new:
@@ -213,8 +224,9 @@ class SnowflakeTableConstraintChangeSuggestionMixin:
             return _refusal(
                 point,
                 "the frozen projections cannot rebuild ADD/DROP actions "
-                "without the live declarations",
-                ("supply old_constraint_declarations and new_constraint_declarations",),
+                "without the live declarations; supply "
+                "old_constraint_declarations and new_constraint_declarations",
+                (ChangePointFallback.SUPPLY_DECLARATION,),
             )
 
         kept: set = set()
@@ -234,10 +246,12 @@ class SnowflakeTableConstraintChangeSuggestionMixin:
             if not self._can_drop_constraint(old_declaration):
                 return _refusal(
                     point,
-                    "this old constraint has no form Snowflake's DROP grammar can address",
+                    "this old constraint has no form Snowflake's DROP grammar can "
+                    "address; rebuild the table, or drop the constraint by name "
+                    "after naming it",
                     (
-                        "rebuild the table",
-                        "drop the constraint by name after naming it",
+                        ChangePointFallback.REBUILD,
+                        ChangePointFallback.SUPPLY_FIELD,
                     ),
                 )
             drops.append(
@@ -255,8 +269,9 @@ class SnowflakeTableConstraintChangeSuggestionMixin:
             if not self._can_add_constraint(new_declaration):
                 return _refusal(
                     point,
-                    "this new constraint cannot be added by Snowflake's ALTER TABLE as declared",
-                    ("rebuild the table",),
+                    "this new constraint cannot be added by Snowflake's ALTER "
+                    "TABLE as declared; rebuild the table",
+                    (ChangePointFallback.REBUILD,),
                 )
             adds.append(
                 AlterTableStatement(

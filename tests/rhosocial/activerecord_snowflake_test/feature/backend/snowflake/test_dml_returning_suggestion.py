@@ -12,6 +12,7 @@ a transaction sees its own writes while a different session does not.
 import pytest
 from rhosocial.activerecord.backend.suggestion.definitions import (
     DMLOperation,
+    DMLReturningFallback,
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
@@ -276,7 +277,11 @@ def test_a_keyless_insert_names_the_routes_that_would_allow_a_read(dialect):
     """The refusal is answerable: supply a key and the same table can be read."""
     answer = dialect.suggest_dml_returning(make_request(primary_key=IDENTITY_KEY))
     assert answer.mechanism is ReturningMechanism.NONE
-    assert answer.alternatives == ("supply a caller key", "declare a natural key")
+    assert answer.alternatives == (DMLReturningFallback.SUPPLY_KEY,)
+    # Both routes are one mechanism kind; the wording that distinguishes them
+    # survived in ``reason``.
+    assert "supply a caller key" in answer.reason
+    assert "declare a natural key" in answer.reason
 
 
 def test_update_caller_key_reads_the_row_after_the_write(dialect):
@@ -324,7 +329,13 @@ def test_delete_never_offers_a_follow_up(dialect, caller_key, primary_key):
     assert_no_return(answer)
     assert "row lock" in answer.reason
     assert "READ COMMITTED" in answer.reason
-    assert answer.alternatives
+    assert answer.alternatives == (
+        DMLReturningFallback.FOLLOW_UP_READ,
+        DMLReturningFallback.WRITABLE_OBJECT,
+    )
+    # The two routes the members name keep their wording in ``reason``.
+    assert "read the row before the DELETE" in answer.reason
+    assert "copy the row into a caller-owned table" in answer.reason
 
 
 @pytest.mark.parametrize(
@@ -362,6 +373,9 @@ def test_every_answer_uses_a_legal_value(dialect):
         dialect.suggest_dml_returning(make_request(object_kind=ObjectKind.VIEW)),
         dialect.suggest_dml_returning(make_request(primary_key=IDENTITY_KEY)),
         dialect.suggest_dml_returning(make_request(natural_key=True)),
+        dialect.suggest_dml_returning(
+            make_request(primary_key=STRING_KEY, operation=DMLOperation.DELETE)
+        ),
     ]
     for answer in answers:
         assert isinstance(answer, DMLReturningSuggestion)
@@ -369,6 +383,10 @@ def test_every_answer_uses_a_legal_value(dialect):
         assert isinstance(answer.result, ReturningResult)
         assert isinstance(answer.columns, ReturningColumns)
         assert isinstance(answer.scope, ReturningScope)
+        # ``alternatives`` is a closed vocabulary, never free text.
+        assert all(
+            isinstance(alternative, DMLReturningFallback) for alternative in answer.alternatives
+        )
         if answer.mechanism is ReturningMechanism.FOLLOW_UP:
             assert answer.follow_up is not None
         else:

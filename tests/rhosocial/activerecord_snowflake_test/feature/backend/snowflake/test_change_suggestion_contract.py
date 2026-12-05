@@ -65,6 +65,7 @@ from rhosocial.activerecord.backend.impl.snowflake.mixins import (
     SnowflakeTableIndexChangeSuggestionMixin,
 )
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    ChangePointFallback,
     ColumnReorderSuggestion,
     PartitionSchemeChangeSuggestion,
     TableConstraintChangeSuggestion,
@@ -579,3 +580,68 @@ def test_automatic_partitioning_does_not_fabricate_a_chain(dialect):
     assert "micro-partitions" in doc
     assert "CLUSTER BY" in doc
     assert "tables-clustering-micropartitions" in doc
+
+
+# ---------------------------------------------------------------------------
+# The refusal vocabulary: mechanism kinds, with the wording kept in reason
+# ---------------------------------------------------------------------------
+
+
+def test_column_reorder_refusal_names_the_rebuild_route(dialect):
+    answer = dialect.suggest_column_reorder(_point(ColumnReorderSuggestion))
+    assert answer.alternatives == (ChangePointFallback.REBUILD,)
+    assert "rebuild the table with the new column order" in answer.reason
+
+
+def test_index_change_refusal_names_the_rebuild_route(dialect):
+    answer = dialect.suggest_table_index_change(_point(TableIndexChangeSuggestion))
+    assert answer.alternatives == (ChangePointFallback.REBUILD,)
+    assert "recreate the table as a hybrid table" in answer.reason
+
+
+@pytest.mark.parametrize(
+    "build,members,prose",
+    [
+        (
+            lambda dialect: _constraint_answer(dialect, old=(object(),)),
+            (ChangePointFallback.SUPPLY_DECLARATION,),
+            "supply TableConstraint declarations",
+        ),
+        (
+            lambda dialect: dialect.suggest_table_constraint_change(
+                _point(TableConstraintChangeSuggestion)
+            ),
+            (ChangePointFallback.SUPPLY_DECLARATION,),
+            "old_constraint_declarations and new_constraint_declarations",
+        ),
+        (
+            lambda dialect: _constraint_answer(dialect, old=(_check(dialect),)),
+            (ChangePointFallback.REBUILD, ChangePointFallback.SUPPLY_FIELD),
+            "drop the constraint by name after naming it",
+        ),
+        (
+            lambda dialect: _constraint_answer(dialect, new=(_check(dialect, name="ck_age"),)),
+            (ChangePointFallback.REBUILD,),
+            "rebuild the table",
+        ),
+    ],
+    ids=[
+        "not-live-declarations",
+        "frozen-projections-only",
+        "undroppable-old-constraint",
+        "unaddable-new-constraint",
+    ],
+)
+def test_constraint_refusal_names_its_routes_with_the_closed_vocabulary(
+    dialect, build, members, prose
+):
+    """A change-point refusal names mechanism kinds, never free text.
+
+    Every member is a ``ChangePointFallback``; the words describing the route
+    survive in ``reason``.
+    """
+    answer = build(dialect)
+    assert answer.operations is False
+    assert all(isinstance(alternative, ChangePointFallback) for alternative in answer.alternatives)
+    assert answer.alternatives == members
+    assert prose in answer.reason
