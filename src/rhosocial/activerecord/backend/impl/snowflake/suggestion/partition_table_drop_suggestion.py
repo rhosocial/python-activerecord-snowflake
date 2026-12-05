@@ -10,6 +10,8 @@ unavailable rather than guessing. Unconditional, consults no probe.
 """
 
 from ....suggestion import (
+    PartitionFallback,
+    PartitionProperty,
     PartitionRequest,
     PartitionTableDropSuggestion,
     partition_property_reports,
@@ -24,7 +26,7 @@ class SnowflakePartitionTableDropSuggestionMixin:
     ) -> PartitionTableDropSuggestion:
         return PartitionTableDropSuggestion(
             False,
-            alternatives=("DROP TABLE",),
+            alternatives=(PartitionFallback.TABLE_DROP,),
             reason=(
                 "Snowflake tables are micro-partitioned by the engine and have no "
                 "table-level partition scheme whose removal this suggestion could "
@@ -34,8 +36,10 @@ class SnowflakePartitionTableDropSuggestionMixin:
                 request.requested,
                 (),
                 {
-                    "strategy": "no RANGE/LIST/HASH scheme exists to drop",
-                    "table": "the engine micro-partitions every table; no partition DDL target exists",
+                    PartitionProperty.STRATEGY: "no RANGE/LIST/HASH scheme exists to drop",
+                    PartitionProperty.TABLE: (
+                        "the engine micro-partitions every table; no partition DDL target exists"
+                    ),
                 },
             ),
         )

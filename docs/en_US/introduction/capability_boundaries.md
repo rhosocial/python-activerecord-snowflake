@@ -93,6 +93,34 @@ per-row writes. See the core
 [DML write-back](https://github.com/rhosocial/python-activerecord/blob/main/docs/en_US/backend/dml_returning.md)
 chapter for the full decision flow.
 
+## Partition lifecycle: refused with a vocabulary
+
+Snowflake's `partition_capability()` is `AUTOMATIC`: the engine micro-partitions
+every standard table, with no user-addressable partition names, ids or
+boundaries, and `CLUSTER BY` controls *clustering* — which micro-partitions hold
+which values — not partitioning. `supports_table_partitioning()` is therefore
+`False`, and each of the eight partition-lifecycle suggestions (`build`, `add`,
+`drop`, `split`, `merge`, `retention`, `table_alter`, `table_drop`) answers the
+explicit unsupported state: `operations=False` with an engine-managed `reason`,
+never `None`, and never an invented DDL chain. The `AUTOMATIC` capability is not
+a DDL spelling — no verb has an addressable object, so a capability value never
+turns a refusal into a suggested action.
+
+The refusal speaks core's closed vocabularies, so it reads the same way on every
+backend:
+
+- the request's `strategy` is a `PartitionStrategy` member (`RANGE`, `HASH`,
+  `LIST`, …) and `requested` names `PartitionProperty` members;
+- `property_reports` covers exactly the requested properties — one report each,
+  all refused, each with its reason;
+- `alternatives` names `PartitionFallback` mechanisms, not SQL text: `CLUSTER_BY`
+  for the build/alter verbs (clustering co-locates rows without being
+  partitioning), `TABLE_DROP` for the whole-table verb.
+
+See the core
+[suggestion contract](https://github.com/rhosocial/python-activerecord/blob/main/docs/en_US/backend/suggestions.md)
+for the full partition DDL vocabulary.
+
 ## The CLI gate
 
 The command-line `introspect` surface derives its advertised types from the same

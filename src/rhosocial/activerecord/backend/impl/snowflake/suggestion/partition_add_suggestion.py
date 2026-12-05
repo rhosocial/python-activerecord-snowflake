@@ -11,6 +11,7 @@ unavailable rather than guessing. Unconditional, consults no probe.
 
 from ....suggestion import (
     PartitionAddSuggestion,
+    PartitionProperty,
     PartitionRequest,
     partition_property_reports,
 )
@@ -30,10 +31,14 @@ class SnowflakePartitionAddSuggestionMixin:
                 request.requested,
                 (),
                 {
-                    "strategy": "no RANGE/LIST/HASH strategy can be attached",
-                    "table": "the engine micro-partitions every table; no partition DDL target exists",
-                    "partition": "no single partition is addressable; micro-partitions have no user-facing id",
-                    "definitions": "partition definitions cannot be added to an existing table",
+                    PartitionProperty.STRATEGY: "no RANGE/LIST/HASH strategy can be attached",
+                    PartitionProperty.TABLE: (
+                        "the engine micro-partitions every table; no partition DDL target exists"
+                    ),
+                    PartitionProperty.PARTITIONS: (
+                        "no single partition is addressable; micro-partitions have no user-facing id"
+                    ),
+                    PartitionProperty.DEFINITIONS: "partition definitions cannot be added to an existing table",
                 },
             ),
         )

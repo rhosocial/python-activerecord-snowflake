@@ -10,6 +10,7 @@ unavailable rather than guessing. Unconditional, consults no probe.
 """
 
 from ....suggestion import (
+    PartitionProperty,
     PartitionRequest,
     PartitionRetentionSuggestion,
     partition_property_reports,
@@ -32,10 +33,12 @@ class SnowflakePartitionRetentionSuggestionMixin:
                 request.requested,
                 (),
                 {
-                    "strategy": "no RANGE/LIST/HASH strategy exposes partition boundaries",
-                    "table": "the engine micro-partitions every table; no partition DDL target exists",
-                    "definitions": "partition definitions are not user-addressable",
-                    "cutoff": "no partition boundary is exposed, so a cutoff selects nothing",
+                    PartitionProperty.STRATEGY: "no RANGE/LIST/HASH strategy exposes partition boundaries",
+                    PartitionProperty.TABLE: (
+                        "the engine micro-partitions every table; no partition DDL target exists"
+                    ),
+                    PartitionProperty.DEFINITIONS: "partition definitions are not user-addressable",
+                    PartitionProperty.CUTOFF: "no partition boundary is exposed, so a cutoff selects nothing",
                 },
             ),
         )

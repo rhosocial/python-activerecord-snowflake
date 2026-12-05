@@ -7,14 +7,21 @@ tables are micro-partitioned automatically, and data layout is controlled by
 lifecycle suggestion therefore reports the explicit ``False`` state rather than
 silence, so a caller can distinguish "this backend has no mechanism" from "no
 action needed". Each refusal also names the engine-managed reason and reports
-the plan properties it was asked to honour, so the gap is explainable.
+the plan properties it was asked to honour, so the gap is explainable. The
+strategies, requested properties and reported property names all come from
+core's closed ``PartitionStrategy`` / ``PartitionProperty`` enums; they remain
+plain ``str`` for callers that still spell the historical words.
 """
 
 import pytest
 from rhosocial.activerecord.backend.dialect.partition_capability import (
     PartitionCapability,
 )
-from rhosocial.activerecord.backend.suggestion import PartitionRequest
+from rhosocial.activerecord.backend.suggestion import (
+    PartitionProperty,
+    PartitionRequest,
+    PartitionStrategy,
+)
 from rhosocial.activerecord.backend.suggestion.protocols import (
     PartitionAddSuggestionSupport,
     PartitionBuildSuggestionSupport,
@@ -43,31 +50,71 @@ INTENTS = [
 #: The plan properties each intent asks about; a refusal must report all of
 #: them (and nothing it was not asked about).
 REQUESTED = {
-    "build": ("strategy", "table", "keys", "definitions"),
-    "add": ("strategy", "table", "partition", "definitions"),
-    "drop": ("strategy", "table", "names"),
-    "retention": ("strategy", "table", "definitions", "cutoff"),
-    "table_drop": ("strategy", "table"),
-    "table_alter": ("strategy", "table", "mode"),
-    "split": ("strategy", "table", "partition", "definitions"),
-    "merge": ("strategy", "table", "partitions"),
+    "build": (
+        PartitionProperty.STRATEGY,
+        PartitionProperty.TABLE,
+        PartitionProperty.KEYS,
+        PartitionProperty.DEFINITIONS,
+    ),
+    "add": (
+        PartitionProperty.STRATEGY,
+        PartitionProperty.TABLE,
+        PartitionProperty.PARTITIONS,
+        PartitionProperty.DEFINITIONS,
+    ),
+    "drop": (
+        PartitionProperty.STRATEGY,
+        PartitionProperty.TABLE,
+        PartitionProperty.NAMES,
+    ),
+    "retention": (
+        PartitionProperty.STRATEGY,
+        PartitionProperty.TABLE,
+        PartitionProperty.DEFINITIONS,
+        PartitionProperty.CUTOFF,
+    ),
+    "table_drop": (PartitionProperty.STRATEGY, PartitionProperty.TABLE),
+    "table_alter": (
+        PartitionProperty.STRATEGY,
+        PartitionProperty.TABLE,
+        PartitionProperty.MODE,
+    ),
+    "split": (
+        PartitionProperty.STRATEGY,
+        PartitionProperty.TABLE,
+        PartitionProperty.PARTITIONS,
+        PartitionProperty.DEFINITIONS,
+    ),
+    "merge": (
+        PartitionProperty.STRATEGY,
+        PartitionProperty.TABLE,
+        PartitionProperty.PARTITIONS,
+    ),
 }
 
 #: One explicit request per intent, each narrowed to the properties pinned
 #: above so the refusal's reports stay exactly the same.
 REQUESTS = {
-    "build": lambda: PartitionRequest.for_build("HASH", requested=REQUESTED["build"]),
-    "add": lambda: PartitionRequest.for_add("RANGE", requested=REQUESTED["add"]),
-    "drop": lambda: PartitionRequest.for_drop("LIST", requested=REQUESTED["drop"]),
-    "retention": lambda: PartitionRequest.for_retention("RANGE", requested=REQUESTED["retention"]),
+    "build": lambda: PartitionRequest.for_build(
+        PartitionStrategy.HASH, requested=REQUESTED["build"]
+    ),
+    "add": lambda: PartitionRequest.for_add(PartitionStrategy.RANGE, requested=REQUESTED["add"]),
+    "drop": lambda: PartitionRequest.for_drop(PartitionStrategy.LIST, requested=REQUESTED["drop"]),
+    "retention": lambda: PartitionRequest.for_retention(
+        PartitionStrategy.RANGE, requested=REQUESTED["retention"]
+    ),
     "table_drop": lambda: PartitionRequest.for_table_drop(
-        "HASH", requested=REQUESTED["table_drop"]
+        PartitionStrategy.HASH, requested=REQUESTED["table_drop"]
     ),
     "table_alter": lambda: PartitionRequest.for_table_alter(
-        "RANGE", requested=REQUESTED["table_alter"]
+        PartitionStrategy.RANGE, requested=REQUESTED["table_alter"]
     ),
-    "split": lambda: PartitionRequest.for_split("LIST", requested=REQUESTED["split"]),
-    "merge": lambda: PartitionRequest.for_merge("RANGE", requested=REQUESTED["merge"]),
+    "split": lambda: PartitionRequest.for_split(
+        PartitionStrategy.LIST, requested=REQUESTED["split"]
+    ),
+    "merge": lambda: PartitionRequest.for_merge(
+        PartitionStrategy.RANGE, requested=REQUESTED["merge"]
+    ),
 }
 
 

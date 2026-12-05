@@ -11,6 +11,7 @@ unavailable rather than guessing. Unconditional, consults no probe.
 
 from ....suggestion import (
     PartitionMergeSuggestion,
+    PartitionProperty,
     PartitionRequest,
     partition_property_reports,
 )
@@ -30,9 +31,13 @@ class SnowflakePartitionMergeSuggestionMixin:
                 request.requested,
                 (),
                 {
-                    "strategy": "no RANGE/LIST/HASH strategy exposes mergeable partitions",
-                    "table": "the engine micro-partitions every table; no partition DDL target exists",
-                    "partitions": "adjacent partitions are not addressable, so there is no pair to merge",
+                    PartitionProperty.STRATEGY: "no RANGE/LIST/HASH strategy exposes mergeable partitions",
+                    PartitionProperty.TABLE: (
+                        "the engine micro-partitions every table; no partition DDL target exists"
+                    ),
+                    PartitionProperty.PARTITIONS: (
+                        "adjacent partitions are not addressable, so there is no pair to merge"
+                    ),
                 },
             ),
         )

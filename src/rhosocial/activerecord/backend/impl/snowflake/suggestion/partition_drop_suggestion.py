@@ -11,6 +11,7 @@ unavailable rather than guessing. Unconditional, consults no probe.
 
 from ....suggestion import (
     PartitionDropSuggestion,
+    PartitionProperty,
     PartitionRequest,
     partition_property_reports,
 )
@@ -30,9 +31,11 @@ class SnowflakePartitionDropSuggestionMixin:
                 request.requested,
                 (),
                 {
-                    "strategy": "no RANGE/LIST/HASH strategy can be dropped",
-                    "table": "the engine micro-partitions every table; no partition DDL target exists",
-                    "names": "partition names do not exist, so no name can be dropped",
+                    PartitionProperty.STRATEGY: "no RANGE/LIST/HASH strategy can be dropped",
+                    PartitionProperty.TABLE: (
+                        "the engine micro-partitions every table; no partition DDL target exists"
+                    ),
+                    PartitionProperty.NAMES: "partition names do not exist, so no name can be dropped",
                 },
             ),
         )

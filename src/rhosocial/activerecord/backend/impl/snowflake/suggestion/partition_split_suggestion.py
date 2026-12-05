@@ -10,6 +10,7 @@ unavailable rather than guessing. Unconditional, consults no probe.
 """
 
 from ....suggestion import (
+    PartitionProperty,
     PartitionRequest,
     PartitionSplitSuggestion,
     partition_property_reports,
@@ -30,10 +31,12 @@ class SnowflakePartitionSplitSuggestionMixin:
                 request.requested,
                 (),
                 {
-                    "strategy": "no RANGE/LIST/HASH strategy exposes splittable partitions",
-                    "table": "the engine micro-partitions every table; no partition DDL target exists",
-                    "partition": "no single partition is addressable, so there is nothing to split",
-                    "definitions": "replacement partition definitions cannot be declared",
+                    PartitionProperty.STRATEGY: "no RANGE/LIST/HASH strategy exposes splittable partitions",
+                    PartitionProperty.TABLE: (
+                        "the engine micro-partitions every table; no partition DDL target exists"
+                    ),
+                    PartitionProperty.PARTITIONS: "no single partition is addressable, so there is nothing to split",
+                    PartitionProperty.DEFINITIONS: "replacement partition definitions cannot be declared",
                 },
             ),
         )

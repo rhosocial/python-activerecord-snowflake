@@ -11,6 +11,8 @@ unavailable rather than guessing. Unconditional, consults no probe.
 
 from ....suggestion import (
     PartitionBuildSuggestion,
+    PartitionFallback,
+    PartitionProperty,
     PartitionRequest,
     partition_property_reports,
 )
@@ -22,7 +24,7 @@ class SnowflakePartitionBuildSuggestionMixin:
     def suggest_partition_build(self, request: PartitionRequest) -> PartitionBuildSuggestion:
         return PartitionBuildSuggestion(
             False,
-            alternatives=("CLUSTER BY",),
+            alternatives=(PartitionFallback.CLUSTER_BY,),
             reason=(
                 "Snowflake has no declarative CREATE-time partitioning: standard "
                 "tables are micro-partitioned by the engine, so there is no "
@@ -32,10 +34,14 @@ class SnowflakePartitionBuildSuggestionMixin:
                 request.requested,
                 (),
                 {
-                    "strategy": "no RANGE/LIST/HASH strategy can be declared",
-                    "table": "the engine micro-partitions every table; no partition DDL target exists",
-                    "keys": "keys become CLUSTER BY clustering keys, which are not partition keys",
-                    "definitions": "partition definitions cannot be declared at CREATE time",
+                    PartitionProperty.STRATEGY: "no RANGE/LIST/HASH strategy can be declared",
+                    PartitionProperty.TABLE: (
+                        "the engine micro-partitions every table; no partition DDL target exists"
+                    ),
+                    PartitionProperty.KEYS: (
+                        "keys become CLUSTER BY clustering keys, which are not partition keys"
+                    ),
+                    PartitionProperty.DEFINITIONS: "partition definitions cannot be declared at CREATE time",
                 },
             ),
         )

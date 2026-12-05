@@ -10,6 +10,8 @@ unavailable rather than guessing. Unconditional, consults no probe.
 """
 
 from ....suggestion import (
+    PartitionFallback,
+    PartitionProperty,
     PartitionRequest,
     PartitionTableAlterSuggestion,
     partition_property_reports,
@@ -24,7 +26,7 @@ class SnowflakePartitionTableAlterSuggestionMixin:
     ) -> PartitionTableAlterSuggestion:
         return PartitionTableAlterSuggestion(
             False,
-            alternatives=("CLUSTER BY",),
+            alternatives=(PartitionFallback.CLUSTER_BY,),
             reason=(
                 "Snowflake micro-partitions are engine-managed, so there is no "
                 "partition DDL to alter; CLUSTER BY changes clustering, not "
@@ -34,9 +36,11 @@ class SnowflakePartitionTableAlterSuggestionMixin:
                 request.requested,
                 (),
                 {
-                    "strategy": "no RANGE/LIST/HASH strategy exists to alter",
-                    "table": "the engine micro-partitions every table; no partition DDL target exists",
-                    "mode": "no partition scheme exists for the plan's mode to alter",
+                    PartitionProperty.STRATEGY: "no RANGE/LIST/HASH strategy exists to alter",
+                    PartitionProperty.TABLE: (
+                        "the engine micro-partitions every table; no partition DDL target exists"
+                    ),
+                    PartitionProperty.MODE: "no partition scheme exists for the plan's mode to alter",
                 },
             ),
         )
