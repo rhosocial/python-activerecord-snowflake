@@ -20,11 +20,19 @@ truncates them to 1 MB in the metadata store. No static ``max_parameters`` or
 ``max_rows`` can be derived from it, and declaring one would silently truncate
 a batch of wide values while permitting an equally long batch of narrow ones.
 
+The rendered-length dimension is where that figure *is* answerable, because the
+advisory warns rather than refuses -- which is exactly the strength of a
+recommendation. ``max_sql_length`` is the documented 1 MB read as one million
+characters of SQL text: deliberately the conservative share of a byte budget
+that also covers the bound values, and stated as a character count because
+this layer sees the rendered text and never the encoded bytes. A caller who
+writes a statement above it gets a warning, not a refusal.
+
 The bind-variable rules add no count either. Array binds constrain the *shape*
 of an INSERT (only ``INSERT INTO ... VALUES``, with a single-row list of
 placeholders) rather than the number of parameters a statement may carry.
 
-The answer is therefore all-``None``: the caller's batch size stands and the
+The parameter dimensions stay ``None``: the caller's batch size stands and the
 framework keeps one statement rather than inventing a number.
 
 Not validated against a live Snowflake account: this environment has none, and
@@ -35,13 +43,16 @@ arithmetic are tested.
 
 from rhosocial.activerecord.backend.suggestion import BatchLimitsSuggestion
 
+#: The documented one-megabyte recommendation, read as SQL characters.
+SNOWFLAKE_MAX_SQL_LENGTH = 1_000_000
+
 
 class SnowflakeBatchLimitsSuggestionMixin:
     """Answer the batch dimensions one Snowflake statement has."""
 
     def suggest_batch_limits(self) -> BatchLimitsSuggestion:
-        """State no static limit: Snowflake bounds bytes, not parameters."""
-        return BatchLimitsSuggestion()
+        """State no parameter limit; the length dimension carries 1 MB."""
+        return BatchLimitsSuggestion(max_sql_length=SNOWFLAKE_MAX_SQL_LENGTH)
 
 
 __all__ = ["SnowflakeBatchLimitsSuggestionMixin"]

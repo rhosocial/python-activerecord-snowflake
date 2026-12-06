@@ -46,12 +46,27 @@ def test_suggestion_mixin_is_a_dialect_base(dialect):
 
 
 def test_no_dimension_is_declared(dialect):
-    """A byte budget is not a count: every static dimension stays ``None``."""
+    """A byte budget is not a count: every count dimension stays ``None``."""
     answer = dialect.suggest_batch_limits()
     assert isinstance(answer, BatchLimitsSuggestion)
     assert answer.max_rows is None
     assert answer.max_parameters is None
     assert answer.default_rows is None
+
+
+def test_the_rendered_length_carries_the_documented_recommendation(dialect):
+    """The one documented figure is text size, and the advisory warns rather
+    than refuses -- exactly the strength of a recommendation. Read as one
+    million SQL characters: the conservative share of a byte budget that also
+    covers the bound values."""
+    assert dialect.suggest_batch_limits().max_sql_length == 1_000_000
+
+
+def test_the_length_dimension_does_not_touch_the_row_arithmetic(dialect):
+    """A declared length caps nothing: the batch sizing reads the count dims."""
+    answer = dialect.suggest_batch_limits()
+    assert answer.rows_per_batch(11) is None
+    assert answer.default_batch_size(100) == 100
 
 
 @pytest.mark.parametrize("parameters_per_row", [0, 1, 3, 7, 100])
