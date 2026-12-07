@@ -30,9 +30,6 @@ from types import MappingProxyType
 
 import pytest
 
-from rhosocial.activerecord.backend.dialect.partition_capability import (
-    PartitionCapability,
-)
 from rhosocial.activerecord.backend.expression import (
     Column,
     ComparisonPredicate,
@@ -570,7 +567,7 @@ def test_automatic_partitioning_does_not_fabricate_a_chain(dialect):
     """AUTOMATIC capability and CLUSTER BY are not partition DDL."""
     point = _point(PartitionSchemeChangeSuggestion)
     answer = dialect.suggest_partition_scheme_change(point)
-    assert dialect.partition_capability() is PartitionCapability.AUTOMATIC
+    assert dialect.supports_automatic_partitioning() is True
     assert dialect.supports_table_partitioning() is False
     assert dialect.supports_cluster_by() is True
     # Clustering exists, yet it must not become a partition action chain.

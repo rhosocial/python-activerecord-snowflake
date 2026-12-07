@@ -18,9 +18,6 @@ import pytest
 
 from rhosocial.activerecord.backend.dialect import PartitionSupport
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.dialect.partition_capability import (
-    PartitionCapability,
-)
 from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 from rhosocial.activerecord.backend.expression.statements import (
     PartitionByRangeClause,
@@ -79,18 +76,19 @@ class TestSnowflakePartitionCapabilities:
         ("Micro-partitioning is automatically performed on all Snowflake
         tables.")
         """
-        assert dialect.partition_capability() is PartitionCapability.AUTOMATIC
-        assert str(dialect.partition_capability()) == "automatic"
+        # AUTOMATIC is derived from these two probes by the migration layer.
+        assert dialect.supports_automatic_partitioning() is True
+        assert dialect.supports_table_partitioning() is False
 
     def test_the_answer_is_declared_here(self, dialect):
-        """The backend owns the third case; core's derivation cannot produce it."""
+        """The backend owns the automatic case; core's default is unsupported."""
         declaring = next(
             cls
             for cls in type(dialect).__mro__
-            if "partition_capability" in cls.__dict__
+            if "supports_automatic_partitioning" in cls.__dict__
         )
         assert declaring is SnowflakePartitionMixin
-        assert dialect.partition_capability() is PartitionCapability.AUTOMATIC
+        assert dialect.supports_automatic_partitioning() is True
 
     def test_no_declarative_table_partitioning(self, dialect):
         """The boolean answers whether addressable partition DDL exists."""

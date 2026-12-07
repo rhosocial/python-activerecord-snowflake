@@ -16,21 +16,25 @@ from .batch_limits_suggestion import SnowflakeBatchLimitsSuggestionMixin
 from .column_reorder_suggestion import SnowflakeColumnReorderSuggestionMixin
 from .column_type_suggestion import SnowflakeColumnTypeSuggestionMixin
 from .create_table_layout_suggestion import SnowflakeCreateTableLayoutSuggestionMixin
+from .create_table_suggestion import SnowflakeCreateTableSuggestionMixin
 from .data_adapter_suggestion import SnowflakeDataAdapterSuggestionMixin
 from .data_type_suggestion import SnowflakeDataTypeSuggestionMixin
 from .dml_returning_suggestion import SnowflakeDMLReturningSuggestionMixin
+from .drop_table_suggestion import SnowflakeDropTableSuggestionMixin
 from .function_suggestion import SnowflakeFunctionSuggestionMixin
 from .generated_key_suggestion import SnowflakeGeneratedKeySuggestionMixin
 from .partition_add_suggestion import SnowflakePartitionAddSuggestionMixin
 from .partition_build_suggestion import SnowflakePartitionBuildSuggestionMixin
 from .partition_drop_suggestion import SnowflakePartitionDropSuggestionMixin
 from .partition_merge_suggestion import SnowflakePartitionMergeSuggestionMixin
+from .partition_remove_partitioning_suggestion import (
+    SnowflakePartitionRemovePartitioningSuggestionMixin,
+)
 from .partition_retention_suggestion import SnowflakePartitionRetentionSuggestionMixin
 from .partition_scheme_change_suggestion import (
     SnowflakePartitionSchemeChangeSuggestionMixin,
 )
 from .partition_split_suggestion import SnowflakePartitionSplitSuggestionMixin
-from .partition_table_alter_suggestion import SnowflakePartitionTableAlterSuggestionMixin
 from .partition_table_drop_suggestion import SnowflakePartitionTableDropSuggestionMixin
 from .specific_column_type_suggestion import SnowflakeSpecificColumnTypeSuggestionMixin
 from .specific_data_adapter_suggestion import SnowflakeSpecificDataAdapterSuggestionMixin
@@ -59,8 +63,10 @@ __all__ = [
     "SnowflakePartitionRetentionSuggestionMixin",
     "SnowflakePartitionSchemeChangeSuggestionMixin",
     "SnowflakePartitionSplitSuggestionMixin",
-    "SnowflakePartitionTableAlterSuggestionMixin",
+    "SnowflakePartitionRemovePartitioningSuggestionMixin",
     "SnowflakePartitionTableDropSuggestionMixin",
+    "SnowflakeCreateTableSuggestionMixin",
+    "SnowflakeDropTableSuggestionMixin",
     "SnowflakeSpecificColumnTypeSuggestionMixin",
     "SnowflakeSpecificDataAdapterSuggestionMixin",
     "SnowflakeSpecificDataTypeSuggestionMixin",

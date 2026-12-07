@@ -1,45 +1,33 @@
 # src/rhosocial/activerecord/backend/impl/snowflake/suggestion/partition_table_drop_suggestion.py
-"""Snowflake's partition table_drop suggestion.
+"""Snowflake's whole-partitioned-table drop suggestion.
 
-Snowflake has no declarative (RANGE/LIST/HASH) table partitioning: standard
-tables are micro-partitioned automatically. Data layout is controlled through
-``CLUSTER BY`` clustering keys, which is a separate feature, not partitioning.
-There is therefore no mechanism to drop the whole partitioned table; the explicit "unsupported" state
-(``False``) is returned — not silence — so a caller can report it as
-unavailable rather than guessing. Unconditional, consults no probe.
+Every Snowflake table is micro-partitioned by the engine, so there is no
+table-level partition scheme to remove; dropping the table itself is ordinary
+DDL. The answer is this backend's DROP TABLE suggestion adapted to the
+partition operation value.
 """
 
+from __future__ import annotations
+
 from ....suggestion import (
-    PartitionFallback,
-    PartitionProperty,
-    PartitionRequest,
+    PartitionOperation,
     PartitionTableDropSuggestion,
-    partition_property_reports,
+    SuggestionAnswerStatus,
 )
+
+__all__ = ["SnowflakePartitionTableDropSuggestionMixin"]
 
 
 class SnowflakePartitionTableDropSuggestionMixin:
-    """Answer Snowflake's lack of declarative partitioning explicitly."""
+    """Adapt this backend's DROP TABLE answer to the partition operation value."""
 
-    def suggest_partition_table_drop(
-        self, request: PartitionRequest
-    ) -> PartitionTableDropSuggestion:
+    def suggest_partition_table_drop(self, request) -> PartitionTableDropSuggestion:
+        answer = self.suggest_drop_table(request)
+        refused = answer.status is SuggestionAnswerStatus.REFUSED
         return PartitionTableDropSuggestion(
-            False,
-            alternatives=(PartitionFallback.TABLE_DROP,),
-            reason=(
-                "Snowflake tables are micro-partitioned by the engine and have no "
-                "table-level partition scheme whose removal this suggestion could "
-                "describe; the table itself can be dropped with ordinary DDL."
-            ),
-            property_reports=partition_property_reports(
-                request.requested,
-                (),
-                {
-                    PartitionProperty.STRATEGY: "no RANGE/LIST/HASH scheme exists to drop",
-                    PartitionProperty.TABLE: (
-                        "the engine micro-partitions every table; no partition DDL target exists"
-                    ),
-                },
-            ),
+            status=answer.status,
+            state=answer.state,
+            operations=answer.statements,
+            alternatives=(PartitionOperation.TABLE_DROP,) if refused else (),
+            property_reports=answer.property_reports,
         )

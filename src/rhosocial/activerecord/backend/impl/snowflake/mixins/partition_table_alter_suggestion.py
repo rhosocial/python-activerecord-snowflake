@@ -1,10 +1,22 @@
 # src/rhosocial/activerecord/backend/impl/snowflake/mixins/partition_table_alter_suggestion.py
-"""Compatibility import path for :mod:`..suggestion.partition_table_alter_suggestion`.
+"""Compatibility re-export: the answer lives in ``suggestion``.
 
-The answer moved into the fixed suggestion namespace; this module keeps the old
-import path working and declares **no method** of its own.
+The remove-partitioning mixin moved to
+``suggestion/partition_remove_partitioning_suggestion.py`` so the
+implementations sit in the fixed suggestion namespace. This module declares no
+method of its own; it only keeps the old import path working.
 """
 
-from ..suggestion.partition_table_alter_suggestion import SnowflakePartitionTableAlterSuggestionMixin
+from ..suggestion.partition_remove_partitioning_suggestion import (
+    SnowflakePartitionRemovePartitioningSuggestionMixin,
+)
 
-__all__ = ["SnowflakePartitionTableAlterSuggestionMixin"]
+#: The historical name of the same class; the operation it answers was renamed.
+SnowflakePartitionTableAlterSuggestionMixin = (
+    SnowflakePartitionRemovePartitioningSuggestionMixin
+)
+
+__all__ = [
+    "SnowflakePartitionRemovePartitioningSuggestionMixin",
+    "SnowflakePartitionTableAlterSuggestionMixin",
+]

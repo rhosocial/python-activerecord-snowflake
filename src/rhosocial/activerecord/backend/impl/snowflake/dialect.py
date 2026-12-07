@@ -130,16 +130,18 @@ from .suggestion import (
     SnowflakeBatchLimitsSuggestionMixin,
     SnowflakeColumnReorderSuggestionMixin,
     SnowflakeCreateTableLayoutSuggestionMixin,
+    SnowflakeCreateTableSuggestionMixin,
     SnowflakeDMLReturningSuggestionMixin,
+    SnowflakeDropTableSuggestionMixin,
     SnowflakeGeneratedKeySuggestionMixin,
     SnowflakePartitionAddSuggestionMixin,
     SnowflakePartitionBuildSuggestionMixin,
     SnowflakePartitionDropSuggestionMixin,
     SnowflakePartitionMergeSuggestionMixin,
+    SnowflakePartitionRemovePartitioningSuggestionMixin,
     SnowflakePartitionRetentionSuggestionMixin,
     SnowflakePartitionSchemeChangeSuggestionMixin,
     SnowflakePartitionSplitSuggestionMixin,
-    SnowflakePartitionTableAlterSuggestionMixin,
     SnowflakePartitionTableDropSuggestionMixin,
     SnowflakeStringConcatenationSuggestionMixin,
     SnowflakeTableConstraintChangeSuggestionMixin,
@@ -169,16 +171,19 @@ class SnowflakeDialect(
     SnowflakeTableConstraintChangeSuggestionMixin,
     SnowflakeTableIndexChangeSuggestionMixin,
     SnowflakePartitionSchemeChangeSuggestionMixin,
-    # Snowflake has no declarative partitioning; these answer the eight
-    # partition suggestion protocols with an explicit "unsupported" state.
+    # Snowflake has no declarative partitioning; these answer the partition
+    # suggestion protocols with an explicit refusal (or, for the whole-table
+    # drop, the ordinary DROP TABLE answer).
     SnowflakePartitionBuildSuggestionMixin,
     SnowflakePartitionAddSuggestionMixin,
     SnowflakePartitionDropSuggestionMixin,
     SnowflakePartitionRetentionSuggestionMixin,
     SnowflakePartitionTableDropSuggestionMixin,
-    SnowflakePartitionTableAlterSuggestionMixin,
+    SnowflakePartitionRemovePartitioningSuggestionMixin,
     SnowflakePartitionSplitSuggestionMixin,
     SnowflakePartitionMergeSuggestionMixin,
+    SnowflakeCreateTableSuggestionMixin,
+    SnowflakeDropTableSuggestionMixin,
     # Core's concatenation formatter asks the dialect for its spelling; this
     # answer must precede core's ExpressionMixin (below).
     SnowflakeStringConcatenationSuggestionMixin,
