@@ -362,6 +362,11 @@ SNOWFLAKE_NOT_IMPLEMENTED = [
     # recorded decision rather than a gap; move it to the implemented list
     # when the mixin lands.
     dialect_protocols.UUIDSupport,
+    # Snowflake's partition mixin answers the probes it has, but there is no
+    # exchange-validation pair and no subpartitioning, so neither maintenance
+    # protocol is fully implemented.
+    dialect_protocols.PartitionMaintenanceSupport,
+    dialect_protocols.SubpartitionMaintenanceSupport,
     # --- Intentional non-support ---
     # Snowflake has no SQL/PGQ property-graph tables.
     dialect_protocols.GraphTableSupport,
