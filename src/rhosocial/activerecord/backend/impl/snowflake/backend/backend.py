@@ -6,9 +6,10 @@ handling connections, queries, transactions, and type adaptations tailored for S
 specific behaviors and SQL dialect.
 """
 import logging
+import threading
 from typing import Tuple
 
-from rhosocial.activerecord.backend.base import StorageBackend
+from rhosocial.activerecord.backend.base import StorageBackend, ensure_reconnect_allowed
 from rhosocial.activerecord.backend.errors import (
     ConnectionError,
 )
@@ -88,6 +89,9 @@ class SnowflakeBackend(
 
         super().__init__(**kwargs)
         self._version = version
+        # Serialises connect/disconnect/reconnect/ping. Re-entrant because
+        # ping() holds it while _reconnect() re-enters through connect().
+        self._connection_lock = threading.RLock()
         self._dialect_cache = None
         self._register_snowflake_adapters()
 
@@ -112,43 +116,78 @@ class SnowflakeBackend(
 
     def connect(self) -> None:
         """Establish a connection to the Snowflake database."""
-        try:
-            import snowflake.connector
-            config = self.config
-            conn_params = {
-                'user': config.username,
-                'password': config.password,
-                'account': config.account,
-                'database': config.database,
-            }
-            if config.warehouse:
-                conn_params['warehouse'] = config.warehouse
-            schema = config.schema or config.schema_name
-            if schema:
-                conn_params['schema'] = schema
-            if config.role:
-                conn_params['role'] = config.role
-            if config.authenticator:
-                conn_params['authenticator'] = config.authenticator
-            if config.session_parameters:
-                conn_params['session_parameters'] = config.session_parameters
+        with self._connection_lock:
+            # Two threads that both saw "no connection" must not each open
+            # one: the second would overwrite the first and leak it.
+            if self._connection is not None:
+                self._connected = True
+                return
+            try:
+                import snowflake.connector
+                config = self.config
+                conn_params = {
+                    'user': config.username,
+                    'password': config.password,
+                    'account': config.account,
+                    'database': config.database,
+                }
+                if config.warehouse:
+                    conn_params['warehouse'] = config.warehouse
+                schema = config.schema or config.schema_name
+                if schema:
+                    conn_params['schema'] = schema
+                if config.role:
+                    conn_params['role'] = config.role
+                if config.authenticator:
+                    conn_params['authenticator'] = config.authenticator
+                if config.session_parameters:
+                    conn_params['session_parameters'] = config.session_parameters
 
-            self._connection = snowflake.connector.connect(**conn_params)
-            self._connected = True
-            self.log(logging.INFO, "Connected to Snowflake")
-        except Exception as e:
-            raise ConnectionError(f"Failed to connect to Snowflake: {e}") from e
+                self._connection = snowflake.connector.connect(**conn_params)
+                self._connected = True
+                self.log(logging.INFO, "Connected to Snowflake")
+            except Exception as e:
+                raise ConnectionError(f"Failed to connect to Snowflake: {e}") from e
 
     def disconnect(self) -> None:
-        """Close the connection to the Snowflake database."""
-        if self._connection:
+        """Close the connection to the Snowflake database.
+
+        An active transaction is rolled back first. Whatever happens to that
+        rollback (it typically fails when the session already died), the
+        connection and the transaction manager are cleared in ``finally``:
+        keeping a dead connection around would let the next statement silently
+        run outside the caller's transaction.
+        """
+        with self._connection_lock:
+            connection = self._connection
+            manager = self._transaction_manager
+            if connection is None:
+                self._connection = None
+                self._cursor = None
+                self._transaction_manager = None
+                self._connected = False
+                self.log(logging.DEBUG, "Disconnect called on already closed connection")
+                return
+
+            self.log(logging.INFO, "Disconnecting from Snowflake")
             try:
-                self._connection.close()
-                self.log(logging.INFO, "Disconnected from Snowflake")
+                if manager is not None and manager.is_active:
+                    self.log(logging.WARNING, "Active transaction detected during disconnect, rolling back")
+                    try:
+                        manager.rollback()
+                    except Exception as exc:  # noqa: BLE001 - the close must still run
+                        self.log(
+                            logging.WARNING,
+                            f"Rollback during disconnect failed; the transaction outcome is "
+                            f"unknown and the manager is discarded: {exc}",
+                        )
+                connection.close()
             except Exception as e:
                 self.log(logging.WARNING, f"Error disconnecting from Snowflake: {e}")
             finally:
                 self._connection = None
+                self._cursor = None
+                self._transaction_manager = None
                 self._connected = False
 
     def ping(self, reconnect: bool = True) -> bool:
@@ -159,26 +198,67 @@ class SnowflakeBackend(
 
         Returns:
             True if the connection is alive, False otherwise.
+
+        Raises:
+            ConnectionLostError: If a reconnect is needed while a transaction
+                is active. The transaction owns the connection; replacing it
+                would split the caller's work across two sessions.
         """
-        if self._connection is None:
-            if reconnect:
-                self.connect()
-                return True
-            return False
-        try:
-            cursor = self._connection.cursor()
-            cursor.execute(_PING_SQL)
-            cursor.close()
-            return True
-        except Exception:
-            if reconnect:
+        with self._connection_lock:
+            if self._connection is None:
+                if not reconnect:
+                    return False
+                ensure_reconnect_allowed(self, "ping")
                 try:
-                    self.disconnect()
                     self.connect()
                     return True
-                except Exception:
+                except ConnectionError as e:
+                    self.log(logging.WARNING, f"Reconnection failed during ping: {e}")
                     return False
-            return False
+            try:
+                cursor = self._connection.cursor()
+                try:
+                    cursor.execute(_PING_SQL)
+                finally:
+                    cursor.close()
+                return True
+            except Exception as e:
+                self.log(logging.WARNING, f"Snowflake connection ping failed: {e}")
+                if not reconnect:
+                    return False
+                # Raises ConnectionLostError instead of returning False when a
+                # transaction owns the connection.
+                if self._reconnect():
+                    return True
+                self.log(logging.WARNING, "Failed to reconnect")
+                return False
+
+    def _reconnect(self) -> bool:
+        """Attempt to reconnect to Snowflake.
+
+        Returns:
+            True if reconnection was successful, False otherwise.
+
+        Raises:
+            ConnectionLostError: If a transaction owns the connection; the
+                caller must roll it back or abort it first.
+        """
+        stale = self._connection
+        with self._connection_lock:
+            # Another thread may have replaced the connection while this one
+            # waited for the lock; reconnecting again would kill a healthy one.
+            if self._connection is not None and self._connection is not stale:
+                return True
+            ensure_reconnect_allowed(self, "reconnect")
+            try:
+                self.log(logging.INFO, "Attempting to reconnect...")
+                self.disconnect()
+                self.connect()
+                self.log(logging.INFO, "Reconnection successful")
+                return True
+            except Exception as exc:
+                self.log(logging.WARNING, f"Reconnection failed: {exc}")
+                return False
 
     def _handle_error(self, error: Exception) -> None:
         """Handle and classify a Snowflake error.

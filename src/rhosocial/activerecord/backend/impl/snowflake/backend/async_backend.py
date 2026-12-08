@@ -34,7 +34,7 @@ import logging
 from concurrent.futures import Executor
 from typing import Optional, Tuple
 
-from rhosocial.activerecord.backend.base import AsyncStorageBackend
+from rhosocial.activerecord.backend.base import AsyncStorageBackend, ensure_reconnect_allowed
 from rhosocial.activerecord.backend.errors import (
     ConnectionError,
 )
@@ -122,6 +122,10 @@ class AsyncSnowflakeBackend(
 
         super().__init__(**kwargs)
         self._version = version
+        # Serialises connect/disconnect/reconnect/ping across tasks. Created
+        # lazily: on Python 3.9 an asyncio.Lock() binds to the thread's current
+        # event loop, and a backend may be constructed before one exists.
+        self._connection_lock: Optional[asyncio.Lock] = None
         self._dialect_cache = None
         self._register_snowflake_adapters()
 
@@ -141,8 +145,22 @@ class AsyncSnowflakeBackend(
             self._transaction_manager = AsyncSnowflakeTransactionManager(self, self.logger)
         return self._transaction_manager
 
+    def _lock(self) -> asyncio.Lock:
+        """The connection lock, created inside the running loop."""
+        if self._connection_lock is None:
+            self._connection_lock = asyncio.Lock()
+        return self._connection_lock
+
     async def connect(self) -> None:
         """Establish a connection to the Snowflake database."""
+        async with self._lock():
+            await self._connect_locked()
+
+    async def _connect_locked(self) -> None:
+        """Open the connection; the caller holds ``_connection_lock``."""
+        if self._connection is not None:
+            self._connected = True
+            return
         try:
             import snowflake.connector
             config = self.config
@@ -175,39 +193,109 @@ class AsyncSnowflakeBackend(
 
     async def disconnect(self) -> None:
         """Close the connection to the Snowflake database."""
-        if self._connection:
-            try:
-                loop = asyncio.get_event_loop()
-                await loop.run_in_executor(self._executor, self._connection.close)
-                self.log(logging.INFO, "Disconnected from Snowflake (async)")
-            except Exception as e:
-                self.log(logging.WARNING, f"Error disconnecting from Snowflake: {e}")
-            finally:
-                self._connection = None
-                self._connected = False
+        async with self._lock():
+            await self._disconnect_locked()
+
+    async def _disconnect_locked(self) -> None:
+        """Close the connection; the caller holds ``_connection_lock``.
+
+        An active transaction is rolled back first. The connection and the
+        transaction manager are cleared in ``finally`` even when that rollback
+        fails (the usual case when the session already died): keeping a dead
+        connection installed would let the next statement run outside the
+        caller's transaction.
+        """
+        connection = self._connection
+        manager = self._transaction_manager
+        if connection is None:
+            self._connection = None
+            self._cursor = None
+            self._transaction_manager = None
+            self._connected = False
+            self.log(logging.DEBUG, "Disconnect called on already closed connection")
+            return
+
+        self.log(logging.INFO, "Disconnecting from Snowflake (async)")
+        try:
+            if manager is not None and manager.is_active:
+                self.log(logging.WARNING, "Active transaction detected during disconnect, rolling back")
+                try:
+                    await manager.rollback()
+                except Exception as exc:  # noqa: BLE001 - the close must still run
+                    self.log(
+                        logging.WARNING,
+                        f"Rollback during disconnect failed; the transaction outcome is "
+                        f"unknown and the manager is discarded: {exc}",
+                    )
+            loop = asyncio.get_event_loop()
+            await loop.run_in_executor(self._executor, connection.close)
+        except Exception as e:
+            self.log(logging.WARNING, f"Error disconnecting from Snowflake: {e}")
+        finally:
+            self._connection = None
+            self._cursor = None
+            self._transaction_manager = None
+            self._connected = False
 
     async def ping(self, reconnect: bool = True) -> bool:
-        """Check if the connection is alive."""
+        """Check if the connection is alive.
+
+        Raises:
+            ConnectionLostError: If a reconnect is needed while a transaction
+                is active. The transaction owns the connection; replacing it
+                would split the caller's work across two sessions.
+        """
         if self._connection is None:
-            if reconnect:
+            if not reconnect:
+                return False
+            ensure_reconnect_allowed(self, "ping")
+            try:
                 await self.connect()
                 return True
-            return False
+            except ConnectionError as e:
+                self.log(logging.WARNING, f"Reconnection failed during ping: {e}")
+                return False
         try:
             loop = asyncio.get_event_loop()
             cursor = await loop.run_in_executor(self._executor, self._connection.cursor)
-            await loop.run_in_executor(self._executor, cursor.execute, "SELECT 1")
-            cursor.close()
+            try:
+                await loop.run_in_executor(self._executor, cursor.execute, "SELECT 1")
+            finally:
+                cursor.close()
             return True
-        except Exception:
-            if reconnect:
-                try:
-                    await self.disconnect()
-                    await self.connect()
-                    return True
-                except Exception:
-                    return False
+        except Exception as e:
+            self.log(logging.WARNING, f"Snowflake connection ping failed: {e}")
+            if not reconnect:
+                return False
+            # Raises ConnectionLostError instead of returning False when a
+            # transaction owns the connection.
+            if await self._reconnect():
+                return True
+            self.log(logging.WARNING, "Failed to reconnect")
             return False
+
+    async def _reconnect(self) -> bool:
+        """Attempt to reconnect to Snowflake.
+
+        Raises:
+            ConnectionLostError: If a transaction owns the connection.
+        """
+        stale = self._connection
+        async with self._lock():
+            # Another task may have replaced the connection while this one
+            # waited for the lock; reconnecting again would kill a healthy one.
+            if self._connection is not None and self._connection is not stale:
+                return True
+            ensure_reconnect_allowed(self, "reconnect")
+            try:
+                self.log(logging.INFO, "Attempting to reconnect...")
+                await self._disconnect_locked()
+                await self._connect_locked()
+                self.log(logging.INFO, "Reconnection successful")
+                return True
+            except Exception as exc:
+                self.log(logging.WARNING, f"Reconnection failed: {exc}")
+                return False
 
     async def _handle_error(self, error: Exception) -> None:
         """Handle and classify a Snowflake error asynchronously.
