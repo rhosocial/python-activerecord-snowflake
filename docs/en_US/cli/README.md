@@ -193,6 +193,32 @@ Discovers and describes connection definitions without opening one. Sensitive
 fields are masked. These names are what `--named-connection` consumes, with
 `--conn-param KEY=VALUE` overriding individual fields.
 
+## Table lifecycle suggestions
+
+The shared `partition` CLI group (`status`, `list`, `plan`, `apply`) is registered only by
+backends that supply an adapter for it; this backend's CLI does not, so `partition` is not
+one of the subcommands above. The CREATE / DROP TABLE plans are reached from Python:
+
+```python
+from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.suggestion import DropTableRequest
+
+answer = dialect.suggest_drop_table(DropTableRequest(table=Table(dialect, "events")))
+```
+
+On backends with the group, the equivalent commands are `partition plan --table T --op
+build` (CREATE-time partitioning), `partition apply --table T --op build --yes`,
+`partition plan --table T --op table_drop` and `partition apply --table T --op table_drop
+--yes`, plus `partition status` for the capability matrix. Their exit codes are 0 for a
+valued answer, 1 for a refusal, 2 for no action, 3 for a structurally absent operation, 4
+for a usage error and 5 for an execution failure.
+
+The runnable walkthrough is
+`src/rhosocial/activerecord/backend/impl/snowflake/examples/partition_maintenance_regression.py`;
+`partition_cli_regression.ps1` prints the commands above with this backend's
+structural-absence annotation and the documented exit codes. The plan fields are
+documented in [CREATE TABLE / DROP TABLE suggestion plans](../features/table_lifecycle.md).
+
 ## See also
 
 - **[Inspecting dialect support](../cli.md)** — the capability surface, `-vv`

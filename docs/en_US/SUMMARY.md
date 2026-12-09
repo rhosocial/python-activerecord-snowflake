@@ -18,6 +18,7 @@
 * [VARIANT & ARRAY](features/semi_structured.md)
 * [Time travel](features/time_travel.md)
 * [MERGE & upsert](features/merge.md)
+* [CREATE TABLE / DROP TABLE suggestion plans](features/table_lifecycle.md)
 
 ## Querying
 
