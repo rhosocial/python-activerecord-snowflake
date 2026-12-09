@@ -82,6 +82,13 @@ from rhosocial.activerecord.backend.dialect.protocols import (
     ReturningInsertSupport,
     ReturningOptionsSupport,
     ReturningSupport,
+    PartitionSelectionSupport,
+    PartitionSelectionOptionsSupport,
+    PartitionSelectionSelectSupport,
+    PartitionSelectionInsertSupport,
+    PartitionSelectionUpdateSupport,
+    PartitionSelectionDeleteSupport,
+    PartitionSelectionMergeSupport,
     ReturningUpdateSupport,
     SequenceObjectSupport,
     SetOperationSupport,
@@ -201,6 +208,13 @@ SNOWFLAKE_PROTOCOLS = [
     ReturningUpdateSupport,
     ReturningDeleteSupport,
     ReturningSupport,
+    PartitionSelectionSupport,
+    PartitionSelectionOptionsSupport,
+    PartitionSelectionSelectSupport,
+    PartitionSelectionInsertSupport,
+    PartitionSelectionUpdateSupport,
+    PartitionSelectionDeleteSupport,
+    PartitionSelectionMergeSupport,
     SetOperationSupport,
     TransactionControlSupport,
     TruncateSupport,
@@ -555,6 +569,7 @@ class TestProtocolNonOverlap:
     #: nothing to the overlap comparison.
     MEMBERLESS_AGGREGATES = {
         "ReturningSupport",
+        "PartitionSelectionSupport",
     }
 
     def test_no_overlap_between_snowflake_protocols(self):
