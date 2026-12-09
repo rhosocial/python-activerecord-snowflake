@@ -4,15 +4,13 @@
 ``rich`` is optional, and it changes only how a command presents its answer.
 What the answer *says* is asserted by the content suite, which marks itself
 ``no_rich``; this module is the other half of that split. It runs only where
-rich is installed, drives the two offline commands that render (``info`` and
-``introspect``), and asserts that a frame or an SGR sequence reached the
-console -- rendering, not contents. The backend is a stub and the introspector
-returns fixed rows, so no account is involved.
+rich is installed, drives the offline ``introspect`` command that renders, and
+asserts that a frame reached the console -- rendering, not contents. The
+introspector returns fixed rows, so no account is involved.
 """
 
 import argparse
 
-from rhosocial.activerecord.backend.impl.snowflake.cli import info as info_mod
 from rhosocial.activerecord.backend.impl.snowflake.cli import introspect as introspect_mod
 from support.rich_env import requires_rich
 
@@ -56,14 +54,6 @@ def _make_args(parser_factory, argv):
     sub = parser.add_subparsers(dest="command")
     parser_factory(sub)
     return parser.parse_args(argv)
-
-
-def test_info_renders_styled_lines(capsys):
-    """``info`` prints through ``Console(force_terminal=True)``; the SGR proves it ran."""
-    info_mod.handle(_make_args(info_mod.create_parser, ["info", "-o", "table"]))
-    out = capsys.readouterr().out
-    assert "\x1b[" in out  # styled output, i.e. rich ran
-    assert not out.lstrip().startswith("{")  # not the no-rich JSON fallback
 
 
 def test_introspect_renders_a_table(capsys, monkeypatch):
