@@ -62,7 +62,6 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     SetOperationMixin,
     TableMixin,
     TransactionControlMixin,
-    TransactionalDDLMixin,
     TruncateMixin,
     UpsertMixin,
     ViewMixin,
@@ -332,7 +331,6 @@ class SnowflakeDialect(
     # default probes. It must come *after* SnowflakeTransactionMixin so the
     # backend's own supports_* answers win instead of being dead code.
     TransactionControlMixin,
-    TransactionalDDLMixin,
     SnowflakeTimeTravelMixin,
     SnowflakeVariantMixin,
     SnowflakeCloneMixin,
