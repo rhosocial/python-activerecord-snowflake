@@ -37,9 +37,7 @@ __all__ = ["SnowflakeGeneratedKeySuggestionMixin"]
 class SnowflakeGeneratedKeySuggestionMixin:
     """Snowflake's answer for a requested generated-key declaration."""
 
-    def suggest_generated_key(
-        self, request: GeneratedKeyRequest
-    ) -> GeneratedKeySuggestion:
+    def suggest_generated_key(self, request: GeneratedKeyRequest) -> GeneratedKeySuggestion:
         """Answer with IDENTITY, a sequence recipe, or the alternatives."""
         preference = request.preference
 
@@ -122,11 +120,7 @@ class SnowflakeGeneratedKeySuggestionMixin:
 
     def _sequence_available(self) -> bool:
         """Whether a sequence object can be created on this dialect."""
-        return (
-            hasattr(self, "supports_sequence")
-            and self.supports_sequence()
-            and getattr(self, "supports_create_sequence", lambda: False)()
-        )
+        return self.supports_sequence() and self.supports_create_sequence()
 
     def _alternatives(self) -> tuple:
         """The mechanisms this dialect does offer, in preference order."""
