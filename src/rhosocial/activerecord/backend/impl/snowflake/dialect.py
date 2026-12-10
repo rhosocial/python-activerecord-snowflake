@@ -62,6 +62,7 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     SetOperationMixin,
     TableMixin,
     TransactionControlMixin,
+    TransactionalDDLMixin,
     TruncateMixin,
     UpsertMixin,
     ViewMixin,
@@ -331,6 +332,7 @@ class SnowflakeDialect(
     # default probes. It must come *after* SnowflakeTransactionMixin so the
     # backend's own supports_* answers win instead of being dead code.
     TransactionControlMixin,
+    TransactionalDDLMixin,
     SnowflakeTimeTravelMixin,
     SnowflakeVariantMixin,
     SnowflakeCloneMixin,
@@ -391,10 +393,6 @@ class SnowflakeDialect(
         Snowflake uses pyformat style (%s) with snowflake-connector-python.
         """
         return "%s"
-
-    def supports_transactional_ddl(self) -> bool:
-        """Snowflake commits each DDL statement on its own."""
-        return False
 
     def supports_dynamic_identifier(self) -> bool:
         """Snowflake supports IDENTIFIER() dynamic binding."""
