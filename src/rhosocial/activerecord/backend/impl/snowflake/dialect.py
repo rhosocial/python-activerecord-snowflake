@@ -131,6 +131,7 @@ from .suggestion import (
     SnowflakeColumnReorderSuggestionMixin,
     SnowflakeCreateTableLayoutSuggestionMixin,
     SnowflakeCreateTableSuggestionMixin,
+    SnowflakeAlterTableSuggestionMixin,
     SnowflakeDMLReturningSuggestionMixin,
     SnowflakeDropTableSuggestionMixin,
     SnowflakeGeneratedKeySuggestionMixin,
@@ -183,6 +184,7 @@ class SnowflakeDialect(
     SnowflakePartitionSplitSuggestionMixin,
     SnowflakePartitionMergeSuggestionMixin,
     SnowflakeCreateTableSuggestionMixin,
+    SnowflakeAlterTableSuggestionMixin,
     SnowflakeDropTableSuggestionMixin,
     # Core's concatenation formatter asks the dialect for its spelling; this
     # answer must precede core's ExpressionMixin (below).
@@ -389,6 +391,10 @@ class SnowflakeDialect(
         Snowflake uses pyformat style (%s) with snowflake-connector-python.
         """
         return "%s"
+
+    def supports_transactional_ddl(self) -> bool:
+        """Snowflake commits each DDL statement on its own."""
+        return False
 
     def supports_dynamic_identifier(self) -> bool:
         """Snowflake supports IDENTIFIER() dynamic binding."""

@@ -17,6 +17,7 @@ from .column_reorder_suggestion import SnowflakeColumnReorderSuggestionMixin
 from .column_type_suggestion import SnowflakeColumnTypeSuggestionMixin
 from .create_table_layout_suggestion import SnowflakeCreateTableLayoutSuggestionMixin
 from .create_table_suggestion import SnowflakeCreateTableSuggestionMixin
+from .alter_table_suggestion import SnowflakeAlterTableSuggestionMixin
 from .data_adapter_suggestion import SnowflakeDataAdapterSuggestionMixin
 from .data_type_suggestion import SnowflakeDataTypeSuggestionMixin
 from .dml_returning_suggestion import SnowflakeDMLReturningSuggestionMixin
@@ -66,6 +67,7 @@ __all__ = [
     "SnowflakePartitionRemovePartitioningSuggestionMixin",
     "SnowflakePartitionTableDropSuggestionMixin",
     "SnowflakeCreateTableSuggestionMixin",
+    "SnowflakeAlterTableSuggestionMixin",
     "SnowflakeDropTableSuggestionMixin",
     "SnowflakeSpecificColumnTypeSuggestionMixin",
     "SnowflakeSpecificDataAdapterSuggestionMixin",
