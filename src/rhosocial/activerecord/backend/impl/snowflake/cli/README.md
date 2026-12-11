@@ -14,12 +14,13 @@ python -m rhosocial.activerecord.backend.impl.snowflake introspect <TYPE> [NAME]
 
 ## Subcommands
 
-The Snowflake backend CLI registers nine subcommands:
+The Snowflake backend CLI registers ten subcommands:
 
 | Command | Purpose |
 | :--- | :--- |
 | `info` | The dialect's capability surface and protocol matrix; no connection needed. |
 | `query` | Execute one SQL statement through the sync or async backend. |
+| `explain` | Explain one SQL statement or named query with the dialect's EXPLAIN grammar. |
 | `introspect` | Ask a live account what its catalogue holds (this README). |
 | `status` | Read the account's status: parameters, warehouses, storage, databases. |
 | `named-expression` | Execute a named expression callable, with `--dialect-version` probing. |

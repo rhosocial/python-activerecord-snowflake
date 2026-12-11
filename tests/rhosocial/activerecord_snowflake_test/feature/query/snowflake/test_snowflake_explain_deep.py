@@ -74,14 +74,21 @@ class TestSnowflakeExplainCapabilities:
         """Snowflake's EXPLAIN grammar has no ANALYZE keyword."""
         assert dialect.supports_explain_analyze() is False
 
-    @pytest.mark.parametrize("fmt", list(ExplainFormat))
-    def test_structured_formats_are_not_advertised(self, dialect, fmt):
-        """No ExplainFormat value is advertised.
+    def test_text_and_json_formats_are_advertised(self, dialect):
+        """Snowflake spells its output with ``USING TEXT`` / ``USING JSON``."""
+        assert dialect.supports_explain_format_text() is True
+        assert dialect.supports_explain_format_json() is True
 
-        Snowflake spells its output formats ``USING TEXT`` / ``USING JSON``;
-        the shared formatter would emit ``FORMAT <NAME>``, so no enum member,
-        including ``TABULAR``, maps to a renderable Snowflake option.
-        """
+    @pytest.mark.parametrize(
+        "fmt",
+        [
+            ExplainFormat.XML,
+            ExplainFormat.YAML,
+            ExplainFormat.TREE,
+            ExplainFormat.TRADITIONAL,
+        ],
+    )
+    def test_other_formats_are_not_advertised(self, dialect, fmt):
         assert getattr(dialect, FORMAT_SWITCHES[fmt])() is False
 
     @pytest.mark.parametrize(
@@ -102,7 +109,7 @@ class TestSnowflakeExplainCapabilities:
 
 @pytest.mark.unit
 class TestSnowflakeExplainRendering:
-    """Construction-level rendering by the inherited generic ExplainMixin."""
+    """Construction-level rendering by the Snowflake formatter."""
 
     def test_basic_explain_renders_prefix(self, dialect):
         """A bare EXPLAIN wraps the statement with no option clauses."""
@@ -144,12 +151,34 @@ class TestSnowflakeExplainRendering:
         with pytest.raises(UnsupportedFeatureError):
             ExplainStatement(dialect, _select(dialect), ExplainOptions(analyze=True)).to_sql()
 
-    def test_every_requested_format_is_refused(self, dialect):
-        """A requested ``FORMAT`` is invalid Snowflake syntax, so it is refused."""
-        for fmt in ExplainFormat:
-            options = ExplainOptions(format=fmt)
-            with pytest.raises(UnsupportedFeatureError):
-                ExplainStatement(dialect, _select(dialect), options).to_sql()
+    def test_text_format_renders_the_default_plan(self, dialect):
+        """``TEXT`` names the default output and adds no clause."""
+        sql, _ = ExplainStatement(
+            dialect, _select(dialect), ExplainOptions(format=ExplainFormat.TEXT)
+        ).to_sql()
+        assert sql == 'EXPLAIN SELECT "id" FROM "users"'
+
+    def test_json_format_uses_the_using_clause(self, dialect):
+        """JSON is Snowflake's ``EXPLAIN USING JSON``."""
+        sql, _ = ExplainStatement(
+            dialect, _select(dialect), ExplainOptions(format=ExplainFormat.JSON)
+        ).to_sql()
+        assert sql == 'EXPLAIN USING JSON SELECT "id" FROM "users"'
+
+    @pytest.mark.parametrize(
+        "fmt",
+        [
+            ExplainFormat.XML,
+            ExplainFormat.YAML,
+            ExplainFormat.TREE,
+            ExplainFormat.TRADITIONAL,
+        ],
+    )
+    def test_other_requested_formats_are_refused(self, dialect, fmt):
+        with pytest.raises(UnsupportedFeatureError):
+            ExplainStatement(
+                dialect, _select(dialect), ExplainOptions(format=fmt)
+            ).to_sql()
 
     def test_costs_off_is_refused(self, dialect):
         """``costs=False`` would render ``COSTS OFF``; Snowflake has no such option."""
@@ -181,15 +210,12 @@ class TestSnowflakeExplainRendering:
         with pytest.raises(UnsupportedFeatureError):
             ExplainStatement(dialect, _select(dialect), options).to_sql()
 
-    def test_timing_without_analyze_is_ignored(self, dialect):
-        """``timing`` only accompanies ``analyze``, which is itself refused.
-
-        Without ``analyze`` the generic formatter never emits ``TIMING``, so
-        the default-shaped SQL is still produced.
-        """
-        options = ExplainOptions(timing=True)
-        sql, _ = ExplainStatement(dialect, _select(dialect), options).to_sql()
-        assert sql == 'EXPLAIN SELECT "id" FROM "users"'
+    def test_timing_is_refused_not_ignored(self, dialect):
+        """Snowflake has no ``TIMING`` option, so asking for it is refused."""
+        with pytest.raises(UnsupportedFeatureError):
+            ExplainStatement(
+                dialect, _select(dialect), ExplainOptions(timing=True)
+            ).to_sql()
 
     def test_all_options_are_refused_at_the_first_clause(self, dialect):
         """The full PostgreSQL option set stops at ``ANALYZE``."""

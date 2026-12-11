@@ -62,12 +62,11 @@ class SnowflakeCapabilityMixin:
         return True
 
     # Snowflake's grammar is ``EXPLAIN [ USING { TABULAR | JSON | TEXT } ]
-    # <statement>``. Core's shared formatter spells the format as
-    # ``FORMAT <NAME>`` and appends PostgreSQL-style tails (ANALYZE, VERBOSE,
-    # COSTS, BUFFERS, TIMING, SETTINGS, WAL), none of which Snowflake accepts.
-    # This dialect leaves the shared formatter in place, so every one of those
-    # switches answers False: a caller that asks for such an option is refused
-    # by name instead of being handed SQL the server rejects.
+    # <statement>``. The shared formatter spells formats the PostgreSQL way
+    # (``FORMAT <NAME>``) and appends tails Snowflake does not accept, so this
+    # dialect supplies its own ``format_explain_statement`` below. The option
+    # switches answer False; the format switches answer for the ``USING``
+    # spellings that exist.
     #
     # https://docs.snowflake.com/en/sql-reference/sql/explain
     def supports_explain_analyze(self) -> bool:
@@ -99,12 +98,12 @@ class SnowflakeCapabilityMixin:
         return False
 
     def supports_explain_format_text(self) -> bool:
-        """Snowflake writes ``USING TEXT``, never ``FORMAT TEXT``."""
-        return False
+        """Snowflake writes ``USING TEXT``; text is also the default."""
+        return True
 
     def supports_explain_format_json(self) -> bool:
-        """Snowflake writes ``USING JSON``, never ``FORMAT JSON``."""
-        return False
+        """Snowflake writes ``USING JSON``."""
+        return True
 
     def supports_explain_format_xml(self) -> bool:
         """Snowflake has no XML explain format."""
@@ -121,6 +120,49 @@ class SnowflakeCapabilityMixin:
     def supports_explain_format_traditional(self) -> bool:
         """Snowflake has no TRADITIONAL explain format."""
         return False
+
+    def format_explain_statement(self, expr) -> tuple:
+        """Render ``EXPLAIN [USING TEXT|JSON] <statement>`` for Snowflake.
+
+        Text is the default and carries no ``USING`` clause. Every option
+        Snowflake's grammar lacks is refused by name rather than dropped.
+        """
+        from rhosocial.activerecord.backend.dialect.exceptions import (
+            UnsupportedFeatureError,
+        )
+        from rhosocial.activerecord.backend.expression.statements import (
+            ExplainFormat,
+            ExplainType,
+        )
+
+        statement_sql, statement_params = expr.statement.to_sql()
+        options = expr.options
+        if options is None:
+            return f"EXPLAIN {statement_sql}", statement_params
+
+        if options.type == ExplainType.ANALYZE or options.analyze:
+            raise UnsupportedFeatureError(self.name, "EXPLAIN ANALYZE")
+        if not options.costs:
+            raise UnsupportedFeatureError(self.name, "EXPLAIN COSTS")
+        if options.buffers:
+            raise UnsupportedFeatureError(self.name, "EXPLAIN BUFFERS")
+        if options.verbose:
+            raise UnsupportedFeatureError(self.name, "EXPLAIN VERBOSE")
+        if options.timing:
+            raise UnsupportedFeatureError(self.name, "EXPLAIN TIMING")
+        if options.settings:
+            raise UnsupportedFeatureError(self.name, "EXPLAIN SETTINGS")
+        if options.wal:
+            raise UnsupportedFeatureError(self.name, "EXPLAIN WAL")
+
+        fmt = options.format
+        if fmt is ExplainFormat.JSON:
+            return f"EXPLAIN USING JSON {statement_sql}", statement_params
+        if fmt is not None and fmt is not ExplainFormat.TEXT:
+            raise UnsupportedFeatureError(
+                self.name, f"EXPLAIN FORMAT {fmt.value}"
+            )
+        return f"EXPLAIN {statement_sql}", statement_params
 
     def supports_advanced_grouping(self) -> bool:
         """Snowflake supports GROUPING SETS, ROLLUP, CUBE."""
