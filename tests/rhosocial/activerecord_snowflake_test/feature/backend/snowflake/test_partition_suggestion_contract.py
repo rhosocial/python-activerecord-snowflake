@@ -26,7 +26,7 @@ from rhosocial.activerecord.backend.suggestion import (
     SuggestionAnswerStatus,
     SuggestionValueState,
 )
-from rhosocial.activerecord.base.derivation import partition_suggestion_outcome
+from rhosocial.activerecord.migration.manager import TableMigrationManager
 from rhosocial.activerecord.backend.suggestion.protocols import (
     CreateTableSuggestionSupport,
     DropTableSuggestionSupport,
@@ -200,7 +200,7 @@ def test_property_reports_cover_the_request_only(dialect, intent, method, protoc
 @pytest.mark.parametrize("intent,method,protocol", INTENTS, ids=[i[0] for i in INTENTS])
 def test_resolution_carries_the_backend_answer(dialect, intent, method, protocol):
     request = _request(intent, dialect)
-    resolution = partition_suggestion_outcome(dialect, request)
+    resolution = TableMigrationManager.partition_suggestion_outcome(dialect, request)
     expected = getattr(dialect, method)(request)
     assert resolution.implemented is True
     if intent == "table_drop":
@@ -216,6 +216,6 @@ def test_resolution_carries_the_backend_answer(dialect, intent, method, protocol
 
 def test_an_unimplemented_operation_is_structurally_absent(dialect):
     request = PartitionRequest.for_truncate(PartitionStrategy.RANGE)
-    resolution = partition_suggestion_outcome(dialect, request)
+    resolution = TableMigrationManager.partition_suggestion_outcome(dialect, request)
     assert resolution.implemented is False
     assert resolution.answer is None
