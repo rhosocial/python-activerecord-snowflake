@@ -127,6 +127,42 @@ class SnowflakeTableModifierMixin:
         params.extend(clause_params)
         return f"ALTER TABLE {table_sql}{clause_sql}", tuple(params)
 
+    def format_swap_table_statement(self, expr) -> Tuple[str, tuple]:
+        """Format ``ALTER TABLE <name> SWAP WITH <target_table_name>``.
+
+        Snowflake swaps the two table names in a single transaction.  The
+        statement carries two ``Table`` objects so both names keep their
+        namespace levels and quoting.
+
+        Args:
+            expr: SnowflakeSwapTableStatement carrying the two tables.
+
+        Returns:
+            Tuple of (SQL string, parameters tuple).
+
+        Raises:
+            TypeError: Either side is not a ``Table``.  Another object kind
+                would have had its own name rendered as the table's.
+        """
+        from rhosocial.activerecord.backend.expression.objects import Table
+
+        if not isinstance(expr.table, Table):
+            raise TypeError(
+                "SnowflakeSwapTableStatement.table must be a Table, "
+                f"got {type(expr.table).__name__}"
+            )
+        if not isinstance(expr.other_table, Table):
+            raise TypeError(
+                "SnowflakeSwapTableStatement.other_table must be a Table, "
+                f"got {type(expr.other_table).__name__}"
+            )
+        table_sql, table_params = expr.table.to_sql()
+        other_sql, other_params = expr.other_table.to_sql()
+        return (
+            f"ALTER TABLE {table_sql} SWAP WITH {other_sql}",
+            tuple(table_params) + tuple(other_params),
+        )
+
     def supports_transient_table(self) -> bool:
         """Snowflake supports TRANSIENT tables."""
         return True

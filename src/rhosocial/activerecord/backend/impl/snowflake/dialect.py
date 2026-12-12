@@ -147,6 +147,7 @@ from .suggestion import (
     SnowflakeStringConcatenationSuggestionMixin,
     SnowflakeTableConstraintChangeSuggestionMixin,
     SnowflakeTableIndexChangeSuggestionMixin,
+    SnowflakeTableReshapeSuggestionMixin,
 )
 
 
@@ -186,6 +187,9 @@ class SnowflakeDialect(
     SnowflakeCreateTableSuggestionMixin,
     SnowflakeAlterTableSuggestionMixin,
     SnowflakeDropTableSuggestionMixin,
+    # Reshape, swap and data copy: Snowflake rebuilds through a shadow table
+    # and publishes it with SWAP WITH (replace) or RENAME TO (new name).
+    SnowflakeTableReshapeSuggestionMixin,
     # Core's concatenation formatter asks the dialect for its spelling; this
     # answer must precede core's ExpressionMixin (below).
     SnowflakeStringConcatenationSuggestionMixin,

@@ -5,7 +5,8 @@ Public names are re-exported lazily (PEP 562): importing this package does not
 import any concrete submodule. Each name resolves to the module that declares
 it and is cached on first access.
 
-Modules: file_format, materialized_view, pipe, routine, stage, stream, task, type, undrop, warehouse_options, warehouse.
+Modules: file_format, materialized_view, pipe, routine, stage, stream, task,
+table_swap, type, undrop, warehouse_options, warehouse.
 """
 
 import importlib
@@ -49,6 +50,7 @@ _EXPORTS = {
     'SnowflakeScalarTypeDefinition': '.type',
     'SnowflakeSetTypeCommentAction': '.type',
     'SnowflakeStreamObjectType': '.stream',
+    'SnowflakeSwapTableStatement': '.table_swap',
     'SnowflakeTypeField': '.type',
     'SnowflakeUndropObjectType': '.undrop',
     'SnowflakeUndropStatement': '.undrop',

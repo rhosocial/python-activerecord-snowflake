@@ -26,6 +26,7 @@ from ..suggestion import (
     SnowflakeStringConcatenationSuggestionMixin,
     SnowflakeTableConstraintChangeSuggestionMixin,
     SnowflakeTableIndexChangeSuggestionMixin,
+    SnowflakeTableReshapeSuggestionMixin,
 )
 from .array import SnowflakeArrayMixin
 from .backend import SnowflakeBackendMixin
@@ -96,6 +97,7 @@ __all__ = [
     'SnowflakeColumnReorderSuggestionMixin',
     'SnowflakeTableConstraintChangeSuggestionMixin',
     'SnowflakeTableIndexChangeSuggestionMixin',
+    'SnowflakeTableReshapeSuggestionMixin',
     'SnowflakePartitionSchemeChangeSuggestionMixin',
     "SnowflakeArrayMixin",
     "SnowflakeBackendMixin",
