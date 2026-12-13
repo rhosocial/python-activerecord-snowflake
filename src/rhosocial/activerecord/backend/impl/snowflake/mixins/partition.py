@@ -22,17 +22,24 @@ from typing import Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.dialect.mixins.partition import PartitionMixin
+from rhosocial.activerecord.backend.dialect.mixins.partition_maintenance import (
+    PartitionMaintenanceMixin,
+)
 
 if TYPE_CHECKING:
     from ..expression.query_parts.partition import SnowflakeExternalPartitionClause
 
 
-class SnowflakePartitionMixin(PartitionMixin):
+class SnowflakePartitionMixin(PartitionMixin, PartitionMaintenanceMixin):
     """Snowflake partition implementation.
 
     Snowflake standard tables use automatic micro-partitioning and, optionally,
     ``CLUSTER BY``. Declarative RANGE/LIST/HASH partitioning does not exist;
     external tables declare partition columns via ``PARTITION BY (cols)``.
+
+    The parent-partition maintenance surface comes from core's default-negative
+    mixin: Snowflake has no addressable partition DDL, and the probes below
+    override the few answers that are worth stating explicitly.
     """
     # Ungated: each member names its own independent probe (or is only a spelling).
     __capability_gate__ = False

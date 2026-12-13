@@ -237,6 +237,11 @@ SNOWFLAKE_PROTOCOLS = [
     AlterTableModifierSupport,
     LockingSupport,
     PartitionSupport,
+    # The parent-partition maintenance surface is answered in full by core's
+    # default-negative mixin (inherited through SnowflakePartitionMixin): every
+    # direct maintenance statement is absent on Snowflake, which is an answer,
+    # not a gap. Subpartition maintenance stays unimplemented below.
+    dialect_protocols.PartitionMaintenanceSupport,
     # One protocol per DDL statement expression Snowflake actually renders.
     AlterDatabaseSupport,
     AlterSequenceSupport,
@@ -376,10 +381,9 @@ SNOWFLAKE_NOT_IMPLEMENTED = [
     # recorded decision rather than a gap; move it to the implemented list
     # when the mixin lands.
     dialect_protocols.UUIDSupport,
-    # Snowflake's partition mixin answers the probes it has, but there is no
-    # exchange-validation pair and no subpartitioning, so neither maintenance
-    # protocol is fully implemented.
-    dialect_protocols.PartitionMaintenanceSupport,
+    # Snowflake's partition mixin inherits core's default-negative maintenance
+    # surface, so PartitionMaintenanceSupport is a positive (see above). There is
+    # no subpartitioning, so that maintenance protocol is still not implemented.
     dialect_protocols.SubpartitionMaintenanceSupport,
     # --- Intentional non-support ---
     # Snowflake has no SQL/PGQ property-graph tables.
