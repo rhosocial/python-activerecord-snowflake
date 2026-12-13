@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from ....expression.objects import Table
 from ....suggestion import (
+    ChangePointFallback,
     ConstraintKind,
     CreateTableSuggestion,
     PartitionProperty,
@@ -49,6 +50,15 @@ class SnowflakeCreateTableSuggestionMixin:
     def suggest_create_table(self, request) -> CreateTableSuggestion:
         table = request.table
         supported = isinstance(table, Table) and self.supports_create_table()
+        if not isinstance(table, Table):
+            refusal_alternatives = (ChangePointFallback.SUPPLY_DECLARATION,)
+            refusal_reason = "CREATE TABLE needs an expression Table reference"
+        elif not supported:
+            refusal_alternatives = (ChangePointFallback.MIGRATION,)
+            refusal_reason = "Snowflake does not support CREATE TABLE"
+        else:
+            refusal_alternatives = ()
+            refusal_reason = ""
         partition_names = {str(item) for item in PartitionProperty}
         honoured = (
             (PartitionProperty.TABLE,) if isinstance(table, Table) else ()
@@ -124,4 +134,6 @@ class SnowflakeCreateTableSuggestionMixin:
             layout=layout,
             generated_key=generated_key,
             partition=request.partition,
+            alternatives=refusal_alternatives,
+            reason=refusal_reason,
         )

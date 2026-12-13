@@ -18,6 +18,11 @@ from .column_type_suggestion import SnowflakeColumnTypeSuggestionMixin
 from .create_table_layout_suggestion import SnowflakeCreateTableLayoutSuggestionMixin
 from .create_table_suggestion import SnowflakeCreateTableSuggestionMixin
 from .alter_table_suggestion import SnowflakeAlterTableSuggestionMixin
+from .alter_column_suggestion import SnowflakeAlterColumnSuggestionMixin
+from .alter_comment_suggestion import SnowflakeAlterCommentSuggestionMixin
+from .alter_constraint_suggestion import SnowflakeAlterConstraintSuggestionMixin
+from .alter_sequence_suggestion import SnowflakeAlterSequenceSuggestionMixin
+from .alter_table_level_suggestion import SnowflakeAlterTableLevelSuggestionMixin
 from .data_adapter_suggestion import SnowflakeDataAdapterSuggestionMixin
 from .data_type_suggestion import SnowflakeDataTypeSuggestionMixin
 from .dml_returning_suggestion import SnowflakeDMLReturningSuggestionMixin
@@ -69,6 +74,11 @@ __all__ = [
     "SnowflakePartitionTableDropSuggestionMixin",
     "SnowflakeCreateTableSuggestionMixin",
     "SnowflakeAlterTableSuggestionMixin",
+    "SnowflakeAlterColumnSuggestionMixin",
+    "SnowflakeAlterCommentSuggestionMixin",
+    "SnowflakeAlterConstraintSuggestionMixin",
+    "SnowflakeAlterSequenceSuggestionMixin",
+    "SnowflakeAlterTableLevelSuggestionMixin",
     "SnowflakeDropTableSuggestionMixin",
     "SnowflakeSpecificColumnTypeSuggestionMixin",
     "SnowflakeSpecificDataAdapterSuggestionMixin",

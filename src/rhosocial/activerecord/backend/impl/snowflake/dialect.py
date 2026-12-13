@@ -132,6 +132,11 @@ from .suggestion import (
     SnowflakeCreateTableLayoutSuggestionMixin,
     SnowflakeCreateTableSuggestionMixin,
     SnowflakeAlterTableSuggestionMixin,
+    SnowflakeAlterColumnSuggestionMixin,
+    SnowflakeAlterCommentSuggestionMixin,
+    SnowflakeAlterConstraintSuggestionMixin,
+    SnowflakeAlterSequenceSuggestionMixin,
+    SnowflakeAlterTableLevelSuggestionMixin,
     SnowflakeDMLReturningSuggestionMixin,
     SnowflakeDropTableSuggestionMixin,
     SnowflakeGeneratedKeySuggestionMixin,
@@ -186,6 +191,13 @@ class SnowflakeDialect(
     SnowflakePartitionMergeSuggestionMixin,
     SnowflakeCreateTableSuggestionMixin,
     SnowflakeAlterTableSuggestionMixin,
+    # One operation, one protocol: each ALTER intent is answered on its own
+    # (a native statement, a composed drop+add, or an explicit refusal).
+    SnowflakeAlterColumnSuggestionMixin,
+    SnowflakeAlterConstraintSuggestionMixin,
+    SnowflakeAlterCommentSuggestionMixin,
+    SnowflakeAlterSequenceSuggestionMixin,
+    SnowflakeAlterTableLevelSuggestionMixin,
     SnowflakeDropTableSuggestionMixin,
     # Reshape, swap and data copy: Snowflake rebuilds through a shadow table
     # and publishes it with SWAP WITH (replace) or RENAME TO (new name).

@@ -16,6 +16,7 @@ from __future__ import annotations
 from ....expression.objects import Sequence, Table
 from ....expression.statements import DropSequenceStatement, DropTableStatement
 from ....suggestion import (
+    ChangePointFallback,
     DropTableSuggestion,
     PartitionProperty,
     SuggestionAnswerStatus,
@@ -76,6 +77,15 @@ class SnowflakeDropTableSuggestionMixin:
             else None
         )
         supported = statement is not None and self.supports_drop_table()
+        if not isinstance(table, Table):
+            refusal_alternatives = (ChangePointFallback.SUPPLY_DECLARATION,)
+            refusal_reason = "DROP TABLE needs an expression Table reference"
+        elif not supported:
+            refusal_alternatives = (ChangePointFallback.MIGRATION,)
+            refusal_reason = "Snowflake does not support DROP TABLE"
+        else:
+            refusal_alternatives = ()
+            refusal_reason = ""
         partition_names = {str(item) for item in PartitionProperty}
         honoured = ((PartitionProperty.TABLE,) if table is not None else ()) + supplied_properties(
             request
@@ -131,4 +141,6 @@ class SnowflakeDropTableSuggestionMixin:
             owned_sequences=owned_sequences,
             external_sequences=external_sequences,
             sequence_dispositions=dispositions,
+            alternatives=refusal_alternatives,
+            reason=refusal_reason,
         )
