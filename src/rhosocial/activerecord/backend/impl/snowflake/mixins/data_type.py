@@ -134,7 +134,7 @@ class SnowflakeTypeSupportMixin(
     _SNOW_CHAR_DEFAULT_LENGTH = 1
 
     def supports_data_type_snowflake_user_defined(self) -> bool:
-        version = getattr(self, "version", None)
+        version = self.version_or_none
         if version is None:
             return False
         try:
@@ -153,7 +153,7 @@ class SnowflakeTypeSupportMixin(
         :meth:`format_data_type_snowflake_uuid` refuse with a version in the
         message instead of writing DDL the server will reject.
         """
-        version = getattr(self, "version", None)
+        version = self.version_or_none
         if version is None:
             return False
         try:

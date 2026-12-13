@@ -20,9 +20,9 @@ a measured zero.
 import argparse
 import asyncio
 import sys
-from dataclasses import asdict, is_dataclass
+from dataclasses import asdict, dataclass, is_dataclass
 from enum import Enum
-from typing import Any, Dict
+from typing import Any, Callable, Dict
 
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 
@@ -33,6 +33,27 @@ from rhosocial.activerecord.backend.impl.snowflake.backend.async_backend import 
 
 from .connection import add_connection_args, resolve_connection_config_from_args
 from .output import OUTPUT_CHOICES, create_provider
+
+
+class _CapabilitySwitch(str):
+    """One dialect switch: its declared name, and the typed read of it.
+
+    The name is the switch's identity -- the advertised list, the help text
+    and the tests address it by name. ``__call__`` is how this module reads
+    it: every entry closes over a literal attribute access, so no identity is
+    resolved from a string at run time.
+    """
+
+    _accessor: Callable[[Any], Any]
+
+    def __new__(cls, name: str, accessor: Callable[[Any], Any]) -> "_CapabilitySwitch":
+        instance = super().__new__(cls, name)
+        instance._accessor = accessor
+        return instance
+
+    def __call__(self, dialect: Any) -> Any:
+        return self._accessor(dialect)
+
 
 #: CLI type -> the dialect support switch that answers for it.
 #:
@@ -45,28 +66,66 @@ from .output import OUTPUT_CHOICES, create_provider
 #: at runtime; it is still consulted, so that a dialect declaring a family
 #: unsupported is answered with "not supported here" instead of an empty list.
 _TYPE_CAPABILITIES = {
-    "tables": "supports_table_introspection",
-    "views": "supports_view_introspection",
-    "columns": "supports_column_introspection",
-    "indexes": "supports_index_introspection",
-    "foreign-keys": "supports_foreign_key_introspection",
-    "database": "supports_database_info",
-    "databases": "supports_database_introspection",
-    "schemas": "supports_schema_introspection",
-    "warehouses": "supports_warehouse_introspection",
-    "table-storage-metrics": "supports_table_storage_metrics",
+    "tables": _CapabilitySwitch(
+        "supports_table_introspection", lambda dialect: dialect.supports_table_introspection
+    ),
+    "views": _CapabilitySwitch(
+        "supports_view_introspection", lambda dialect: dialect.supports_view_introspection
+    ),
+    "columns": _CapabilitySwitch(
+        "supports_column_introspection", lambda dialect: dialect.supports_column_introspection
+    ),
+    "indexes": _CapabilitySwitch(
+        "supports_index_introspection", lambda dialect: dialect.supports_index_introspection
+    ),
+    "foreign-keys": _CapabilitySwitch(
+        "supports_foreign_key_introspection",
+        lambda dialect: dialect.supports_foreign_key_introspection,
+    ),
+    "database": _CapabilitySwitch(
+        "supports_database_info", lambda dialect: dialect.supports_database_info
+    ),
+    "databases": _CapabilitySwitch(
+        "supports_database_introspection",
+        lambda dialect: dialect.supports_database_introspection,
+    ),
+    "schemas": _CapabilitySwitch(
+        "supports_schema_introspection", lambda dialect: dialect.supports_schema_introspection
+    ),
+    "warehouses": _CapabilitySwitch(
+        "supports_warehouse_introspection",
+        lambda dialect: dialect.supports_warehouse_introspection,
+    ),
+    "table-storage-metrics": _CapabilitySwitch(
+        "supports_table_storage_metrics", lambda dialect: dialect.supports_table_storage_metrics
+    ),
     # ---- the schema objects Snowflake names ----
     # Core has no family for routines, sequences, stages, file formats, pipes,
     # tasks or streams; each switch is declared on this dialect beside the
     # formatter that answers it. `sequences` is a core `IntrospectionScope`, but
     # core has no listing method, so the family is wired here like the rest.
-    "routines": "supports_routine_introspection",
-    "sequences": "supports_sequence_introspection",
-    "stages": "supports_stage_introspection",
-    "file-formats": "supports_file_format_introspection",
-    "pipes": "supports_pipe_introspection",
-    "tasks": "supports_task_introspection",
-    "streams": "supports_stream_introspection",
+    "routines": _CapabilitySwitch(
+        "supports_routine_introspection", lambda dialect: dialect.supports_routine_introspection
+    ),
+    "sequences": _CapabilitySwitch(
+        "supports_sequence_introspection", lambda dialect: dialect.supports_sequence_introspection
+    ),
+    "stages": _CapabilitySwitch(
+        "supports_stage_introspection", lambda dialect: dialect.supports_stage_introspection
+    ),
+    "file-formats": _CapabilitySwitch(
+        "supports_file_format_introspection",
+        lambda dialect: dialect.supports_file_format_introspection,
+    ),
+    "pipes": _CapabilitySwitch(
+        "supports_pipe_introspection", lambda dialect: dialect.supports_pipe_introspection
+    ),
+    "tasks": _CapabilitySwitch(
+        "supports_task_introspection", lambda dialect: dialect.supports_task_introspection
+    ),
+    "streams": _CapabilitySwitch(
+        "supports_stream_introspection", lambda dialect: dialect.supports_stream_introspection
+    ),
     # ---- the operational families ----
     # Index usage, table counters, runtime facts and the dependency graph are
     # each a listing over the connection's scope, so none takes a NAME --
@@ -74,18 +133,35 @@ _TYPE_CAPABILITIES = {
     # without one. These read a statistics collector or a catalogue rather than
     # the schema structure, which is why they are separate types and not
     # columns on ``tables``.
-    "unused-indexes": "supports_unused_indexes_detection",
-    "table-stats": "supports_table_stats",
-    "runtime": "supports_runtime_stats",
-    "index-stats": "supports_index_stats",
-    "dependencies": "supports_object_dependencies",
+    "unused-indexes": _CapabilitySwitch(
+        "supports_unused_indexes_detection",
+        lambda dialect: dialect.supports_unused_indexes_detection,
+    ),
+    "table-stats": _CapabilitySwitch(
+        "supports_table_stats", lambda dialect: dialect.supports_table_stats
+    ),
+    "runtime": _CapabilitySwitch(
+        "supports_runtime_stats", lambda dialect: dialect.supports_runtime_stats
+    ),
+    "index-stats": _CapabilitySwitch(
+        "supports_index_stats", lambda dialect: dialect.supports_index_stats
+    ),
+    "dependencies": _CapabilitySwitch(
+        "supports_object_dependencies", lambda dialect: dialect.supports_object_dependencies
+    ),
     # ---- the one-object families ----
     # The profiles of one table and the samples of one of its columns. The
     # dialect answers these by aggregating the rows themselves, so every figure
     # is exact and paid for in time.
-    "column-profiles": "supports_column_data_profile",
-    "value-samples": "supports_column_value_sample",
-    "join-coverage": "supports_join_coverage",
+    "column-profiles": _CapabilitySwitch(
+        "supports_column_data_profile", lambda dialect: dialect.supports_column_data_profile
+    ),
+    "value-samples": _CapabilitySwitch(
+        "supports_column_value_sample", lambda dialect: dialect.supports_column_value_sample
+    ),
+    "join-coverage": _CapabilitySwitch(
+        "supports_join_coverage", lambda dialect: dialect.supports_join_coverage
+    ),
 }
 
 INTROSPECT_TYPES = list(_TYPE_CAPABILITIES)
@@ -157,23 +233,41 @@ _TABLE_NAME_TYPES = (
 #: refused rather than ignored, for the same reason a NAME nothing reads is:
 #: a silently dropped argument produces a successful run that looks like it
 #: answered a narrower question.
+@dataclass(frozen=True)
+class _TypeOption:
+    """One type-specific CLI option.
+
+    ``value`` reads the option off the parsed namespace with a literal
+    attribute access -- the parser always defines the attribute, so the read
+    needs no name resolved at run time.
+    """
+
+    attribute: str
+    flag: str
+    required: bool
+    value: Callable[[argparse.Namespace], Any]
+
+
 _TYPE_OPTIONS = {
     "value-samples": (
-        ("column", "--column", True),
-        ("limit", "--limit", False),
+        _TypeOption("column", "--column", True, lambda args: args.column),
+        _TypeOption("limit", "--limit", False, lambda args: args.limit),
     ),
     "join-coverage": (
-        ("column", "--column", True),
-        ("right_table", "--right-table", True),
-        ("right_column", "--right-column", True),
+        _TypeOption("column", "--column", True, lambda args: args.column),
+        _TypeOption("right_table", "--right-table", True, lambda args: args.right_table),
+        _TypeOption("right_column", "--right-column", True, lambda args: args.right_column),
     ),
 }
 
 #: Every option in ``_TYPE_OPTIONS``, by attribute, for the stray-flag check.
 _TYPE_OPTION_FLAGS = {
-    attribute: flag
-    for options in _TYPE_OPTIONS.values()
-    for attribute, flag, _required in options
+    option.attribute: option.flag for options in _TYPE_OPTIONS.values() for option in options
+}
+
+#: Every option in ``_TYPE_OPTIONS``, by attribute, as its typed reader.
+_TYPE_OPTION_VALUES = {
+    option.attribute: option.value for options in _TYPE_OPTIONS.values() for option in options
 }
 
 
@@ -189,12 +283,18 @@ def _require_capability(backend, args) -> None:
     switch = _TYPE_CAPABILITIES.get(args.type)
     if switch is None:
         return
-    dialect = getattr(backend, "dialect", None)
-    if dialect is None:
+    try:
+        dialect = backend.dialect
+    except AttributeError:
         # A stub standing in for the backend (the offline CLI tests) has no
         # dialect to ask; a real one always does.
         return
-    supported = getattr(dialect, switch, None)
+    if dialect is None:
+        return
+    try:
+        supported = switch(dialect)
+    except AttributeError:
+        return
     if supported is None or supported():
         return
     print(
@@ -249,18 +349,13 @@ def _refuse_unused_arguments(args) -> None:
     if the column had been part of the question. Only the families whose probe
     takes a column read the flag, so only they may be given it.
 
-    The flags are read with ``getattr`` because the handler is also driven
-    with hand-built namespaces (the offline tests), which carry no flags at
-    all -- an absent attribute is "not given", not an error.
+    Each flag's reader is a literal attribute access on the parsed
+    namespace, declared beside the flag in :data:`_TYPE_OPTIONS`.
     """
     options = _TYPE_OPTIONS.get(args.type, ())
-    accepted = {attribute for attribute, _flag, _required in options}
+    accepted = {option.attribute for option in options}
 
-    missing = [
-        flag
-        for attribute, flag, required in options
-        if required and not getattr(args, attribute, None)
-    ]
+    missing = [option.flag for option in options if option.required and not option.value(args)]
     if missing:
         print(
             f"Error: {', '.join(missing)} is required for '{args.type}' introspection",
@@ -271,7 +366,7 @@ def _refuse_unused_arguments(args) -> None:
     for attribute, flag in _TYPE_OPTION_FLAGS.items():
         if attribute in accepted:
             continue
-        if getattr(args, attribute, None) not in (None, ""):
+        if _TYPE_OPTION_VALUES[attribute](args) not in (None, ""):
             print(
                 f"Error: '{args.type}' introspection takes no {flag}",
                 file=sys.stderr,
@@ -433,7 +528,7 @@ def handle(args):
     """Handle the introspect subcommand."""
     provider = create_provider(args.output, ascii_borders=args.rich_ascii)
 
-    if not args.account and not args.database and not getattr(args, "named_connection", None):
+    if not args.account and not args.database and not args.named_connection:
         print("Error: --account and/or --database is required for introspection", file=sys.stderr)
         sys.exit(1)
 
@@ -464,12 +559,16 @@ def _serialize_for_output(obj: Any) -> Any:
     """Serialize object for JSON output, handling non-serializable types."""
     if obj is None:
         return None
-    if hasattr(obj, "model_dump"):
+    try:
+        dump = obj.model_dump
+    except AttributeError:
+        dump = None
+    if dump is not None:
         try:
-            result = obj.model_dump(mode="json")
+            result = dump(mode="json")
             return _serialize_for_output(result)
         except TypeError:
-            result = obj.model_dump()
+            result = dump()
             return _serialize_for_output(result)
     if is_dataclass(obj) and not isinstance(obj, type):
         return {k: _serialize_for_output(v) for k, v in asdict(obj).items()}
@@ -496,7 +595,7 @@ def _value_sample_arguments(args) -> Dict[str, int]:
     number the signature already owns -- and a place no test could keep in
     step with it.
     """
-    limit = getattr(args, "limit", None)
+    limit = args.limit
     return {} if limit is None else {"limit": limit}
 
 

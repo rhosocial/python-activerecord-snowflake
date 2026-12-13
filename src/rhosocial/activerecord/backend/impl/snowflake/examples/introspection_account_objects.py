@@ -274,7 +274,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if introspector is not None and inner is not None:
             introspector._executor = inner
         # The backend may never have connected; disconnect only when it did.
-        if getattr(backend, "_connection", None):
+        if backend._connection:
             backend.disconnect()
 
     return 0

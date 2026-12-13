@@ -20,6 +20,7 @@ built from fabricated rows; neither the statements nor an account's answers are
 verified against the service.
 """
 
+from collections.abc import Mapping
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, List, Optional
@@ -78,18 +79,26 @@ def _row_get(row: Any, *names: str, default: Any = None) -> Any:
     mapping = None
     if isinstance(row, dict):
         mapping = row
-    elif hasattr(row, "_asdict"):
+    else:
         try:
-            mapping = row._asdict()
-        except Exception:  # pragma: no cover - a malformed row is not fatal
-            mapping = None
-    elif hasattr(row, "keys") and hasattr(row, "__getitem__"):
-        try:
-            mapping = {key: row[key] for key in row.keys()}
-        except Exception:  # pragma: no cover - a malformed row is not fatal
-            mapping = None
-    elif hasattr(row, "__dict__") and not isinstance(row, type):
-        mapping = vars(row)
+            as_dict = row._asdict
+        except AttributeError:
+            as_dict = None
+        if as_dict is not None:
+            try:
+                mapping = as_dict()
+            except Exception:  # pragma: no cover - a malformed row is not fatal
+                mapping = None
+        elif isinstance(row, Mapping):
+            try:
+                mapping = {key: row[key] for key in row.keys()}
+            except Exception:  # pragma: no cover - a malformed row is not fatal
+                mapping = None
+        elif not isinstance(row, type):
+            try:
+                mapping = vars(row)
+            except TypeError:
+                mapping = None
 
     if mapping is None:
         return default
@@ -479,8 +488,11 @@ class SnowflakeStatusIntrospectorMixin:
         users: List[UserInfo],
     ) -> ServerOverview:
         """Assemble the shared overview from the answers collected above."""
-        config = getattr(self._backend, "config", None)
-        account = getattr(config, "account", None)
+        config = self._backend.config
+        try:
+            account = config.account
+        except AttributeError:
+            account = None
         return ServerOverview(
             server_version=version,
             server_vendor=self._get_vendor_name(),

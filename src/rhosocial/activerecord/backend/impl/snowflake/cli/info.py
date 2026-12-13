@@ -101,18 +101,14 @@ class SnowflakeInfoCliAdapter:
         )
 
         backend = SnowflakeBackend(connection_config=resolve_connection_config_from_args(args))
-        wants_connection = (
-            getattr(args, "account", None)
-            or getattr(args, "database", None)
-            or getattr(args, "named_connection", None)
-        )
+        wants_connection = args.account or args.database or args.named_connection
         if wants_connection:
             try:
                 backend.connect()
             except Exception as exc:  # noqa: BLE001 -- an offline report is legitimate
                 logger.warning("Could not connect to Snowflake for introspection: %s", exc)
                 logger.warning("Reporting the constructed dialect instead.")
-        if getattr(backend, "_connection", None) is None:
+        if backend._connection is None:
             # No server was reached. SnowflakeBackend.get_server_version()
             # falls back to the configured feature version, which the shared
             # command would label "adapted from a live server"; an unconnected

@@ -62,8 +62,16 @@ class SnowflakePKMixin:
                     next_id = result.data[0].get("NEXT_ID") or result.data[0].get("next_id")
                     if next_id is not None:
                         data[pk_field] = int(next_id)
-                        setattr(self, pk_field, data[pk_field])
+                        if pk_field != "id":
+                            raise TypeError(
+                                "SnowflakePKMixin declares the 'id' primary key; "
+                                f"cannot assign a generated value to {pk_field!r}"
+                            )
+                        self.id = data[pk_field]
 
-        parent_prepare = getattr(super(), "prepare_save_data", None)
+        try:
+            parent_prepare = super().prepare_save_data
+        except AttributeError:
+            parent_prepare = None
         if parent_prepare:
             parent_prepare(data, is_new)

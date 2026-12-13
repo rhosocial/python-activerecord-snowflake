@@ -103,7 +103,7 @@ def handle(args):
     provider = create_provider(args.output, ascii_borders=args.rich_ascii)
     config = resolve_connection_config_from_args(args)
 
-    if getattr(args, "is_async", False):
+    if args.is_async:
         backend = AsyncSnowflakeBackend(connection_config=config)
         asyncio.run(_handle_status_async(args, backend, provider))
     else:
@@ -160,7 +160,7 @@ def _handle_status_sync(args, backend, provider):
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)
     finally:
-        if getattr(backend, "_connection", None):
+        if backend._connection:
             backend.disconnect()
 
 
@@ -212,7 +212,7 @@ async def _handle_status_async(args, backend, provider):
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)
     finally:
-        if getattr(backend, "_connection", None):
+        if backend._connection:
             await backend.disconnect()
 
 
@@ -225,12 +225,16 @@ def _serialize_for_output(obj: Any) -> Any:
     """Serialize an object for JSON output, handling non-serializable values."""
     if obj is None:
         return None
-    if hasattr(obj, "model_dump"):
+    try:
+        dump = obj.model_dump
+    except AttributeError:
+        dump = None
+    if dump is not None:
         try:
-            result = obj.model_dump(mode="json")
+            result = dump(mode="json")
             return _serialize_for_output(result)
         except TypeError:
-            result = obj.model_dump()
+            result = dump()
             return _serialize_for_output(result)
     if is_dataclass(obj) and not isinstance(obj, type):
         return {k: _serialize_for_output(v) for k, v in asdict(obj).items()}
@@ -267,7 +271,7 @@ def _display_status_rich(status, verbose: int = 0):
     console.print(f"[bold]Version:[/bold] {status.server_version}")
     console.print(f"[bold]Vendor:[/bold] {status.server_vendor}")
 
-    session = getattr(status, "session", None)
+    session = status.session
     if session is not None:
         if session.user:
             console.print(f"[bold]User:[/bold] {session.user}")
@@ -275,13 +279,13 @@ def _display_status_rich(status, verbose: int = 0):
             console.print(f"[bold]Database:[/bold] {session.database}")
         if session.schema:
             console.print(f"[bold]Schema:[/bold] {session.schema}")
-        extra = getattr(session, "extra", {}) or {}
+        extra = session.extra or {}
         if extra.get("role"):
             console.print(f"[bold]Role:[/bold] {extra['role']}")
         if extra.get("warehouse"):
             console.print(f"[bold]Warehouse:[/bold] {extra['warehouse']}")
 
-    storage = getattr(status, "storage", None)
+    storage = status.storage
     if storage is not None and storage.total_size_bytes is not None:
         console.print(f"[bold]Active Storage:[/bold] {_format_size(storage.total_size_bytes)}")
 
@@ -354,7 +358,7 @@ def _display_status_rich(status, verbose: int = 0):
         console.print(storage_table)
         console.print()
 
-    databases = getattr(status, "databases", None) or []
+    databases = status.databases or []
     if databases:
         console.print("[bold green]Databases[/bold green]")
         db_table = Table(show_header=True, header_style="bold")

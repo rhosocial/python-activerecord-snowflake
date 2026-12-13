@@ -99,7 +99,9 @@ call, so a second statement is refused.
 def handle(args):
     """Handle the query subcommand."""
     # Set log level (query only)
-    numeric_level = getattr(logging, args.log_level.upper(), None)
+    # The subcommand parser owns --log-level; getLevelName is the stdlib's
+    # typed spelling->level lookup, so no level table is repeated here.
+    numeric_level = logging.getLevelName(args.log_level.upper())
     if not isinstance(numeric_level, int):
         raise ValueError(f"Invalid log level: {args.log_level}")
 

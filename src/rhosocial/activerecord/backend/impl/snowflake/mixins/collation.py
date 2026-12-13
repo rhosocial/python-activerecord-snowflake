@@ -27,13 +27,13 @@ class SnowflakeCollationMixin:
         if expr.schema:
             raise UnsupportedFeatureError(self.name, "COLLATE options: schema")
         from ..collation import validate_snowflake_collation_name
-        validate_snowflake_collation_name(expr.collation_name, getattr(self, "version", None))
+        validate_snowflake_collation_name(expr.collation_name, self.version_or_none)
         return True
 
     def format_collation_name(self, expr: "CollateFunction") -> str:
         """Spell the validated Snowflake collation spec as a quoted string."""
         from ..collation import validate_snowflake_collation_name
-        spec = validate_snowflake_collation_name(expr.collation_name, getattr(self, "version", None))
+        spec = validate_snowflake_collation_name(expr.collation_name, self.version_or_none)
         return f"'{self.escape_sql_string(spec)}'"
 
     def format_column_attribute(self, expr) -> Tuple[str, tuple]:
@@ -42,7 +42,7 @@ class SnowflakeCollationMixin:
         from ..collation import validate_snowflake_collation_name
 
         if isinstance(expr, CollationAttribute):
-            spec = validate_snowflake_collation_name(expr.name, getattr(self, "version", None))
+            spec = validate_snowflake_collation_name(expr.name, self.version_or_none)
             return f" COLLATE '{self.escape_sql_string(spec)}'", ()
         return super().format_column_attribute(expr)
 

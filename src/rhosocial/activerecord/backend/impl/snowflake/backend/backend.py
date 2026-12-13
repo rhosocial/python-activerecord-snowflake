@@ -10,6 +10,7 @@ import threading
 from typing import Tuple
 
 from rhosocial.activerecord.backend.base import StorageBackend, ensure_reconnect_allowed
+from rhosocial.activerecord.backend.config import VersionMixin
 from rhosocial.activerecord.backend.errors import (
     ConnectionError,
 )
@@ -60,8 +61,8 @@ class SnowflakeBackend(
         # emulator declaring an older server) would be silently reset to the
         # default and answer capabilities for a different server.
         version = kwargs.pop('version', None)
-        if version is None and connection_config is not None:
-            version = getattr(connection_config, 'version', None)
+        if version is None and isinstance(connection_config, VersionMixin):
+            version = connection_config.version
         version = version or (8, 0, 0)
 
         if connection_config is None:
@@ -343,8 +344,14 @@ class SnowflakeBackend(
         """
         from rhosocial.activerecord.backend.result import QueryResult
 
-        last_insert_id = getattr(cursor, "lastrowid", None)
-        affected_rows = getattr(cursor, "rowcount", 0)
+        try:
+            last_insert_id = cursor.lastrowid
+        except AttributeError:
+            last_insert_id = None
+        try:
+            affected_rows = cursor.rowcount
+        except AttributeError:
+            affected_rows = 0
 
         # Detect fakesnow/DuckDB RETURNING quirks
         _FAKESNOW_COLUMNS = {

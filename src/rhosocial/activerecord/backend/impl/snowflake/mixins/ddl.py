@@ -5,11 +5,15 @@ from typing import Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.statements import (
+    AddColumnAction,
+    AlterColumnAction,
     AutoIncrementClause,
     ColumnDefaultConstraint,
     ColumnForeignKeyConstraint,
     ColumnPrimaryKeyConstraint,
     ColumnUniqueConstraint,
+    DropColumnAction,
+    DropTableConstraintAction,
     IdentityClause,
     TableCheckConstraint,
     TableConstraint,
@@ -70,8 +74,8 @@ class SnowflakeAlterColumnModifierMixin:
         """
         return True
 
-    def format_add_column_action(self, expr) -> Tuple[str, tuple]:
-        if getattr(expr, "if_not_exists", None) is True:
+    def format_add_column_action(self, expr: AddColumnAction) -> Tuple[str, tuple]:
+        if expr.if_not_exists is True:
             # The kinds Snowflake's documented restriction names: DEFAULT,
             # IDENTITY (which ``AUTO_INCREMENT`` is a spelling of here), PRIMARY
             # KEY, FOREIGN KEY and UNIQUE.  The constraint kinds are the
@@ -104,9 +108,9 @@ class SnowflakeAlterColumnModifierMixin:
         column_sql, column_params = self.format_column_definition(expr.column)
         return f"ADD COLUMN {column_sql}", column_params
 
-    def format_drop_column_action(self, expr) -> Tuple[str, tuple]:
+    def format_drop_column_action(self, expr: DropColumnAction) -> Tuple[str, tuple]:
         name = self.format_identifier(expr.column_name)
-        if getattr(expr, "if_exists", None) is True:
+        if expr.if_exists is True:
             return f"DROP COLUMN IF EXISTS {name}", ()
         return f"DROP COLUMN {name}", ()
 
@@ -119,7 +123,7 @@ class SnowflakeAlterColumnModifierMixin:
         "SET DATA TYPE",
     )
 
-    def format_alter_column_action(self, expr) -> Tuple[str, tuple]:
+    def format_alter_column_action(self, expr: AlterColumnAction) -> Tuple[str, tuple]:
         """Render (or refuse) Snowflake's ``ALTER COLUMN`` action.
 
         The reference grammar is::
@@ -188,7 +192,7 @@ class SnowflakeAlterColumnModifierMixin:
                     "separate clauses with their own actions."
                 ),
             )
-        if getattr(expr, "cascade", False):
+        if expr.cascade:
             raise UnsupportedFeatureError(
                 self.name,
                 "ALTER COLUMN CASCADE",
@@ -196,7 +200,9 @@ class SnowflakeAlterColumnModifierMixin:
             )
         return super().format_alter_column_action(expr)
 
-    def format_drop_table_constraint_action(self, expr) -> Tuple[str, tuple]:
+    def format_drop_table_constraint_action(
+        self, expr: DropTableConstraintAction
+    ) -> Tuple[str, tuple]:
         """Render Snowflake's ``DROP`` constraint action, by name or by kind.
 
         The grammar has one production with two addressable forms::
@@ -254,7 +260,7 @@ class SnowflakeAlterColumnModifierMixin:
         https://docs.snowflake.com/en/sql-reference/sql/alter-table
         """
         address = self._resolve_drop_constraint_address(expr)
-        if getattr(expr, "if_exists", None) is True:
+        if expr.if_exists is True:
             raise UnsupportedFeatureError(
                 self.name,
                 "DROP CONSTRAINT IF EXISTS",
@@ -265,7 +271,7 @@ class SnowflakeAlterColumnModifierMixin:
             result = f"DROP CONSTRAINT {self.format_identifier(expr.constraint_name)}"
         else:
             result = self._format_drop_constraint_by_kind(expr.constraint)
-        if getattr(expr, "cascade", False):
+        if expr.cascade:
             result += " CASCADE"
         return result, ()
 

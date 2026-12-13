@@ -136,7 +136,10 @@ def _freeze(value: Any) -> Any:
         return value
     if isinstance(value, Enum):
         return ("enum", type(value).__name__, value.name)
-    getter = getattr(value, "get_params", None)
+    try:
+        getter = value.get_params
+    except AttributeError:
+        getter = None
     if callable(getter):
         try:
             return ("params", _freeze(getter()))

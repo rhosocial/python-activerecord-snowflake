@@ -31,6 +31,7 @@ script never pretends to have reached one.
 from __future__ import annotations
 
 import argparse
+from enum import Enum
 from typing import Optional, Sequence
 
 from rhosocial.activerecord.backend.expression.column_types import Column
@@ -96,11 +97,13 @@ def _print_reports(answer) -> None:
 
 
 def _print_alternatives(answer) -> None:
-    alternatives = getattr(answer, "alternatives", ()) or ()
+    alternatives = answer.alternatives or ()
     if alternatives:
-        words = ", ".join(str(getattr(item, "value", item)) for item in alternatives)
+        words = ", ".join(
+            str(item.value if isinstance(item, Enum) else item) for item in alternatives
+        )
         print(f"  alternatives: {words}")
-    reason = getattr(answer, "reason", "")
+    reason = answer.reason
     if reason:
         print(f"  reason: {reason}")
 
@@ -234,7 +237,7 @@ def _refusal_walkthrough(dialect) -> None:
 
 def _print_partition_answer(label: str, answer) -> None:
     print(f"\n[{label}] status={answer.status.value} state={answer.state.value}")
-    operations = getattr(answer, "operations", ()) or ()
+    operations = answer.operations or ()
     if not operations:
         print("  operations: <none>")
     for operation in operations:

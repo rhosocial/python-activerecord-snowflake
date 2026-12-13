@@ -15,6 +15,7 @@ from rhosocial.activerecord.backend.expression.statements import (
 
 from ..expression.statements.ddl.type import (
     SnowflakeCreateTypeExpression,
+    SnowflakeDropTypeExpression,
     SnowflakeObjectTypeDefinition,
     SnowflakeScalarTypeDefinition,
     SnowflakeSetTypeCommentAction,
@@ -38,7 +39,7 @@ class SnowflakeTypeDDLMixin(UserDefinedTypeMixin):
     )
 
     def _has_type_support(self) -> bool:
-        version = getattr(self, "version", None)
+        version = self.version_or_none
         if version is None:
             return False
         try:
@@ -173,10 +174,11 @@ class SnowflakeTypeDDLMixin(UserDefinedTypeMixin):
         # construction time: the render-time check below is the single gate.
         # It reads the fields rather than the class, so the gate holds even if
         # the expression arrives through a different re-export path.
-        if getattr(expr, "cascade", False):
-            raise UnsupportedFeatureError(self.name, "DROP TYPE CASCADE")
-        if getattr(expr, "restrict", False):
-            raise UnsupportedFeatureError(self.name, "DROP TYPE RESTRICT")
+        if isinstance(expr, SnowflakeDropTypeExpression):
+            if expr.cascade:
+                raise UnsupportedFeatureError(self.name, "DROP TYPE CASCADE")
+            if expr.restrict:
+                raise UnsupportedFeatureError(self.name, "DROP TYPE RESTRICT")
         return f"DROP TYPE {self._format_type_name(expr)}", ()
 
     def format_type_definition(

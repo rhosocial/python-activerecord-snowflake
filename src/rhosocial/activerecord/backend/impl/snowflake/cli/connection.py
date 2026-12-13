@@ -135,8 +135,8 @@ def resolve_connection_config_from_args(args):
 
     from rhosocial.activerecord.backend.impl.snowflake.config import SnowflakeConnectionConfig
 
-    named_conn = getattr(args, "named_connection", None)
-    conn_params = getattr(args, "connection_params", [])
+    named_conn = args.named_connection
+    conn_params = args.connection_params
 
     if conn_params:
         conn_params = parse_params(conn_params)
@@ -148,14 +148,14 @@ def resolve_connection_config_from_args(args):
         return resolver.resolve(conn_params)
 
     return SnowflakeConnectionConfig(
-        host=getattr(args, "host", None),
-        port=getattr(args, "port", None) or 443,
-        database=getattr(args, "database", None),
-        username=getattr(args, "user", None),
-        password=getattr(args, "password", None) or "",
-        account=getattr(args, "account", None),
-        warehouse=getattr(args, "warehouse", None),
-        schema=getattr(args, "schema", None),
-        role=getattr(args, "role", None),
-        authenticator=getattr(args, "authenticator", None),
+        host=args.host,
+        port=args.port or 443,
+        database=args.database,
+        username=args.user,
+        password=args.password or "",
+        account=args.account,
+        warehouse=args.warehouse,
+        schema=args.schema,
+        role=args.role,
+        authenticator=args.authenticator,
     )

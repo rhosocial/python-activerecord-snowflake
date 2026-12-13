@@ -170,10 +170,17 @@ class SnowflakeIntrospectorMixin(IntrospectorMixin):
         Snowflake uses a three-level namespace: database.schema.table.
         The schema is configured in the connection config.
         """
-        if hasattr(self._backend, "config") and self._backend.config:
-            schema = getattr(self._backend.config, "schema", None) or getattr(
-                self._backend.config, "schema_name", None
-            )
+        config = self._backend.config
+        if config:
+            try:
+                schema = config.schema
+            except AttributeError:
+                schema = None
+            if not schema:
+                try:
+                    schema = config.schema_name
+                except AttributeError:
+                    schema = None
             return schema or ""
         return ""
 
@@ -1186,7 +1193,7 @@ class SnowflakeIntrospectorMixin(IntrospectorMixin):
         # on, and :meth:`parse_data_type` is where the unreadable type is
         # reported and degraded to ``None`` for that one column.
         try:
-            concept = getattr(SnowflakeTypeParser(dialect).parse(word), "name", None)
+            concept = SnowflakeTypeParser(dialect).parse(word).name
         except Exception:  # noqa: BLE001 -- see the docstring
             concept = None
         width_column = self._SNOW_WIDTH_COLUMN.get(concept)
@@ -1249,7 +1256,7 @@ class SnowflakeIntrospectorMixin(IntrospectorMixin):
         schema: str,
     ) -> List[IntrospectionColumnInfo]:
         columns = []
-        dialect = getattr(self._backend, "dialect", None)
+        dialect = self._backend.dialect
         for row in rows:
             nullable = (
                 ColumnNullable.NULLABLE
@@ -2136,7 +2143,7 @@ class _SnowflakeAsyncIntrospectorExecutor:
 
     def __init__(self, backend: Any) -> None:
         self._backend = backend
-        self._executor = getattr(backend, "_executor", None)
+        self._executor = backend._executor
 
     async def execute(self, sql: str, params: tuple = ()) -> List[Dict[str, Any]]:
         """Execute SQL in a thread pool and return rows as dicts."""

@@ -237,10 +237,6 @@ class TestValueSampleArguments:
     def test_limit_is_forwarded_only_when_supplied(self, limit, expected):
         assert mod._value_sample_arguments(argparse.Namespace(limit=limit)) == expected
 
-    def test_a_namespace_without_limit_is_allowed(self):
-        """Hand-built namespaces used by callers carry no flags at all."""
-        assert mod._value_sample_arguments(argparse.Namespace()) == {}
-
 
 @no_rich
 class TestRequireCapability:
@@ -309,37 +305,46 @@ class TestRequireName:
 
 @no_rich
 class TestRefuseUnusedArguments:
+    @staticmethod
+    def _namespace(**overrides):
+        """A namespace shaped like the parser's: every option is defined."""
+        values = dict(
+            type="tables",
+            column=None,
+            limit=None,
+            right_table=None,
+            right_column=None,
+        )
+        values.update(overrides)
+        return argparse.Namespace(**values)
+
     def test_a_type_with_no_type_options_accepts_a_bare_namespace(self):
-        mod._refuse_unused_arguments(argparse.Namespace(type="tables"))
+        mod._refuse_unused_arguments(self._namespace())
 
     def test_a_missing_required_column_exits_one(self, capsys):
         with pytest.raises(SystemExit) as exc:
-            mod._refuse_unused_arguments(argparse.Namespace(type="value-samples", column=None))
+            mod._refuse_unused_arguments(self._namespace(type="value-samples"))
         assert exc.value.code == 1
         assert "--column is required" in capsys.readouterr().err
 
     def test_a_stray_join_flag_exits_two(self, capsys):
         with pytest.raises(SystemExit) as exc:
             mod._refuse_unused_arguments(
-                argparse.Namespace(type="value-samples", column="c", right_table="users")
+                self._namespace(type="value-samples", column="c", right_table="users")
             )
         assert exc.value.code == 2
         assert "takes no --right-table" in capsys.readouterr().err
 
     def test_multiple_missing_join_flags_are_all_named(self, capsys):
         with pytest.raises(SystemExit) as exc:
-            mod._refuse_unused_arguments(
-                argparse.Namespace(
-                    type="join-coverage", column="c", right_table=None, right_column=None
-                )
-            )
+            mod._refuse_unused_arguments(self._namespace(type="join-coverage", column="c"))
         assert exc.value.code == 1
         err = capsys.readouterr().err
         assert "--right-table" in err and "--right-column" in err
 
     @pytest.mark.parametrize("attribute,flag", list(mod._TYPE_OPTION_FLAGS.items()))
     def test_a_stray_flag_is_refused_on_tables(self, attribute, flag, capsys):
-        args = argparse.Namespace(type="tables")
+        args = self._namespace()
         setattr(args, attribute, "x")
         with pytest.raises(SystemExit) as exc:
             mod._refuse_unused_arguments(args)
@@ -347,7 +352,7 @@ class TestRefuseUnusedArguments:
         assert f"takes no {flag}" in capsys.readouterr().err
 
     def test_an_empty_string_does_not_count_as_given(self):
-        mod._refuse_unused_arguments(argparse.Namespace(type="tables", column=""))
+        mod._refuse_unused_arguments(self._namespace(column=""))
 
 
 # ================================================================== #
@@ -364,6 +369,11 @@ class TestHandleDispatch:
             database=None,
             type="tables",
             is_async=False,
+            named_connection=None,
+            column=None,
+            limit=None,
+            right_table=None,
+            right_column=None,
         )
         values.update(overrides)
         values["name"] = values.get("name")

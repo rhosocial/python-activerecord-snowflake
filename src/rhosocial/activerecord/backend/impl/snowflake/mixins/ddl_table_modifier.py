@@ -62,11 +62,12 @@ class SnowflakeTableModifierMixin:
         from rhosocial.activerecord.backend.dialect.exceptions import (
             UnsupportedFeatureError,
         )
+        from rhosocial.activerecord.backend.expression.statements import (
+            CreateTableStatement,
+        )
 
-        options = getattr(expr, "table_options", None)
-        if getattr(expr, "if_not_exists", False) and getattr(
-            options, "or_replace", False
-        ):
+        options = expr.table_options if isinstance(expr, CreateTableStatement) else None
+        if expr.if_not_exists and options is not None and options.or_replace:
             raise UnsupportedFeatureError(
                 self.name,
                 "CREATE OR REPLACE TABLE IF NOT EXISTS",

@@ -122,6 +122,9 @@ class SnowflakeBackendMixin(
     inherited from the suggestion package.
     """
 
+    #: The lazily built dialect, or ``None`` before it is first asked for.
+    _dialect_cache: Any = None
+
     def _get_logger_name(self) -> str:
         """Return the canonical Snowflake backend logger name.
 
@@ -154,7 +157,7 @@ class SnowflakeBackendMixin(
     @property
     def _dialect_instance(self) -> Any:
         """Lazy initialization of SnowflakeDialect instance."""
-        if not hasattr(self, '_dialect_cache') or self._dialect_cache is None:
+        if self._dialect_cache is None:
             from ..dialect import SnowflakeDialect
             # Before connecting there is no server to ask, so use the version
             # the caller configured (or the backend default) rather than a
@@ -216,10 +219,22 @@ class SnowflakeBackendMixin(
         # Fall back to a private sentinel that matches nothing — NEVER to a
         # base class like Error, or every subclass would hit this branch.
         _missing = type("_MissingSnowflakeError", (Exception,), {})
-        SnowflakeHttpError = getattr(_errors, "HttpError", _missing)
-        SnowflakeGatewayTimeoutError = getattr(_errors, "GatewayTimeoutError", _missing)
-        SnowflakeRequestTimeoutError = getattr(_errors, "RequestTimeoutError", _missing)
-        SnowflakeServiceUnavailableError = getattr(_errors, "ServiceUnavailableError", _missing)
+        try:
+            SnowflakeHttpError = _errors.HttpError
+        except AttributeError:
+            SnowflakeHttpError = _missing
+        try:
+            SnowflakeGatewayTimeoutError = _errors.GatewayTimeoutError
+        except AttributeError:
+            SnowflakeGatewayTimeoutError = _missing
+        try:
+            SnowflakeRequestTimeoutError = _errors.RequestTimeoutError
+        except AttributeError:
+            SnowflakeRequestTimeoutError = _missing
+        try:
+            SnowflakeServiceUnavailableError = _errors.ServiceUnavailableError
+        except AttributeError:
+            SnowflakeServiceUnavailableError = _missing
 
         message = str(error).lower()
 
@@ -291,21 +306,37 @@ class SnowflakeBackendMixin(
             _errors = None
 
         if _errors is not None:
+            try:
+                gateway_timeout = _errors.GatewayTimeoutError
+            except AttributeError:
+                gateway_timeout = None
+            try:
+                request_timeout = _errors.RequestTimeoutError
+            except AttributeError:
+                request_timeout = None
+            try:
+                service_unavailable = _errors.ServiceUnavailableError
+            except AttributeError:
+                service_unavailable = None
             transient_types = tuple(
-                cls for cls in (
-                    getattr(_errors, "GatewayTimeoutError", None),
-                    getattr(_errors, "RequestTimeoutError", None),
-                    getattr(_errors, "ServiceUnavailableError", None),
-                ) if cls is not None
+                cls
+                for cls in (gateway_timeout, request_timeout, service_unavailable)
+                if cls is not None
             )
             if transient_types and isinstance(error, transient_types):
                 return True
-            http_error = getattr(_errors, "HttpError", None)
+            try:
+                http_error = _errors.HttpError
+            except AttributeError:
+                http_error = None
             if http_error is not None and isinstance(error, http_error):
                 return True
             # InterfaceError covers driver-internal protocol failures; the
             # existing contract keeps it a non-transient ConnectionError.
-            interface_error = getattr(_errors, "InterfaceError", None)
+            try:
+                interface_error = _errors.InterfaceError
+            except AttributeError:
+                interface_error = None
             if interface_error is not None and isinstance(error, interface_error):
                 return False
 
@@ -346,10 +377,18 @@ class SnowflakeBackendMixin(
     @staticmethod
     def _error_diagnostics(error: Exception, transient: Any) -> Dict[str, Any]:
         """Build ``attach_diagnostics`` keyword arguments for a driver exception."""
+        try:
+            driver_code = error.errno
+        except AttributeError:
+            driver_code = None
+        try:
+            sqlstate = error.sqlstate
+        except AttributeError:
+            sqlstate = None
         return {
             'operation': 'execute',
-            'driver_code': getattr(error, 'errno', None),
-            'sqlstate': getattr(error, 'sqlstate', None),
+            'driver_code': driver_code,
+            'sqlstate': sqlstate,
             'backend': 'snowflake',
             'transient': transient,
         }
@@ -432,6 +471,16 @@ class SnowflakeBackendMixin(
         Snowflake uses a three-level namespace: database.schema.table.
         The default schema can be set in the connection config.
         """
-        if hasattr(self, 'config') and self.config:
-            return getattr(self.config, 'schema', None) or getattr(self.config, 'schema_name', None)
+        config = self.config
+        if config:
+            try:
+                schema = config.schema
+            except AttributeError:
+                schema = None
+            if not schema:
+                try:
+                    schema = config.schema_name
+                except AttributeError:
+                    schema = None
+            return schema or None
         return None
