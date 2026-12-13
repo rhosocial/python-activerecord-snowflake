@@ -12,9 +12,9 @@ unavailable rather than guessing.
 from __future__ import annotations
 
 from ....suggestion import (
+    PartitionBuildRequest,
     PartitionBuildSuggestion,
     PartitionProperty,
-    PartitionRequest,
 )
 from ._common import _refused
 
@@ -24,7 +24,7 @@ __all__ = ["SnowflakePartitionBuildSuggestionMixin"]
 class SnowflakePartitionBuildSuggestionMixin:
     """Answer Snowflake's lack of declarative partitioning explicitly."""
 
-    def suggest_partition_build(self, request: PartitionRequest) -> PartitionBuildSuggestion:
+    def suggest_partition_build(self, request: PartitionBuildRequest) -> PartitionBuildSuggestion:
         return _refused(
             request,
             PartitionBuildSuggestion,

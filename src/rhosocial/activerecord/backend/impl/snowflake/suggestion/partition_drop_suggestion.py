@@ -9,9 +9,9 @@ drop or detach a partition; the refusal is explicit rather than silence.
 from __future__ import annotations
 
 from ....suggestion import (
+    PartitionDropRequest,
     PartitionDropSuggestion,
     PartitionProperty,
-    PartitionRequest,
 )
 from ._common import _refused
 
@@ -21,7 +21,7 @@ __all__ = ["SnowflakePartitionDropSuggestionMixin"]
 class SnowflakePartitionDropSuggestionMixin:
     """Answer Snowflake's lack of declarative partitioning explicitly."""
 
-    def suggest_partition_drop(self, request: PartitionRequest) -> PartitionDropSuggestion:
+    def suggest_partition_drop(self, request: PartitionDropRequest) -> PartitionDropSuggestion:
         return _refused(
             request,
             PartitionDropSuggestion,

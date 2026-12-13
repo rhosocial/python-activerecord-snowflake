@@ -3,12 +3,14 @@
 
 Snowflake has no declarative (RANGE/LIST/HASH) table partitioning: standard
 tables are micro-partitioned automatically, and data layout is controlled by
-``CLUSTER BY`` clustering keys, which is not partitioning. Every partition
-lifecycle suggestion therefore refuses with ``refused`` + ``absent`` and a
-non-empty tuple of ``PartitionOperation`` alternatives rather than falling
-silent, so a caller can distinguish "this backend has no mechanism" from "no
-action needed". The one operation with an ordinary DDL mechanism is the
-whole-table drop, which adapts the backend's DROP TABLE answer.
+``CLUSTER BY`` clustering keys, which is not partitioning. The partition
+lifecycle intents that have a protocol therefore refuse with ``refused`` +
+``absent`` and a non-empty tuple of ``PartitionOperation`` alternatives rather
+than falling silent, so a caller can distinguish "this backend has no
+mechanism" from "no action needed". The one operation with an ordinary DDL
+mechanism is the whole-table drop, which adapts the backend's DROP TABLE
+answer. Every other operation has no protocol at all: that is a structural
+skip (``implemented=False``), not an ``absent`` value.
 
 Each refusal reports exactly the plan properties it was asked about, with the
 reason on the property report -- never on the value.
@@ -19,12 +21,38 @@ from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.suggestion import (
     CreateTableRequest,
     DropTableRequest,
+    PartitionAddRequest,
+    PartitionAnalyzeRequest,
+    PartitionAttachRequest,
+    PartitionBuildRequest,
+    PartitionCheckRequest,
+    PartitionCoalesceRequest,
+    PartitionDetachRequest,
+    PartitionDropRequest,
+    PartitionExchangeRequest,
+    PartitionMergeRequest,
+    PartitionMoveRequest,
     PartitionOperation,
+    PartitionOptimizeRequest,
     PartitionProperty,
-    PartitionRequest,
+    PartitionRebuildRequest,
+    PartitionRemovePartitioningRequest,
+    PartitionRepairRequest,
+    PartitionRetentionRequest,
+    PartitionSplitRequest,
     PartitionStrategy,
+    PartitionSubAddRequest,
+    PartitionSubCoalesceRequest,
+    PartitionSubDropRequest,
+    PartitionSubExchangeRequest,
+    PartitionSubMergeRequest,
+    PartitionSubMoveRequest,
+    PartitionSubSplitRequest,
+    PartitionTableDropRequest,
+    PartitionTruncateRequest,
     SuggestionAnswerStatus,
     SuggestionValueState,
+    resolve_partition_suggestion,
 )
 from rhosocial.activerecord.backend.suggestion.protocols import (
     CreateTableSuggestionSupport,
@@ -40,7 +68,6 @@ from rhosocial.activerecord.backend.suggestion.protocols import (
 )
 
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
-
 
 #: Every lifecycle intent Snowflake answers, with its method and protocol.
 INTENTS = [
@@ -58,8 +85,41 @@ INTENTS = [
     ("merge", "suggest_partition_merge", PartitionMergeSuggestionSupport),
 ]
 
-#: The plan properties each intent asks about; a refusal reports all of them
-#: (and nothing it was not asked about).
+#: The operations Snowflake answers; every other operation has no protocol.
+IMPLEMENTED = {PartitionOperation(intent) for intent, _method, _protocol in INTENTS}
+
+#: One request class per operation: one operation, one request, one protocol.
+REQUEST_CLASSES = {
+    PartitionOperation.BUILD: PartitionBuildRequest,
+    PartitionOperation.ADD: PartitionAddRequest,
+    PartitionOperation.DROP: PartitionDropRequest,
+    PartitionOperation.TRUNCATE: PartitionTruncateRequest,
+    PartitionOperation.DETACH: PartitionDetachRequest,
+    PartitionOperation.ATTACH: PartitionAttachRequest,
+    PartitionOperation.EXCHANGE: PartitionExchangeRequest,
+    PartitionOperation.SPLIT: PartitionSplitRequest,
+    PartitionOperation.MERGE: PartitionMergeRequest,
+    PartitionOperation.COALESCE: PartitionCoalesceRequest,
+    PartitionOperation.REMOVE_PARTITIONING: PartitionRemovePartitioningRequest,
+    PartitionOperation.MOVE: PartitionMoveRequest,
+    PartitionOperation.ANALYZE: PartitionAnalyzeRequest,
+    PartitionOperation.CHECK: PartitionCheckRequest,
+    PartitionOperation.OPTIMIZE: PartitionOptimizeRequest,
+    PartitionOperation.REBUILD: PartitionRebuildRequest,
+    PartitionOperation.REPAIR: PartitionRepairRequest,
+    PartitionOperation.RETENTION: PartitionRetentionRequest,
+    PartitionOperation.TABLE_DROP: PartitionTableDropRequest,
+    PartitionOperation.SUB_ADD: PartitionSubAddRequest,
+    PartitionOperation.SUB_DROP: PartitionSubDropRequest,
+    PartitionOperation.SUB_SPLIT: PartitionSubSplitRequest,
+    PartitionOperation.SUB_MERGE: PartitionSubMergeRequest,
+    PartitionOperation.SUB_MOVE: PartitionSubMoveRequest,
+    PartitionOperation.SUB_EXCHANGE: PartitionSubExchangeRequest,
+    PartitionOperation.SUB_COALESCE: PartitionSubCoalesceRequest,
+}
+
+#: The plan properties each answered intent asks about; a refusal reports all
+#: of them (and nothing it was not asked about).
 REQUESTED = {
     "build": (
         PartitionProperty.STRATEGY,
@@ -101,38 +161,37 @@ def dialect():
 
 
 def _request(intent, dialect):
-    """Build one explicit request, with a real Table where the field is one."""
-    requested = REQUESTED[intent]
-    if intent == "build":
-        return PartitionRequest.for_build(
-            PartitionStrategy.HASH, requested=requested
-        )
-    if intent == "add":
-        return PartitionRequest.for_add(PartitionStrategy.RANGE, requested=requested)
-    if intent == "drop":
-        return PartitionRequest.for_drop(PartitionStrategy.LIST, requested=requested)
-    if intent == "retention":
-        return PartitionRequest.for_retention(
-            PartitionStrategy.RANGE, requested=requested
-        )
-    if intent == "table_drop":
-        return PartitionRequest.for_table_drop(
-            PartitionStrategy.HASH,
-            table=Table(dialect, "events"),
-            requested=requested,
-        )
-    if intent == "remove_partitioning":
-        return PartitionRequest.for_remove_partitioning(
-            PartitionStrategy.RANGE, requested=requested
-        )
-    if intent == "split":
-        return PartitionRequest.for_split(PartitionStrategy.LIST, requested=requested)
-    return PartitionRequest.for_merge(PartitionStrategy.RANGE, requested=requested)
+    """Build the one request class of ``intent``, with a real Table where read."""
+    operation = PartitionOperation(intent)
+    fields = {}
+    if intent in REQUESTED:
+        fields["requested"] = REQUESTED[intent]
+    if operation is PartitionOperation.TABLE_DROP:
+        fields["table"] = Table(dialect, "events")
+    return REQUEST_CLASSES[operation](PartitionStrategy.RANGE, **fields)
 
 
 @pytest.mark.parametrize("intent,method,protocol", INTENTS, ids=[i[0] for i in INTENTS])
 def test_every_protocol_is_satisfied(dialect, intent, method, protocol):
     assert isinstance(dialect, protocol)
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [operation for operation in PartitionOperation if operation not in IMPLEMENTED],
+    ids=[operation.value for operation in PartitionOperation if operation not in IMPLEMENTED],
+)
+def test_every_other_operation_is_a_structural_skip(dialect, operation):
+    resolution = resolve_partition_suggestion(dialect, _request(operation.value, dialect))
+    assert resolution.implemented is False
+    assert resolution.answer is None
+
+
+@pytest.mark.parametrize("intent,method,protocol", INTENTS, ids=[i[0] for i in INTENTS])
+def test_every_answered_operation_resolves_to_a_typed_answer(dialect, intent, method, protocol):
+    resolution = resolve_partition_suggestion(dialect, _request(intent, dialect))
+    assert resolution.implemented is True
+    assert resolution.answer is not None
 
 
 def test_table_lifecycle_is_a_pair(dialect):
@@ -154,9 +213,7 @@ def test_table_lifecycle_is_a_pair(dialect):
     [case for case in INTENTS if case[0] != "table_drop"],
     ids=[case[0] for case in INTENTS if case[0] != "table_drop"],
 )
-def test_every_partition_only_intent_refuses_structurally(
-    dialect, intent, method, protocol
-):
+def test_every_partition_only_intent_refuses_structurally(dialect, intent, method, protocol):
     suggestion = getattr(dialect, method)(_request(intent, dialect))
     assert suggestion.status is SuggestionAnswerStatus.REFUSED
     assert suggestion.state is SuggestionValueState.ABSENT
@@ -182,8 +239,7 @@ def test_automatic_partitioning_does_not_turn_a_suggestion_into_an_action(dialec
         if intent == "table_drop":
             continue
         assert (
-            getattr(dialect, method)(_request(intent, dialect)).state
-            is SuggestionValueState.ABSENT
+            getattr(dialect, method)(_request(intent, dialect)).state is SuggestionValueState.ABSENT
         )
 
 

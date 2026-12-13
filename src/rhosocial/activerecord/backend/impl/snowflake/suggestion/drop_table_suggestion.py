@@ -41,7 +41,7 @@ class SnowflakeDropTableSuggestionMixin:
 
     def suggest_drop_table(self, request) -> DropTableSuggestion:
         # The partition table-drop adapter reuses this method with a
-        # PartitionRequest, so the DROP TABLE options are read off the
+        # PartitionTableDropRequest, so the DROP TABLE options are read off the
         # request type that declares them.
         table = request.table
         if isinstance(request, DropTableRequest):
@@ -54,7 +54,8 @@ class SnowflakeDropTableSuggestionMixin:
             inbound_foreign_keys = tuple(request.inbound_foreign_keys or ())
         else:
             # The partition table-drop adapter reuses this method with a
-            # PartitionRequest, which carries none of the DROP TABLE options.
+            # PartitionTableDropRequest, which carries none of the DROP TABLE
+            # options.
             if_exists = False
             cascade = False
             restrict = False

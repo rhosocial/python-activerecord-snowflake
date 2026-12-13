@@ -12,8 +12,8 @@ from __future__ import annotations
 from ....suggestion import (
     PartitionOperation,
     PartitionProperty,
+    PartitionRemovePartitioningRequest,
     PartitionRemovePartitioningSuggestion,
-    PartitionRequest,
 )
 from ._common import _refused
 
@@ -24,7 +24,7 @@ class SnowflakePartitionRemovePartitioningSuggestionMixin:
     """Answer Snowflake's lack of declarative partitioning explicitly."""
 
     def suggest_partition_remove_partitioning(
-        self, request: PartitionRequest
+        self, request: PartitionRemovePartitioningRequest
     ) -> PartitionRemovePartitioningSuggestion:
         return _refused(
             request,

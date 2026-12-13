@@ -9,9 +9,9 @@ merge two adjacent partitions; the refusal is explicit rather than silence.
 from __future__ import annotations
 
 from ....suggestion import (
+    PartitionMergeRequest,
     PartitionMergeSuggestion,
     PartitionProperty,
-    PartitionRequest,
 )
 from ._common import _refused
 
@@ -21,7 +21,7 @@ __all__ = ["SnowflakePartitionMergeSuggestionMixin"]
 class SnowflakePartitionMergeSuggestionMixin:
     """Answer Snowflake's lack of declarative partitioning explicitly."""
 
-    def suggest_partition_merge(self, request: PartitionRequest) -> PartitionMergeSuggestion:
+    def suggest_partition_merge(self, request: PartitionMergeRequest) -> PartitionMergeSuggestion:
         return _refused(
             request,
             PartitionMergeSuggestion,

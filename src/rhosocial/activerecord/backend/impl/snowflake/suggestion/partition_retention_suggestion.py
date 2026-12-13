@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from ....suggestion import (
     PartitionProperty,
-    PartitionRequest,
+    PartitionRetentionRequest,
     PartitionRetentionSuggestion,
 )
 from ._common import _refused
@@ -22,7 +22,7 @@ class SnowflakePartitionRetentionSuggestionMixin:
     """Answer Snowflake's lack of declarative partitioning explicitly."""
 
     def suggest_partition_retention(
-        self, request: PartitionRequest
+        self, request: PartitionRetentionRequest
     ) -> PartitionRetentionSuggestion:
         return _refused(
             request,

@@ -9,9 +9,9 @@ add or attach a partition; the refusal is explicit rather than silence.
 from __future__ import annotations
 
 from ....suggestion import (
+    PartitionAddRequest,
     PartitionAddSuggestion,
     PartitionProperty,
-    PartitionRequest,
 )
 from ._common import _refused
 
@@ -21,7 +21,7 @@ __all__ = ["SnowflakePartitionAddSuggestionMixin"]
 class SnowflakePartitionAddSuggestionMixin:
     """Answer Snowflake's lack of declarative partitioning explicitly."""
 
-    def suggest_partition_add(self, request: PartitionRequest) -> PartitionAddSuggestion:
+    def suggest_partition_add(self, request: PartitionAddRequest) -> PartitionAddSuggestion:
         return _refused(
             request,
             PartitionAddSuggestion,
