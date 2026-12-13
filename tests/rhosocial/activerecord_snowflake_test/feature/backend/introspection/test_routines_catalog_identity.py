@@ -25,7 +25,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
-from rhosocial.activerecord.backend.impl.snowflake.expression.introspection import (
+from rhosocial.activerecord.backend.impl.snowflake.expression.introspection.introspection import (
     SnowflakeFileFormatListQueryStatement,
     SnowflakeFunctionListQueryStatement,
     SnowflakePipeListQueryStatement,

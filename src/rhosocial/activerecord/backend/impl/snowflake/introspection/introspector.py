@@ -28,6 +28,7 @@ Design principle: Sync and Async are separate and cannot coexist.
 import asyncio
 import copy
 import warnings
+from dataclasses import replace
 from typing import Any, Dict, List, Optional
 
 from rhosocial.activerecord.backend.introspection.base import (
@@ -42,6 +43,7 @@ from rhosocial.activerecord.backend.introspection.cache import (
 from rhosocial.activerecord.backend.introspection.executor import (
     IntrospectorExecutor,
 )
+from rhosocial.activerecord.backend.introspection.errors import ObjectNotFoundError
 from rhosocial.activerecord.backend.introspection.types import (
     ColumnNullable,
     IndexColumnInfo,
@@ -54,23 +56,33 @@ from rhosocial.activerecord.backend.introspection.types import (
     IntrospectionTableInfo,
     IntrospectionTriggerInfo,
     IntrospectionViewInfo,
+    ItemKind,
+    PartitionState,
     ReferentialAction,
     SequenceInfo,
+    SequenceState,
+    TableState,
 )
 
-from ..expression.introspection import (
+from ..expression.introspection.introspection import (
     SnowflakeDatabaseListQueryStatement,
     SnowflakeFileFormatListQueryStatement,
     SnowflakeFunctionListQueryStatement,
+    SnowflakeObjectExistsQueryStatement,
     SnowflakePipeListQueryStatement,
     SnowflakeProcedureListQueryStatement,
     SnowflakeSchemaListQueryStatement,
     SnowflakeSequenceListQueryStatement,
     SnowflakeStageListQueryStatement,
     SnowflakeStreamListQueryStatement,
+    SnowflakeTableStateQueryStatement,
     SnowflakeTableStorageMetricsQueryStatement,
     SnowflakeTaskListQueryStatement,
     SnowflakeWarehouseListQueryStatement,
+)
+from .status_introspector import (
+    AsyncSnowflakeStatusIntrospector,
+    SnowflakeStatusIntrospector,
 )
 from .table_types import core_table_type, read_table_type
 from .types import (
@@ -95,6 +107,61 @@ class SnowflakeIntrospectorMixin(IntrospectorMixin):
     SQL generation is delegated to the Dialect layer via Expression.to_sql()
     which calls SnowflakeIntrospectionMixin.format_*_query() methods.
     """
+
+    #: Kinds this engine has no objects of, in any shape core names.
+    #:
+    #: Snowflake has no user-defined types or domains -- its semi-structured
+    #: types (``VARIANT``, ``OBJECT``, ``ARRAY``) are built in and are not
+    #: named objects. It has no extensions, no tablespaces, no SQL Server-style
+    #: partition functions/schemes, and no full-text catalogues. It also has no
+    #: secondary indexes: a clustering key is engine-managed, has no name and
+    #: cannot be created or dropped, so ``INDEX`` names nothing either. For all
+    #: of these the honest answer is a definite ``False``, not a refusal --
+    #: there is no catalogue to be missing a query for.
+    ITEM_KINDS_WITHOUT_OBJECTS = frozenset(
+        {
+            ItemKind.TYPE,
+            ItemKind.DOMAIN,
+            ItemKind.INDEX,
+            ItemKind.EXTENSION,
+            ItemKind.TABLESPACE,
+            ItemKind.PARTITION_FUNCTION,
+            ItemKind.PARTITION_SCHEME,
+            ItemKind.FULLTEXT_CATALOG,
+        }
+    )
+
+    #: Kinds answered by a catalogue query, one per entry in the dialect's
+    #: ``_OBJECT_EXISTS_VIEWS``. Together with ``ITEM_KINDS_WITHOUT_OBJECTS``
+    #: this covers every ``ItemKind``, so ``item_exists`` refuses nothing
+    #: today. Declared, not derived at the call site, so an offline guard can
+    #: assert each kind's branch.
+    ITEM_KINDS_WITH_QUERY = frozenset(
+        {
+            ItemKind.SCHEMA,
+            ItemKind.TABLE,
+            ItemKind.SEQUENCE,
+            ItemKind.FUNCTION,
+        }
+    )
+
+    @classmethod
+    def item_kind_branch(cls, kind: ItemKind) -> str:
+        """How ``item_exists`` must treat one ``ItemKind``.
+
+        ``"absent"`` -- this engine has no such objects: answer ``False`` with
+        no query. ``"query"`` -- read the catalogue and answer from the rows.
+        ``"unanswerable"`` -- the engine is meant to have them and this backend
+        has no query: refuse. The third label is empty today; it stays in the
+        code so a future supported kind cannot silently fall through to
+        ``False``.
+        """
+        kind = ItemKind(kind)
+        if kind in cls.ITEM_KINDS_WITHOUT_OBJECTS:
+            return "absent"
+        if kind in cls.ITEM_KINDS_WITH_QUERY:
+            return "query"
+        return "unanswerable"
 
     @property
     def default_schema(self) -> str:
@@ -392,6 +459,48 @@ class SnowflakeIntrospectorMixin(IntrospectorMixin):
                 )
             )
         return sequences
+
+    def parse_sequence_states(
+        self,
+        rows: List[Dict[str, Any]],
+        schema: str,
+    ) -> List[SequenceState]:
+        """Project ``SequenceInfo`` onto core's neutral ``SequenceState``.
+
+        The projection, not a second parser: the catalogue rows are read once
+        by :meth:`parse_sequences`, and the neutral shape is what that answer
+        carries once the engine-specific fields are set aside. That is the
+        arrangement the introspection rule names -- the complete class is this
+        backend's, the neutral one is a view of it -- and it keeps the two from
+        disagreeing about which column holds which fact.
+
+        ``owned_by`` is ``None`` deliberately. ``SEQUENCE_OWNER`` is a *role*,
+        not a column: PostgreSQL's sequences are owned by a table column, and
+        writing a role name into that slot would make the two engines' answers
+        read alike while meaning different things. The role stays in ``raw``
+        under its catalogue name.
+
+        ``START_VALUE`` and ``INCREMENT`` are the only figure slots this class
+        carries; the catalogue's ``NEXT_VALUE`` is the value the sequence will
+        produce next, not a last-produced value, so it stays in ``raw`` too.
+        """
+        return [
+            SequenceState(
+                name=sequence.name,
+                schema=sequence.schema,
+                owned_by=None,
+                start=sequence.start_value,
+                increment=sequence.increment,
+                raw={
+                    "snowflake_catalog": sequence.extra.get("snowflake_catalog"),
+                    "snowflake_owner": sequence.extra.get("snowflake_owner"),
+                    "snowflake_next_value": sequence.extra.get("snowflake_next_value"),
+                    "snowflake_ordered": sequence.extra.get("snowflake_ordered"),
+                    "snowflake_data_type": sequence.data_type,
+                },
+            )
+            for sequence in self.parse_sequences(rows, schema)
+        ]
 
     def parse_stages(
         self,
@@ -834,6 +943,78 @@ class SnowflakeIntrospectorMixin(IntrospectorMixin):
             )
         return tables
 
+    def parse_table_state(
+        self,
+        rows: List[Dict[str, Any]],
+        table_name: str,
+        schema: str,
+    ) -> TableState:
+        """Read one ``TABLES`` row onto core's neutral ``TableState``.
+
+        ``kind`` is ``temporary`` when ``IS_TEMPORARY`` is ``YES`` or the
+        catalogue's own ``TABLE_TYPE`` spelling says ``TEMPORARY TABLE``,
+        ``transient`` when ``IS_TRANSIENT`` is ``YES``, and ``regular``
+        otherwise. Temporary wins over transient because it is the more
+        specific answer: Snowflake's temporary tables are short-lived objects
+        whose rows and metadata are session-scoped, while a transient table
+        persists without Time Travel/Fail-safe.
+
+        ``traits`` carries what the kind slot cannot: ``clustered`` when the
+        catalogue reports a ``CLUSTERING_KEY`` (the value itself is in ``raw``,
+        because a trait is a fact and the key is a text), and
+        ``auto_clustering`` when ``AUTO_CLUSTERING_ON`` is true. The catalogue's
+        table-type spelling is kept in ``raw`` for the same reason
+        :meth:`parse_tables` keeps it -- a vendor kind such as ``HYBRID TABLE``
+        must not be folded away at the only layer that saw it.
+
+        ``partitioning`` is not set here: it is the manager's answer, not this
+        row's, and :meth:`SnowflakeIntrospector.get_table_state` fills it from
+        :meth:`SnowflakeIntrospector.get_partition_state`.
+
+        An empty answer raises :class:`ObjectNotFoundError` rather than
+        returning a state for a table that is not there -- ``TableState`` has
+        no "absent" value and a fabricated one would read as a real table.
+        """
+        if not rows:
+            raise ObjectNotFoundError("table", table_name, schema)
+
+        row = self._upper_row(rows[0])
+        raw_type = read_table_type(row.get("TABLE_TYPE"))
+        is_temporary = (
+            self._as_flag(row.get("IS_TEMPORARY")) or raw_type == "TEMPORARY TABLE"
+        )
+        is_transient = self._as_flag(row.get("IS_TRANSIENT"))
+        clustering_key = row.get("CLUSTERING_KEY")
+        auto_clustering = self._as_flag(row.get("AUTO_CLUSTERING_ON"))
+
+        traits = []
+        if clustering_key:
+            traits.append("clustered")
+        if auto_clustering:
+            traits.append("auto_clustering")
+
+        if is_temporary:
+            kind = "temporary"
+        elif is_transient:
+            kind = "transient"
+        else:
+            kind = "regular"
+
+        return TableState(
+            name=row.get("TABLE_NAME") or table_name,
+            schema=row.get("TABLE_SCHEMA") or schema,
+            kind=kind,
+            traits=tuple(traits),
+            comment=row.get("COMMENT"),
+            raw={
+                "snowflake_table_type": raw_type,
+                "snowflake_clustering_key": clustering_key,
+                "snowflake_is_transient": is_transient,
+                "snowflake_is_temporary": is_temporary,
+                "snowflake_auto_clustering_on": auto_clustering,
+            },
+        )
+
     #: Concept name -> the ``INFORMATION_SCHEMA.COLUMNS`` column that carries
     #: that concept's width.
     #:
@@ -854,9 +1035,9 @@ class SnowflakeIntrospectorMixin(IntrospectorMixin):
     #: "STRING, TEXT, VARCHAR2, NVARCHAR, NVARCHAR2, CHAR VARYING, NCHAR
     #: VARYING -- Synonymous with VARCHAR."  A *sized* ``TEXT(50)`` column is
     #: therefore a 50-character variable-length string, and it is parsed as one;
-    #: a bare ``TEXT`` stays :class:`~...expression.types.TextType`, because the
+    #: a bare ``TEXT`` stays :class:`~...expression.types.types.TextType`, because the
     #: bare form genuinely is the unbounded concept.  See
-    #: :meth:`~...mixins.types.SnowflakeTypeSupportMixin.parse_type`.
+    #: :class:`~.type_parser.SnowflakeTypeParser`.
     _SNOW_WIDTH_COLUMN = {
         "varchar": "CHARACTER_MAXIMUM_LENGTH",
         "char": "CHARACTER_MAXIMUM_LENGTH",
@@ -946,10 +1127,10 @@ class SnowflakeIntrospectorMixin(IntrospectorMixin):
         row: Dict[str, Any],
         dialect: Any,
     ) -> str:
-        """The one type string ``parse_type`` is asked to read, size included.
+        """The one type string the introspection parser is asked to read, size included.
 
         Snowflake splits what a caller writes as a single type across several
-        catalog columns, so handing ``parse_type`` the bare ``DATA_TYPE`` alone
+        catalog columns, so handing the parser the bare ``DATA_TYPE`` alone
         throws away the size and only the size.  Measured on this worktree with
         the query in :meth:`~...mixins.introspection.SnowflakeIntrospectionMixin.format_column_info_query_statement`:
         a ``VARCHAR(50)`` column answered ``16777216`` -- the *bare* word reached
@@ -987,20 +1168,17 @@ class SnowflakeIntrospectorMixin(IntrospectorMixin):
         The exact numeric shape is the one whose reported pair used to be folded
         back to the bare word, and that folding is gone.  It existed only because
         a declaration that named no precision could carry none: the bare word was
-        the one thing it could compare equal to.  Core now resolves
-        ``DecimalType.precision``/``scale`` against
-        :meth:`~...mixins.types.SnowflakeTypeSupportMixin.type_parameter_defaults`
-        at read time, so ``DecimalType(dialect)`` carries 38/0 and
+        the one thing it could compare equal to.  The introspection parser reads
         ``NUMBER(38, 0)`` -- the pair the catalog reported, and the manual's own
-        words for a bare ``NUMBER`` -- parses to an equal object.  Composing the
-        pair the catalog actually reported is therefore both safe and more
-        honest: ``data_type_full`` says what the size is instead of repeating a
-        word whose size was only implied.
+        words for a bare ``NUMBER`` -- as a type carrying that precision and
+        scale.  Composing the pair the catalog actually reported is therefore
+        both safe and more honest: ``data_type_full`` says what the size is
+        instead of repeating a word whose size was only implied.
         """
-        from rhosocial.activerecord.backend.expression.types._base import DataType
+        from .type_parser import SnowflakeTypeParser
 
         word = row.get("DATA_TYPE") or "VARCHAR"
-        # Which concept the catalog's word names is the dialect's answer, not
+        # Which concept the catalog's word names is the parser's answer, not
         # this file's: parse the bare word and read the identity off the result.
         # An unreadable word is caught here rather than raised, because not being
         # able to name its concept is the same as not knowing which column would
@@ -1008,7 +1186,7 @@ class SnowflakeIntrospectorMixin(IntrospectorMixin):
         # on, and :meth:`parse_data_type` is where the unreadable type is
         # reported and degraded to ``None`` for that one column.
         try:
-            concept = getattr(DataType.parse_data_type_str(dialect, word), "name", None)
+            concept = getattr(SnowflakeTypeParser(dialect).parse(word), "name", None)
         except Exception:  # noqa: BLE001 -- see the docstring
             concept = None
         width_column = self._SNOW_WIDTH_COLUMN.get(concept)
@@ -1042,19 +1220,19 @@ class SnowflakeIntrospectorMixin(IntrospectorMixin):
         same reason.
 
         The string handed in is built by :meth:`_catalog_type_string` and is read
-        by the dialect's own ``parse_type``, so a type Snowflake adds cannot
-        fail here unless it fails in ``parse_type`` too -- and ``parse_type``
+        by the introspection-only ``SnowflakeTypeParser``, so a type Snowflake
+        adds cannot fail here unless it fails in the parser too -- and the parser
         ends in ``CustomType``, whose constructor validates the raw name, so an
         unmodelled type still parses rather than raises.
         """
-        from rhosocial.activerecord.backend.expression.types._base import DataType
+        from .type_parser import SnowflakeTypeParser
 
         try:
-            return DataType.parse_data_type_str(dialect, composed)
+            return SnowflakeTypeParser(dialect).parse(composed)
         except Exception as exc:  # noqa: BLE001 -- see the docstring
             warnings.warn(
                 f"Snowflake reported column type {composed!r} (DATA_TYPE "
-                f"{row.get('DATA_TYPE')!r}), which this backend's parse_type "
+                f"{row.get('DATA_TYPE')!r}), which this backend's type parser "
                 f"could not read ({type(exc).__name__}: {exc}). That column's "
                 f"parsed_data_type is left unset, so the schema differ will "
                 f"compare its data_type string rather than the type object. "
@@ -1345,6 +1523,20 @@ class SnowflakeIntrospector(SnowflakeIntrospectorMixin, AbstractIntrospector):
         cache: Optional[IntrospectionCache] = None,
     ) -> None:
         super().__init__(backend, executor, cache)
+        self._status_instance: Optional[SnowflakeStatusIntrospector] = None
+
+    @property
+    def status(self) -> SnowflakeStatusIntrospector:
+        """Snowflake status introspector (lazily created).
+
+        The status family is a view onto the same backend and executor this
+        introspector already holds, so it is created on first use rather than
+        during connection setup -- a connection that never asks for status
+        pays nothing for it.
+        """
+        if self._status_instance is None:
+            self._status_instance = SnowflakeStatusIntrospector(self._backend, self._executor)
+        return self._status_instance
 
     def get_table_info(
         self, table_name: str, schema: Optional[str] = None
@@ -1403,8 +1595,16 @@ class SnowflakeIntrospector(SnowflakeIntrospectorMixin, AbstractIntrospector):
         self._cache.set(key, result)
         return result
 
-    def list_schemas(self, database: Optional[str] = None) -> List[SnowflakeSchemaInfo]:
+    def list_schema_infos(self, database: Optional[str] = None) -> List[SnowflakeSchemaInfo]:
         """List the schemas of *database*, or of the session's current one.
+
+        This is Snowflake's own complete answer -- owner, transient flag,
+        managed-access flag, retention, timestamps and comment -- and it is
+        named ``list_schema_infos`` because core's neutral ``list_schemas()``
+        now answers a different question: the bare names, with no database
+        parameter. Both are kept because they answer what each one promises:
+        the neutral method is the cross-dialect entry point, this one is the
+        catalogue's full record.
 
         ``SCHEMATA`` is a database-level view (documented on
         https://docs.snowflake.com/en/sql-reference/info-schema/schemata),
@@ -1415,10 +1615,11 @@ class SnowflakeIntrospector(SnowflakeIntrospectorMixin, AbstractIntrospector):
         for the quoting rule.
 
         The ``database`` is part of the cache key as a positional
-        discriminator, so ``list_schemas()`` and ``list_schemas("OTHER")``
-        cannot answer each other -- ``schema=`` would be the wrong slot for
-        it, because that parameter names the schema of the *requested*
-        objects, and here the database is the container being enumerated.
+        discriminator, so ``list_schema_infos()`` and
+        ``list_schema_infos("OTHER")`` cannot answer each other -- ``schema=``
+        would be the wrong slot for it, because that parameter names the
+        schema of the *requested* objects, and here the database is the
+        container being enumerated.
         """
         key = self._cache.key(IntrospectionScope.SCHEMA, database or "*", extra="schemas")
         cached = self._cache.get(key)
@@ -1428,6 +1629,28 @@ class SnowflakeIntrospector(SnowflakeIntrospectorMixin, AbstractIntrospector):
         result = self.parse_schemas(self._executor.execute(sql, params))
         self._cache.set(key, result)
         return result
+
+    def list_schemas(self) -> List[str]:
+        """The schema names of the session's current database.
+
+        Core's neutral answer is the names the server exposes, and it takes no
+        database parameter. Snowflake's namespaces live inside a database, so
+        "the schemas" means the current database's ``SCHEMATA`` rows; a caller
+        that needs another database, or the owner/comment/retention of each
+        row, calls :meth:`list_schema_infos`, which is this backend's complete
+        answer.
+
+        The names are the catalogue's spelling -- uppercase unless a schema
+        was created with a quoted name -- and are not filtered: the catalogue
+        itself lists ``INFORMATION_SCHEMA`` and ``PUBLIC`` as rows.
+        """
+        key = self._cache.key(IntrospectionScope.SCHEMA, extra="schema_names")
+        cached = self._cache.get(key)
+        if cached is not None:
+            return cached
+        names = [info.name for info in self.list_schema_infos()]
+        self._cache.set(key, names)
+        return names
 
     def list_warehouses(self) -> List[SnowflakeWarehouseInfo]:
         """List the virtual warehouses the session's role can see.
@@ -1698,6 +1921,209 @@ class SnowflakeIntrospector(SnowflakeIntrospectorMixin, AbstractIntrospector):
         self._cache.set(key, result)
         return result
 
+    # ------------------------------------------------------------------ #
+    # Neutral object state -- core's dataclasses, not this backend's
+    # ------------------------------------------------------------------ #
+
+    def get_table_state(
+        self,
+        table_name: str,
+        schema: Optional[str] = None,
+    ) -> TableState:
+        """Read one table's kind, traits, comment and partition answer.
+
+        The row is the ``INFORMATION_SCHEMA.TABLES`` row for the table itself
+        (see :meth:`~..mixins.introspection.SnowflakeIntrospectionMixin.format_table_state_query_statement`),
+        parsed by :meth:`parse_table_state`. ``kind`` is ``regular``,
+        ``transient`` or ``temporary``; ``traits`` carries ``clustered`` and
+        ``auto_clustering``; the catalogue's own kind spelling and the
+        clustering key text stay in ``raw``.
+
+        ``partitioning`` is filled from :meth:`get_partition_state`, which
+        answers "no user-declared scheme" for every table this engine stores
+        itself. A caller reading the state therefore sees an explicit
+        ``PartitionState(scheme=None)`` rather than ``None``, and knows the
+        question was answered.
+
+        ``StorageOptionsState`` keeps its defaults on purpose. ``TABLES``
+        reports none of the parameters it could carry -- charset, collation,
+        compression, tablespace, engine -- because Snowflake does not have
+        those table properties in that shape; its storage parameters
+        (retention, DDL collation, stage properties) are ``SHOW TABLES`` facts
+        this backend does not read. A default here means "the engine's own
+        behaviour", which is what core's contract says ``None`` means, not an
+        unknown.
+
+        A table that does not exist raises
+        :class:`~rhosocial.activerecord.backend.introspection.errors.ObjectNotFoundError`:
+        the neutral signature returns a ``TableState``, which has no absent
+        value, and a fabricated state would read as a real table. The same
+        exception answers a name that is a view: ``TableState.kind`` names
+        table kinds, so a view is not this question's object and
+        :meth:`get_view_info` is where a view is described.
+
+        The answer is cached under the table scope with an ``extra`` slot, so
+        it cannot be served for, or into, ``get_table_info``'s answer.
+        """
+        target_schema = schema if schema is not None else self.default_schema
+        key = self._cache.key(
+            IntrospectionScope.TABLE, table_name, schema=target_schema, extra="state"
+        )
+        cached = self._cache.get(key)
+        if cached is not None:
+            return cached
+
+        sql, params = SnowflakeTableStateQueryStatement(
+            self.dialect, table_name=table_name, schema=target_schema
+        ).to_sql()
+        state = self.parse_table_state(
+            self._executor.execute(sql, params), table_name, target_schema
+        )
+        state = replace(
+            state, partitioning=self.get_partition_state(table_name, schema)
+        )
+        self._cache.set(key, state)
+        return state
+
+    def get_partition_state(
+        self,
+        table_name: str,
+        schema: Optional[str] = None,
+        include_stats: bool = False,
+    ) -> Optional[PartitionState]:
+        """Answer "no user-declared partition scheme", and say what that means.
+
+        Snowflake has no addressable partitions. Every standard table is
+        divided into micro-partitions by the engine, and nothing -- no DDL, no
+        partition name, no id -- addresses one; ``partition_capability()`` on
+        the dialect records ``AUTOMATIC`` for exactly that reason, and
+        ``supports_table_partitioning()`` is ``False`` because it asks only
+        whether addressable partition DDL exists. The neutral closed set
+        (``PartitionScheme``) names *declarative* schemes, so this engine
+        declares none: ``scheme`` is ``None`` and ``bounds`` is empty.
+
+        That is an answer, not a fabricated listing. Returning
+        ``PartitionState(scheme=None)`` says "asked, and there is no scheme",
+        which is stronger than core's ``None`` ("not partitioned") and much
+        stronger than the base refusal, which would claim the backend cannot
+        tell whether a table is partitioned at all. A migration planner needs
+        the difference: on this engine, carrying a source table's declarative
+        partitioning over is a no-op to report, not an error to abort on.
+
+        ``include_stats`` asks for per-partition row counts and bytes. There
+        is no partition here to measure, so nothing is queried and the flag
+        changes nothing; the bound list stays empty rather than made up.
+        ``raw`` records the engine's actual arrangement so a reader is not left
+        guessing why the answer is empty.
+
+        Two caveats belong to the caller, not to a wider state object. First,
+        this method reads no catalogue, so it does not check that the table
+        exists -- ``get_table_state`` and ``table_exists`` are the existence
+        questions. Second, external tables declare a partition *expression*
+        with ``PARTITION BY (cols)``, and no view this backend reads reports
+        it; a plan touching an external table must read
+        ``get_table_state(...).raw["snowflake_table_type"]`` and must not read
+        ``scheme=None`` as "unpartitioned". Nothing is invented for that case.
+        """
+        return PartitionState(
+            scheme=None,
+            raw={
+                "snowflake_partitioning": "automatic",
+                "snowflake_addressable_partitions": False,
+            },
+        )
+
+    def list_sequence_states(
+        self,
+        schema: Optional[str] = None,
+    ) -> List[SequenceState]:
+        """Read the standalone sequences of one schema as neutral states.
+
+        The same ``INFORMATION_SCHEMA.SEQUENCES`` read as
+        :meth:`list_sequences`, projected onto core's ``SequenceState`` by
+        :meth:`parse_sequence_states`; the two answers share the catalogue row
+        and differ only in shape, which is why they are separate methods rather
+        than one returning a union. ``owned_by`` is ``None`` because the view's
+        only ownership column is a role name, not a column reference.
+        """
+        target_schema = schema if schema is not None else self.default_schema
+        key = self._cache.key(
+            IntrospectionScope.SEQUENCE, schema=target_schema, extra="sequence_states"
+        )
+        cached = self._cache.get(key)
+        if cached is not None:
+            return cached
+
+        sql, params = SnowflakeSequenceListQueryStatement(
+            self.dialect, schema=target_schema
+        ).to_sql()
+        result = self.parse_sequence_states(
+            self._executor.execute(sql, params), target_schema
+        )
+        self._cache.set(key, result)
+        return result
+
+    def item_exists(
+        self,
+        kind: ItemKind,
+        name: str,
+        schema: Optional[str] = None,
+    ) -> bool:
+        """Whether one named shared object of ``kind`` exists.
+
+        Core's three-case rule, with every kind classified rather than refused
+        wholesale:
+
+        * kinds in ``ITEM_KINDS_WITHOUT_OBJECTS`` -- ``TYPE``, ``DOMAIN``,
+          ``INDEX``, ``EXTENSION``, ``TABLESPACE``, ``PARTITION_FUNCTION``,
+          ``PARTITION_SCHEME``, ``FULLTEXT_CATALOG`` -- name nothing this
+          engine has, so the answer is a definite ``False`` with no query.
+          ``INDEX`` belongs here because Snowflake has no secondary indexes;
+          its clustering keys are engine-managed and are not named objects.
+        * kinds in ``ITEM_KINDS_WITH_QUERY`` -- ``SCHEMA``, ``TABLE``,
+          ``SEQUENCE``, ``FUNCTION`` -- are answered from the catalogue:
+
+          - ``SCHEMA`` -- ``INFORMATION_SCHEMA.SCHEMATA`` (the current
+            database's);
+          - ``TABLE`` -- ``INFORMATION_SCHEMA.TABLES``, with the view
+            spellings excluded, because a view is not a table;
+          - ``SEQUENCE`` -- ``INFORMATION_SCHEMA.SEQUENCES``;
+          - ``FUNCTION`` -- ``INFORMATION_SCHEMA.FUNCTIONS`` (user-defined and
+            external functions, not the built-ins).
+
+        * any other kind is a genuine gap: the engine is supposed to have such
+          objects and this backend has no query for them, so it refuses
+          through the protocol error naming ``item_exists``. No kind is in
+          that branch today -- the two declared sets cover every
+          ``ItemKind`` -- but the branch stays so a supported kind added to
+          core later cannot silently answer ``False``.
+
+        The question is one filtered row carrying the limit 1, not a listing
+        scanned in Python, so its cost does not grow with the schema. The
+        dialect formatter owns the kind-to-view mapping.
+
+        File formats and tags, which Snowflake *does* have, are not askable
+        through this method at all: core's ``ItemKind`` names neither. File
+        formats are answered by :meth:`list_file_formats`; tags have no
+        family in this backend yet. Procedures are likewise absent from
+        ``ItemKind`` and are answered by :meth:`list_routines`.
+
+        Not cached: a yes/no answer for a named object must not stay stale for
+        the cache's TTL, which is what a just-created object would be for.
+
+        ``kind`` is coerced through :class:`ItemKind`, so a caller holding the
+        catalogue word (``"sequence"``) asks the same question as one holding
+        the member. An unusable word raises that enum's own ``ValueError``.
+        """
+        kind = ItemKind(kind)
+        if self.item_kind_branch(kind) == "absent":
+            return False
+        target_schema = schema if schema is not None else self.default_schema
+        sql, params = SnowflakeObjectExistsQueryStatement(
+            self.dialect, kind=kind, name=name, schema=target_schema
+        ).to_sql()
+        return bool(self._executor.execute(sql, params))
+
 
 class _SnowflakeAsyncIntrospectorExecutor:
     """Async executor wrapping synchronous Snowflake cursor operations.
@@ -1748,6 +2174,20 @@ class AsyncSnowflakeIntrospector(SnowflakeIntrospectorMixin, AsyncAbstractIntros
         cache: Optional[IntrospectionCache] = None,
     ) -> None:
         super().__init__(backend, executor, cache)
+        self._status_instance: Optional[AsyncSnowflakeStatusIntrospector] = None
+
+    @property
+    def status(self) -> AsyncSnowflakeStatusIntrospector:
+        """Snowflake status introspector (lazily created).
+
+        The asynchronous twin of :attr:`SnowflakeIntrospector.status`; the
+        executor is the thread-pool one this introspector was built with.
+        """
+        if self._status_instance is None:
+            self._status_instance = AsyncSnowflakeStatusIntrospector(
+                self._backend, self._executor
+            )
+        return self._status_instance
 
     async def get_table_info(
         self, table_name: str, schema: Optional[str] = None
@@ -1795,10 +2235,14 @@ class AsyncSnowflakeIntrospector(SnowflakeIntrospectorMixin, AsyncAbstractIntros
         self._cache.set(key, result)
         return result
 
-    async def list_schemas(self, database: Optional[str] = None) -> List[SnowflakeSchemaInfo]:
+    async def list_schema_infos(
+        self, database: Optional[str] = None
+    ) -> List[SnowflakeSchemaInfo]:
         """List the schemas of *database*, or of the session's current one.
 
-        Asynchronous twin of :meth:`SnowflakeIntrospector.list_schemas`.
+        Asynchronous twin of :meth:`SnowflakeIntrospector.list_schema_infos`;
+        the ``database`` discriminator and the rename away from the neutral
+        ``list_schemas`` are explained there.
         """
         key = self._cache.key(IntrospectionScope.SCHEMA, database or "*", extra="schemas")
         cached = self._cache.get(key)
@@ -1808,6 +2252,19 @@ class AsyncSnowflakeIntrospector(SnowflakeIntrospectorMixin, AsyncAbstractIntros
         result = self.parse_schemas(await self._executor.execute(sql, params))
         self._cache.set(key, result)
         return result
+
+    async def list_schemas(self) -> List[str]:
+        """The schema names of the session's current database.
+
+        Asynchronous twin of :meth:`SnowflakeIntrospector.list_schemas`.
+        """
+        key = self._cache.key(IntrospectionScope.SCHEMA, extra="schema_names")
+        cached = self._cache.get(key)
+        if cached is not None:
+            return cached
+        names = [info.name for info in await self.list_schema_infos()]
+        self._cache.set(key, names)
+        return names
 
     async def list_warehouses(self) -> List[SnowflakeWarehouseInfo]:
         """List the virtual warehouses the session's role can see.
@@ -2033,3 +2490,106 @@ class AsyncSnowflakeIntrospector(SnowflakeIntrospectorMixin, AsyncAbstractIntros
         result = self.parse_streams(await self._executor.execute(sql, params))
         self._cache.set(key, result)
         return result
+
+    # ------------------------------------------------------------------ #
+    # Neutral object state -- async twins
+    # ------------------------------------------------------------------ #
+
+    async def get_table_state(
+        self,
+        table_name: str,
+        schema: Optional[str] = None,
+    ) -> TableState:
+        """Read one table's neutral state.
+
+        Asynchronous twin of :meth:`SnowflakeIntrospector.get_table_state`,
+        including the ``ObjectNotFoundError`` raised for a missing table and
+        the partition answer filled in from :meth:`get_partition_state`.
+        """
+        target_schema = schema if schema is not None else self.default_schema
+        key = self._cache.key(
+            IntrospectionScope.TABLE, table_name, schema=target_schema, extra="state"
+        )
+        cached = self._cache.get(key)
+        if cached is not None:
+            return cached
+
+        sql, params = SnowflakeTableStateQueryStatement(
+            self.dialect, table_name=table_name, schema=target_schema
+        ).to_sql()
+        state = self.parse_table_state(
+            await self._executor.execute(sql, params), table_name, target_schema
+        )
+        state = replace(
+            state, partitioning=await self.get_partition_state(table_name, schema)
+        )
+        self._cache.set(key, state)
+        return state
+
+    async def get_partition_state(
+        self,
+        table_name: str,
+        schema: Optional[str] = None,
+        include_stats: bool = False,
+    ) -> Optional[PartitionState]:
+        """Answer "no user-declared partition scheme".
+
+        Asynchronous twin of :meth:`SnowflakeIntrospector.get_partition_state`,
+        where the reasoning -- including why this is a state with
+        ``scheme=None`` rather than a refusal or an empty bound list, and the
+        external-table caveat -- is recorded. No I/O happens here either, so
+        the ``async`` keyword exists only for signature parity.
+        """
+        return PartitionState(
+            scheme=None,
+            raw={
+                "snowflake_partitioning": "automatic",
+                "snowflake_addressable_partitions": False,
+            },
+        )
+
+    async def list_sequence_states(
+        self,
+        schema: Optional[str] = None,
+    ) -> List[SequenceState]:
+        """Read the standalone sequences of one schema as neutral states.
+
+        Asynchronous twin of :meth:`SnowflakeIntrospector.list_sequence_states`.
+        """
+        target_schema = schema if schema is not None else self.default_schema
+        key = self._cache.key(
+            IntrospectionScope.SEQUENCE, schema=target_schema, extra="sequence_states"
+        )
+        cached = self._cache.get(key)
+        if cached is not None:
+            return cached
+
+        sql, params = SnowflakeSequenceListQueryStatement(
+            self.dialect, schema=target_schema
+        ).to_sql()
+        result = self.parse_sequence_states(
+            await self._executor.execute(sql, params), target_schema
+        )
+        self._cache.set(key, result)
+        return result
+
+    async def item_exists(
+        self,
+        kind: ItemKind,
+        name: str,
+        schema: Optional[str] = None,
+    ) -> bool:
+        """Whether one named shared object of ``kind`` exists.
+
+        Asynchronous twin of :meth:`SnowflakeIntrospector.item_exists`, where
+        the three branches, the answered kinds, the absent kinds and the
+        deliberate absence of caching are recorded.
+        """
+        kind = ItemKind(kind)
+        if self.item_kind_branch(kind) == "absent":
+            return False
+        target_schema = schema if schema is not None else self.default_schema
+        sql, params = SnowflakeObjectExistsQueryStatement(
+            self.dialect, kind=kind, name=name, schema=target_schema
+        ).to_sql()
+        return bool(await self._executor.execute(sql, params))

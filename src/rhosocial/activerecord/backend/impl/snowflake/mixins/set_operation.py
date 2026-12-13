@@ -8,6 +8,8 @@ class SnowflakeSetOperationMixin:
     Snowflake supports UNION, UNION ALL, INTERSECT, EXCEPT,
     plus ORDER BY and LIMIT/OFFSET within set operations.
     """
+    # Ungated: each member names its own independent probe (or is only a spelling).
+    __capability_gate__ = False
 
     def supports_union(self) -> bool:
         """Snowflake supports UNION."""

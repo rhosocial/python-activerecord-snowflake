@@ -8,7 +8,26 @@ CLONE, stage, warehouse, stream, task, pipe, file format, routine,
 undrop, materialized view, table modifiers support.
 """
 
-from .integer_auto_increment_column_suggestion import SnowflakeIntegerAutoIncrementColumnSuggestionMixin
+from ..suggestion import (
+    SnowflakeColumnReorderSuggestionMixin,
+    SnowflakeCreateTableLayoutSuggestionMixin,
+    SnowflakeCreateTableSuggestionMixin,
+    SnowflakeDropTableSuggestionMixin,
+    SnowflakeFunctionSuggestionMixin,
+    SnowflakePartitionAddSuggestionMixin,
+    SnowflakePartitionBuildSuggestionMixin,
+    SnowflakePartitionDropSuggestionMixin,
+    SnowflakePartitionMergeSuggestionMixin,
+    SnowflakePartitionRemovePartitioningSuggestionMixin,
+    SnowflakePartitionRetentionSuggestionMixin,
+    SnowflakePartitionSchemeChangeSuggestionMixin,
+    SnowflakePartitionSplitSuggestionMixin,
+    SnowflakePartitionTableDropSuggestionMixin,
+    SnowflakeStringConcatenationSuggestionMixin,
+    SnowflakeTableConstraintChangeSuggestionMixin,
+    SnowflakeTableIndexChangeSuggestionMixin,
+    SnowflakeTableReshapeSuggestionMixin,
+)
 from .array import SnowflakeArrayMixin
 from .backend import SnowflakeBackendMixin
 from .clone import SnowflakeCloneMixin
@@ -35,12 +54,14 @@ from .transaction import (
 )
 from .undrop import SnowflakeUndropMixin
 from .variant import SnowflakeVariantMixin
-from .types import SnowflakeTypeSupportMixin
+from .data_type import SnowflakeTypeSupportMixin
+from .database_assigned_column import SnowflakeDatabaseAssignedColumnMixin
 from .column_type import SnowflakeColumnTypeMixin
 from .data_type_suggestions import SnowflakeDataTypeSuggestionsMixin
 from .warehouse import SnowflakeWarehouseMixin
 from .ddl import SnowflakeAlterColumnModifierMixin
 from .ddl_type import SnowflakeTypeDDLMixin
+from .index import SnowflakeIndexMixin
 # New mixins from dialect.py split
 from .datetime import SnowflakeDateTimeMixin
 from .collation import SnowflakeCollationMixin
@@ -60,7 +81,24 @@ from .ddl_database import SnowflakeDatabaseMixin
 from .sequence import SnowflakeSequenceMixin
 
 __all__ = [
-    'SnowflakeIntegerAutoIncrementColumnSuggestionMixin',
+    'SnowflakeFunctionSuggestionMixin',
+    'SnowflakeCreateTableLayoutSuggestionMixin',
+    'SnowflakePartitionBuildSuggestionMixin',
+    'SnowflakePartitionAddSuggestionMixin',
+    'SnowflakePartitionDropSuggestionMixin',
+    'SnowflakePartitionRetentionSuggestionMixin',
+    'SnowflakePartitionTableDropSuggestionMixin',
+    'SnowflakePartitionRemovePartitioningSuggestionMixin',
+    'SnowflakePartitionSplitSuggestionMixin',
+    'SnowflakePartitionMergeSuggestionMixin',
+    'SnowflakeCreateTableSuggestionMixin',
+    'SnowflakeDropTableSuggestionMixin',
+    'SnowflakeStringConcatenationSuggestionMixin',
+    'SnowflakeColumnReorderSuggestionMixin',
+    'SnowflakeTableConstraintChangeSuggestionMixin',
+    'SnowflakeTableIndexChangeSuggestionMixin',
+    'SnowflakeTableReshapeSuggestionMixin',
+    'SnowflakePartitionSchemeChangeSuggestionMixin',
     "SnowflakeArrayMixin",
     "SnowflakeBackendMixin",
     "SnowflakeCloneMixin",
@@ -86,10 +124,12 @@ __all__ = [
     "SnowflakeUndropMixin",
     "SnowflakeVariantMixin",
     "SnowflakeTypeSupportMixin",
+    "SnowflakeDatabaseAssignedColumnMixin",
     "SnowflakeColumnTypeMixin",
     "SnowflakeWarehouseMixin",
     "SnowflakeAlterColumnModifierMixin",
     "SnowflakeTypeDDLMixin",
+    "SnowflakeIndexMixin",
     "SnowflakeDataTypeSuggestionsMixin",
     "SnowflakeDateTimeMixin",
     "SnowflakeCollationMixin",

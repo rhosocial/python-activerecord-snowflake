@@ -17,11 +17,13 @@ alias) is the default's, so only the name and the operand positions differ.
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ...expression.advanced_functions import TrimExpression
+    from ....expression.advanced_functions import TrimExpression
 
 
 class SnowflakeTrimMixin:
     """Mixin rendering the TRIM family as Snowflake's TRIM/LTRIM/RTRIM."""
+    # Ungated: each member names its own independent probe (or is only a spelling).
+    __capability_gate__ = False
 
     _TRIM_FUNCTIONS = {"BOTH": "TRIM", "LEADING": "LTRIM", "TRAILING": "RTRIM"}
 

@@ -35,7 +35,6 @@ from rhosocial.activerecord.backend.dialect.protocols import (
     AutoIncrementColumnSupport,
     CollationSupport,
     ColumnAttributeSupport,
-    ColumnTypeSupport,
     CommentSupport,
     ConstraintSupport,
     CreateDatabaseSupport,
@@ -50,7 +49,7 @@ from rhosocial.activerecord.backend.dialect.protocols import (
     CreateTypeSupport,
     CreateViewSupport,
     CTESupport,
-    DDLTypeSupport,
+    DataTypeSupport,
     DatabaseAssignedColumnSupport,
     TimestampSupport,
     DqlOrderSupport,
@@ -66,10 +65,8 @@ from rhosocial.activerecord.backend.dialect.protocols import (
     FulltextIndexSupport,
     GeneratedColumnSupport,
     IdentityColumnSupport,
-    IntegerAutoIncrementColumnSuggestionSupport,
     ILIKESupport,
     IndexObjectSupport,
-    IntrospectionSupport,
     JSONSupport,
     JoinSupport,
     LateralJoinSupport,
@@ -80,12 +77,21 @@ from rhosocial.activerecord.backend.dialect.protocols import (
     NamespaceSupport,
     OrderedSetAggregationSupport,
     PartitionSupport,
-    PivotSupport,
     QualifyClauseSupport,
+    ReturningDeleteSupport,
+    ReturningInsertSupport,
+    ReturningOptionsSupport,
     ReturningSupport,
+    PartitionSelectionSupport,
+    PartitionSelectionOptionsSupport,
+    PartitionSelectionSelectSupport,
+    PartitionSelectionInsertSupport,
+    PartitionSelectionUpdateSupport,
+    PartitionSelectionDeleteSupport,
+    PartitionSelectionMergeSupport,
+    ReturningUpdateSupport,
     SequenceObjectSupport,
     SetOperationSupport,
-    SQLFunctionSupport,
     TableObjectSupport,
     TransactionControlSupport,
     TruncateSupport,
@@ -95,6 +101,59 @@ from rhosocial.activerecord.backend.dialect.protocols import (
     WildcardSupport,
     WindowFunctionSupport,
 )
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+from rhosocial.activerecord.backend.suggestion.protocols import (
+    ColumnTypeSuggestionSupport,
+    FunctionSuggestionSupport,
+)
+
+
+# Core's introspection surface is four families, each asking a different
+# question. This backend answers two of them and refuses the other two, so the
+# families are classified by their answers rather than by a structural
+# ``isinstance``: core's family mixin supplies every family's members, which
+# makes all four protocols match a dialect even when no probe answers True.
+#
+# ``answered`` is the classification. It is not a capability switch -- no
+# implementation is flipped here; an answered family is one this dialect reads
+# from a real catalogue, and an absent family is a negative with an explicit
+# refusal (every probe False, every formatter raising UnsupportedFeatureError).
+INTROSPECTION_FAMILIES = [
+    {
+        "name": "structure",
+        "protocol": dialect_protocols.StructureIntrospectionSupport,
+        "answered": True,
+    },
+    {
+        "name": "operational-stats",
+        "protocol": dialect_protocols.OperationalStatsIntrospectionSupport,
+        "answered": False,
+        # The gate validator's refusal: core refuses the family as a whole, so
+        # this is the text every absent-family formatter reports.
+        "feature": "operational stats introspection",
+    },
+    {
+        "name": "data-profile",
+        "protocol": dialect_protocols.DataProfileIntrospectionSupport,
+        "answered": True,
+    },
+    {
+        "name": "ddl-extraction",
+        "protocol": dialect_protocols.DdlExtractionIntrospectionSupport,
+        "answered": False,
+        "feature": "DDL extraction",
+    },
+]
+
+INTROSPECTION_ANSWERED = [f for f in INTROSPECTION_FAMILIES if f["answered"]]
+INTROSPECTION_REFUSED = [f for f in INTROSPECTION_FAMILIES if not f["answered"]]
+
+#: Every protocol of a refused family, for the "nothing is both" partition
+#: check. These stay out of ``SNOWFLAKE_PROTOCOLS`` on purpose.
+INTROSPECTION_REFUSED_PROTOCOLS = [
+    family["protocol"]
+    for family in INTROSPECTION_REFUSED
+]
 
 
 # All protocols that SnowflakeDialect should implement
@@ -109,30 +168,54 @@ SNOWFLAKE_PROTOCOLS = [
     # the dialect can answer the question, not that every answer is "yes".
     AutoIncrementColumnSupport,
     IdentityColumnSupport,
-    IntegerAutoIncrementColumnSuggestionSupport,
     DatabaseAssignedColumnSupport,
     CollationSupport,
     CTESupport,
     ColumnAttributeSupport,
-    # Column classes: which operations a value carries, where DDLTypeSupport
+    # Column classes: which operations a value carries, where DataTypeSupport
     # answers how it is stored. SnowflakeColumnTypeMixin supplies the table.
-    ColumnTypeSupport,
+    ColumnTypeSuggestionSupport,
+    # The function catalogue is a suggestion (a value), not a support switch;
+    # Snowflake answers with an empty mapping so gated tests skip.
+    FunctionSuggestionSupport,
     CommentSupport,
-    DDLTypeSupport,
+    DataTypeSupport,
     ExplainSupport,
     FilterClauseSupport,
     GeneratedColumnSupport,
     ILIKESupport,
-    IntrospectionSupport,
+    # Introspection is four families; the two this dialect answers are
+    # positives. The other two are classified negatives with an explicit
+    # refusal in ``TestIntrospectionFamilyClassification`` -- a structural
+    # isinstance cannot tell them apart, because core's family mixin supplies
+    # the refusing formatters. Core deleted the async twins of these families:
+    # they divided nothing, so there is one protocol per family.
+    dialect_protocols.StructureIntrospectionSupport,
+    dialect_protocols.DataProfileIntrospectionSupport,
+    # The container umbrella composes the four families; a container answers no
+    # single capability question, so it carries no gate of its own.
+    dialect_protocols.IntrospectionContainerSupport,
     JSONSupport,
     JoinSupport,
     LateralJoinSupport,
     MergeSupport,
     OrderedSetAggregationSupport,
     QualifyClauseSupport,
+    # RETURNING is split by statement domain plus a shared options container;
+    # the aggregate is the compatibility composition of all four.
+    ReturningOptionsSupport,
+    ReturningInsertSupport,
+    ReturningUpdateSupport,
+    ReturningDeleteSupport,
     ReturningSupport,
+    PartitionSelectionSupport,
+    PartitionSelectionOptionsSupport,
+    PartitionSelectionSelectSupport,
+    PartitionSelectionInsertSupport,
+    PartitionSelectionUpdateSupport,
+    PartitionSelectionDeleteSupport,
+    PartitionSelectionMergeSupport,
     SetOperationSupport,
-    SQLFunctionSupport,
     TransactionControlSupport,
     TruncateSupport,
     UpsertSupport,
@@ -181,7 +264,23 @@ SNOWFLAKE_PROTOCOLS = [
     DropViewSupport,
     FulltextIndexSupport,
     MaterializedViewSupport,
-    PivotSupport,
+    # Generic protocols Snowflake also satisfies. These are the capability
+    # interfaces whose methods the dialect already supplies through its mixins;
+    # leaving them unlisted made the partition test report them as unclassified.
+    dialect_protocols.DDLColumnSupport,
+    dialect_protocols.DMLSupport,
+    dialect_protocols.DQLSupport,
+    dialect_protocols.DatabaseNameSupport,
+    dialect_protocols.DateTimeSupport,
+    dialect_protocols.ExpressionSupport,
+    dialect_protocols.FunctionCallSupport,
+    dialect_protocols.LpadSupport,
+    dialect_protocols.PredicateSupport,
+    dialect_protocols.RelationSourceSupport,
+    dialect_protocols.RepeatSupport,
+    dialect_protocols.RpadSupport,
+    dialect_protocols.SchemaNameSupport,
+    dialect_protocols.TrimSupport,
     # Snowflake-specific protocols
     SnowflakeTimeTravelSupport,
     SnowflakeVariantSupport,
@@ -222,13 +321,33 @@ def get_own_protocol_methods(proto: type) -> set:
         if name.startswith('_'):
             continue
         methods.add(name)
-    # Also check annotations for protocol method declarations
-    annotations = getattr(proto, '__annotations__', {})
+    # Also check annotations for protocol method declarations. Read the class's
+    # *own* dict: on some interpreters (notably 3.11) ``getattr`` falls back to
+    # a base protocol's ``__annotations__``, so an inherited attribute such as
+    # NamespaceSupport.separator would be misread as every named-object
+    # protocol's own member and make the overlap check fail for a shared base.
+    annotations = proto.__dict__.get('__annotations__', {})
     for name in annotations:
         if name.startswith('_'):
             continue
         methods.add(name)
     return methods
+
+
+def family_probes(protocol: type) -> list:
+    """A family protocol's own capability probes, by declaration name."""
+    return sorted(
+        name for name in get_own_protocol_methods(protocol)
+        if name.startswith("supports_")
+    )
+
+
+def family_formatters(protocol: type) -> list:
+    """A family protocol's own query formatters, by declaration name."""
+    return sorted(
+        name for name in get_own_protocol_methods(protocol)
+        if name.startswith("format_")
+    )
 
 
 @pytest.fixture
@@ -257,11 +376,24 @@ SNOWFLAKE_NOT_IMPLEMENTED = [
     # recorded decision rather than a gap; move it to the implemented list
     # when the mixin lands.
     dialect_protocols.UUIDSupport,
+    # Snowflake's partition mixin answers the probes it has, but there is no
+    # exchange-validation pair and no subpartitioning, so neither maintenance
+    # protocol is fully implemented.
+    dialect_protocols.PartitionMaintenanceSupport,
+    dialect_protocols.SubpartitionMaintenanceSupport,
     # --- Intentional non-support ---
     # Snowflake has no SQL/PGQ property-graph tables.
     dialect_protocols.GraphTableSupport,
+    # Core's generic PivotSupport now also names ``format_pivot`` /
+    # ``format_pivot_value`` / ``format_unpivot`` against the core Pivot and
+    # Unpivot expressions. Snowflake spells PIVOT through its own
+    # SnowflakePivotExpression / SnowflakePivotSupport, so the dialect does not
+    # declare those generic methods and does not satisfy this protocol.
+    dialect_protocols.PivotSupport,
     # Snowflake has no Cypher/property-graph query support.
     dialect_protocols.GraphSupport,
+    # No property-graph objects to name, for the same reason as GraphSupport.
+    dialect_protocols.PropertyGraphNameSupport,
     # Snowflake has no triggers, so it neither names one nor creates one.
     dialect_protocols.TriggerObjectSupport,
     dialect_protocols.CreateTriggerSupport,
@@ -332,7 +464,10 @@ class TestSnowflakeDialectNegativeProtocolConformance:
         """Every generic protocol must be classified for Snowflake."""
         all_protos = set(get_all_generic_protocols().values())
         positive = {p for p in SNOWFLAKE_PROTOCOLS if p in all_protos}
-        negative = set(SNOWFLAKE_NOT_IMPLEMENTED)
+        # A refused introspection family is a negative too: core's family mixin
+        # makes the protocol match structurally, but the dialect answers none of
+        # its probes, so "not implemented" is the honest classification.
+        negative = set(SNOWFLAKE_NOT_IMPLEMENTED) | set(INTROSPECTION_REFUSED_PROTOCOLS)
 
         overlap = {p.__name__ for p in positive & negative}
         assert not overlap, f"Protocols in BOTH lists: {sorted(overlap)}"
@@ -345,8 +480,97 @@ class TestSnowflakeDialectNegativeProtocolConformance:
         )
 
 
+class TestIntrospectionFamilyClassification:
+    """Classify each introspection family by what this dialect answers.
+
+    ``isinstance`` is deliberately not the classifier here. Core's family mixin
+    supplies every family's members -- the formatter that refuses included --
+    so all four protocols match the dialect even though this engine answers no
+    probe of two of them. A family is positive when the dialect reads it from a
+    real catalogue; an absent family is a negative whose refusal is explicit:
+    every probe False, every formatter raising ``UnsupportedFeatureError`` by
+    name, and no method of the family implemented by this backend.
+    """
+
+    def test_the_families_partition_into_answered_and_refused(self):
+        names = [family["name"] for family in INTROSPECTION_FAMILIES]
+        assert names == [
+            "structure",
+            "operational-stats",
+            "data-profile",
+            "ddl-extraction",
+        ]
+        assert [f["name"] for f in INTROSPECTION_ANSWERED] == [
+            "structure",
+            "data-profile",
+        ]
+        assert [f["name"] for f in INTROSPECTION_REFUSED] == [
+            "operational-stats",
+            "ddl-extraction",
+        ]
+
+    @pytest.mark.parametrize("family", INTROSPECTION_ANSWERED, ids=lambda f: f["name"])
+    def test_an_answered_family_is_in_the_positive_list(self, dialect, family):
+        assert family["protocol"] in SNOWFLAKE_PROTOCOLS
+        assert isinstance(dialect, family["protocol"])
+
+    @pytest.mark.parametrize("family", INTROSPECTION_ANSWERED, ids=lambda f: f["name"])
+    def test_an_answered_family_answers_at_least_one_probe(self, dialect, family):
+        probes = family_probes(family["protocol"])
+        assert probes, f"{family['name']} declares no probe"
+        assert any(getattr(dialect, probe)() for probe in probes), (
+            f"{family['name']} is classified as answered but answers no probe"
+        )
+
+    @pytest.mark.parametrize("family", INTROSPECTION_REFUSED, ids=lambda f: f["name"])
+    def test_an_absent_family_stays_out_of_the_positive_list(self, family):
+        assert family["protocol"] not in SNOWFLAKE_PROTOCOLS
+        assert family["protocol"] not in SNOWFLAKE_NOT_IMPLEMENTED
+
+    @pytest.mark.parametrize("family", INTROSPECTION_REFUSED, ids=lambda f: f["name"])
+    def test_an_absent_family_answers_every_probe_false(self, dialect, family):
+        probes = family_probes(family["protocol"])
+        assert probes, f"{family['name']} declares no probe"
+        answered = [probe for probe in probes if getattr(dialect, probe)() is not False]
+        assert not answered, (
+            f"{family['name']} is classified as absent but answers {answered}"
+        )
+
+    @pytest.mark.parametrize("family", INTROSPECTION_REFUSED, ids=lambda f: f["name"])
+    def test_an_absent_family_refuses_each_formatter_with_the_family_name(self, dialect, family):
+        formatters = family_formatters(family["protocol"])
+        assert formatters, f"{family['name']} declares no formatter"
+        for name in formatters:
+            with pytest.raises(UnsupportedFeatureError) as caught:
+                getattr(dialect, name)(None)
+            assert dialect.name in str(caught.value)
+            # Core's family gate refuses the family before the formatter's own
+            # method-name refusal is reached, so the message names the family
+            # rather than the individual formatter.
+            assert family["feature"] in str(caught.value)
+
+    @pytest.mark.parametrize("family", INTROSPECTION_REFUSED, ids=lambda f: f["name"])
+    def test_an_absent_family_is_not_declared_by_this_backend(self, dialect, family):
+        own = "rhosocial.activerecord.backend.impl.snowflake"
+        for name in get_own_protocol_methods(family["protocol"]):
+            winner = next(k for k in type(dialect).__mro__ if name in k.__dict__)
+            assert not winner.__module__.startswith(own), (
+                f"{family['name']} is classified absent, but "
+                f"{winner.__module__}.{winner.__name__}.{name} implements it"
+            )
+
+
 class TestProtocolNonOverlap:
     """Verify no method name overlap between the protocols Snowflake claims support."""
+
+    #: Composed aggregates that declare no members of their own. They are part
+    #: of the positive vocabulary, but add no interface surface of their own,
+    #: so they are exempt from the "declares something" check and contribute
+    #: nothing to the overlap comparison.
+    MEMBERLESS_AGGREGATES = {
+        "ReturningSupport",
+        "PartitionSelectionSupport",
+    }
 
     def test_no_overlap_between_snowflake_protocols(self):
         # Own members only: every named-object protocol inherits
@@ -354,6 +578,8 @@ class TestProtocolNonOverlap:
         method_map = {proto.__name__: get_own_protocol_methods(proto) for proto in SNOWFLAKE_PROTOCOLS}
 
         for name, members in method_map.items():
+            if name in self.MEMBERLESS_AGGREGATES:
+                continue
             assert len(members) > 0, f"Protocol {name} has no members defined"
 
         excluded_overlaps = {
@@ -458,3 +684,14 @@ class TestTheBackendOwnAnswersAreTheEffectiveOnes:
             "a core class wins these backend methods, so the backend's "
             f"implementation is dead code: {shadowed}"
         )
+
+
+def test_the_generated_value_mechanism_is_gone(dialect):
+    """The old generated-value route was removed, not kept as a shim.
+
+    The generated-key suggestion is the one answer this backend publishes; a
+    leftover ``suggest_generated_value`` would be a second mechanism returning
+    a value no production path chooses.
+    """
+    assert not hasattr(SnowflakeDialect, "suggest_generated_value")
+    assert not hasattr(SnowflakeDialect, "SnowflakeGeneratedValueSuggestionMixin")

@@ -213,7 +213,7 @@ class TestCatalogFamilyArguments:
         args = build_parser().parse_args(["introspect", type_] + CONNECTION)
         assert args.type == type_
         assert args.name is None
-        assert args.use_async is False
+        assert args.is_async is False
 
     @pytest.mark.parametrize("type_", list(NEW_TYPES))
     def test_a_name_is_refused(self, type_, capsys):

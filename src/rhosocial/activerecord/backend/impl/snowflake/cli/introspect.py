@@ -34,7 +34,7 @@ from rhosocial.activerecord.backend.impl.snowflake.backend.async_backend import 
 from .connection import add_connection_args, resolve_connection_config_from_args
 from .output import OUTPUT_CHOICES, create_provider
 
-#: CLI type -> the dialect capability switch that answers for it.
+#: CLI type -> the dialect support switch that answers for it.
 #:
 #: The advertised list is derived from this mapping, so a family cannot be
 #: answerable and unaskable at the same time -- adding a type here without
@@ -92,9 +92,12 @@ INTROSPECT_TYPES = list(_TYPE_CAPABILITIES)
 
 # Note: "triggers" is intentionally excluded because Snowflake does not
 # support triggers -- the engine has no such object, so there is no question
-# to ask. "partition-metadata" is excluded for a different reason: the dialect
-# has a formatter for it, but no introspector method reads it, so there is no
-# answer behind the type.
+# to ask. A "partitions" type is excluded for a different reason: Snowflake's
+# micro-partitions are not user-addressable, so the neutral
+# ``get_partition_state`` answers ``PartitionState(scheme=None)`` and there is
+# no listing to print. Offering a type would print an empty table and call it
+# an answer; the API's "no scheme" answer is where that question belongs, and
+# no CLI family is added for it.
 
 #: Types that answer for a whole family (or for the session's context), not
 #: for one named object. A NAME given to one of them is refused rather than
@@ -430,7 +433,7 @@ def handle(args):
     """Handle the introspect subcommand."""
     provider = create_provider(args.output, ascii_borders=args.rich_ascii)
 
-    if not args.account and not args.database:
+    if not args.account and not args.database and not getattr(args, "named_connection", None):
         print("Error: --account and/or --database is required for introspection", file=sys.stderr)
         sys.exit(1)
 
@@ -444,7 +447,7 @@ def handle(args):
 
     config = resolve_connection_config_from_args(args)
 
-    if args.use_async:
+    if args.is_async:
         backend = AsyncSnowflakeBackend(connection_config=config)
         asyncio.run(_handle_introspect_async(args, backend, provider))
     else:
@@ -585,7 +588,7 @@ def _handle_introspect_sync(args, backend: SnowflakeBackend, provider):
         elif args.type == "schemas":
             # SCHEMATA is a database-level view: --database names the
             # database to enumerate, or None for the session's current one.
-            schemas = introspector.list_schemas(database=args.database)
+            schemas = introspector.list_schema_infos(database=args.database)
             data = _serialize_for_output(schemas)
             provider.display_results(data, title="Schemas")
 
@@ -814,7 +817,7 @@ async def _handle_introspect_async(args, backend: AsyncSnowflakeBackend, provide
         elif args.type == "schemas":
             # SCHEMATA is a database-level view: --database names the
             # database to enumerate, or None for the session's current one.
-            schemas = await introspector.list_schemas(database=args.database)
+            schemas = await introspector.list_schema_infos(database=args.database)
             data = _serialize_for_output(schemas)
             provider.display_results(data, title="Schemas")
 

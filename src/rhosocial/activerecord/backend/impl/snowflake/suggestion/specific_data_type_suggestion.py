@@ -1,0 +1,25 @@
+# src/rhosocial/activerecord/backend/impl/snowflake/suggestion/specific_data_type_suggestion.py
+"""Snowflake's answer to the backend-owned data-type table.
+
+The table is empty because Snowflake has no type of its own to suggest for a
+bare field: its own spellings (``VARIANT``, ``ARRAY``, ``TIMESTAMP_NTZ``, ...)
+are carried by the framework-modelled table in :mod:`.data_type_suggestion`.
+The empty table is a decision, not an omission.
+"""
+
+from __future__ import annotations
+
+from rhosocial.activerecord.backend.suggestion.definitions import (
+    SpecificDataTypeSuggestion,
+)
+
+
+class SnowflakeSpecificDataTypeSuggestionMixin:
+    """Answer the extra (backend-owned) data-type table."""
+
+    def suggest_specific_data_types(self) -> SpecificDataTypeSuggestion:
+        """No backend-owned specific data types."""
+        return SpecificDataTypeSuggestion(table={})
+
+
+__all__ = ["SnowflakeSpecificDataTypeSuggestionMixin"]

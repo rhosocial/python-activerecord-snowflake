@@ -14,7 +14,7 @@ Official Documentation:
 from typing import Protocol, Tuple, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..expression.ddl.routine import (
+    from ..expression.statements.ddl.routine import (
         SnowflakeCreateFunctionStatement,
         SnowflakeCreateProcedureStatement,
         SnowflakeDropRoutineStatement,

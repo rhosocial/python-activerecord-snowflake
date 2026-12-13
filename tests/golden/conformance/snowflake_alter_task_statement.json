@@ -1,0 +1,1 @@
+{"kind":"snowflake_alter_task_statement","params":{"name":"x","mode":"RESUME","if_exists":false,"after":null,"warehouse":null,"schedule":null,"using_cron":null,"timezone":null}}

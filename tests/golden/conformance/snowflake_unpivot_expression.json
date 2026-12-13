@@ -1,0 +1,1 @@
+{"kind":"snowflake_unpivot_expression","params":{"value_column":"x","pivot_column":"x","columns":[],"include_nulls":false,"exclude_nulls":false,"alias":null}}

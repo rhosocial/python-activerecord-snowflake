@@ -8,7 +8,7 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 from rhosocial.activerecord.backend.expression.objects import Schema
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.statements.ddl_schema import (
+    from rhosocial.activerecord.backend.expression.statements import (
         CreateSchemaStatement,
         DropSchemaStatement,
     )
@@ -20,6 +20,8 @@ class SnowflakeSchemaMixin:
     Snowflake has rich schema support including CREATE/DROP/ALTER SCHEMA,
     CLONE, TRANSIENT, MANAGED ACCESS, and more.
     """
+    # Container: a statement / type aggregation, not one capability question.
+    __capability_kind__ = "container"
 
     def supports_schema(self) -> bool:
         """Snowflake has schemas, so ``CREATE SCHEMA`` may be offered at all.

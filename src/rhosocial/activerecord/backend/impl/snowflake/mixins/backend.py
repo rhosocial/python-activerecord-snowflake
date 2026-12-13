@@ -6,7 +6,7 @@ Snowflake backends, including adapter registration, error classification,
 and dialect property management.
 """
 import logging
-from typing import Any, Dict, List, NoReturn, Optional, Tuple, Type
+from typing import Any, Dict, List, NoReturn, Optional, Tuple
 
 from rhosocial.activerecord.backend.errors import (
     ConnectionError,
@@ -24,11 +24,16 @@ from ..adapters import (
     SnowflakeBooleanAdapter,
     SnowflakeDecimalAdapter,
     SnowflakeGeometryAdapter,
+    SnowflakeIPAddressAdapter,
     SnowflakeMacAddressAdapter,
     SnowflakeRangeAdapter,
     SnowflakeTimestampAdapter,
     SnowflakeVariantAdapter,
     SnowflakeVectorAdapter,
+)
+from ..suggestion.data_adapter_suggestion import SnowflakeDataAdapterSuggestionMixin
+from ..suggestion.specific_data_adapter_suggestion import (
+    SnowflakeSpecificDataAdapterSuggestionMixin,
 )
 
 # Driver messages are the last-resort signal, after driver code and exception
@@ -105,12 +110,16 @@ _INVALID_CREDENTIAL_SIGNALS = (
 )
 
 
-class SnowflakeBackendMixin:
+class SnowflakeBackendMixin(
+    SnowflakeDataAdapterSuggestionMixin,
+    SnowflakeSpecificDataAdapterSuggestionMixin,
+):
     """Shared non-I/O methods for Snowflake backend implementations.
 
     This mixin contains all non-I/O logic shared between sync and async
     Snowflake backends, including adapter registration, error classification,
-    and dialect property management.
+    and dialect property management. The two adapter-suggestion answers are
+    inherited from the suggestion package.
     """
 
     def _get_logger_name(self) -> str:
@@ -130,6 +139,7 @@ class SnowflakeBackendMixin:
             SnowflakeBooleanAdapter(),
             SnowflakeDecimalAdapter(),
             SnowflakeGeometryAdapter(),
+            SnowflakeIPAddressAdapter(),
             SnowflakeMacAddressAdapter(),
             SnowflakeRangeAdapter(),
             SnowflakeTimestampAdapter(),
@@ -146,7 +156,10 @@ class SnowflakeBackendMixin:
         """Lazy initialization of SnowflakeDialect instance."""
         if not hasattr(self, '_dialect_cache') or self._dialect_cache is None:
             from ..dialect import SnowflakeDialect
-            version = self.get_server_version() if self._connection else (8, 0, 0)
+            # Before connecting there is no server to ask, so use the version
+            # the caller configured (or the backend default) rather than a
+            # hard-coded one — otherwise a pinned scenario version is lost.
+            version = self.get_server_version() if self._connection else self._version
             self._dialect_cache = SnowflakeDialect(version=version)
         return self._dialect_cache
 
@@ -387,45 +400,6 @@ class SnowflakeBackendMixin:
         self.log(logging.DEBUG, f"Database error: {error_msg}")
         raise attach_diagnostics(DatabaseError(error_msg), **diagnostics) from error
 
-    def get_default_adapter_suggestions(self) -> Dict[Type, Tuple[SQLTypeAdapter, Type]]:
-        """Provide default type adapter suggestions for Snowflake.
-
-        Maps Python types to their Snowflake-compatible driver representations
-        by retrieving registered adapters from the adapter_registry.
-        Types that are natively compatible (str, int, float) are omitted.
-        """
-        from datetime import date, datetime, time
-        from decimal import Decimal
-        from uuid import UUID
-        from enum import Enum
-
-        suggestions: Dict[Type, Tuple[SQLTypeAdapter, Type]] = {}
-
-        type_mappings = [
-            (bool, int),
-            (datetime, str),
-            (date, str),
-            (time, str),
-            (Decimal, float),
-            (UUID, str),
-            (dict, str),
-            (list, str),
-            (Enum, str),
-        ]
-
-        for py_type, db_type in type_mappings:
-            adapter = self.adapter_registry.get_adapter(py_type, db_type)
-            if adapter:
-                suggestions[py_type] = (adapter, db_type)
-            else:
-                self.log(
-                    logging.DEBUG,
-                    f"No adapter found for ({py_type.__name__}, {db_type.__name__}). "
-                    "Suggestion will not be provided for this type."
-                )
-
-        return suggestions
-
     def get_type_adapters(self) -> List["SQLTypeAdapter"]:
         """Return the adapter instances this backend provides.
 
@@ -435,7 +409,7 @@ class SnowflakeBackendMixin:
         Two sources the backend already owns are combined: the adapter registry
         (every adapter registered for this backend, including ones that carry
         no default suggestion) and the adapters named by
-        :meth:`get_default_adapter_suggestions`. Instances are deduplicated by
+        :meth:`suggest_data_adapters`. Instances are deduplicated by
         class -- ``(module, qualname)`` -- and sorted by that pair, so the order
         is deterministic and a new list is returned on every call.
 
@@ -444,7 +418,7 @@ class SnowflakeBackendMixin:
         """
         adapters = list(self.adapter_registry.get_all_adapters().values())
         adapters.extend(
-            suggestion[0] for suggestion in self.get_default_adapter_suggestions().values()
+            suggestion[0] for suggestion in self.suggest_data_adapters().table.values()
         )
         unique: Dict[Tuple[str, str], SQLTypeAdapter] = {}
         for adapter in adapters:

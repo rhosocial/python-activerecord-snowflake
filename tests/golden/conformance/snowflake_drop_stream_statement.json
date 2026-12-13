@@ -1,0 +1,1 @@
+{"kind":"snowflake_drop_stream_statement","params":{"name":"x","if_exists":false}}

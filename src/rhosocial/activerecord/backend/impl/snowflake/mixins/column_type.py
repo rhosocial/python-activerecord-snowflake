@@ -2,7 +2,7 @@
 """Snowflake's answer to "what column does this common Python type mean here".
 
 :class:`SnowflakeColumnTypeMixin` answers the column-type protocol for this
-server: for each of the framework's twenty-four Python types it states the
+server: for each framework-committed Python type it states the
 column class the type gets on Snowflake. There is no inherited table in core to
 override -- a table there would be a guess about a server core has never seen --
 so the whole answer lives here, and every entry is answered deliberately.
@@ -20,8 +20,8 @@ one.
 The one thing this module deliberately does **not** do is restate storage
 facts. ``FLOAT`` collapsing onto ``DOUBLE``, ``TEXT`` onto ``VARCHAR``,
 ``INT`` onto ``NUMBER(38, 0)`` -- those belong to the DDL layer and are
-already carried there (see :mod:`..expression.types` and
-:class:`~.types.SnowflakeTypeSupportMixin`). A column class says what a value
+already carried there (see :mod:`..expression.types.types` and
+:class:`~.data_type.SnowflakeTypeSupportMixin`). A column class says what a value
 can *do*, so where a storage collapse would change no operation, the collapse
 is not mentioned here at all; where it would, the docstring says so and points
 at the DDL side.
@@ -75,8 +75,8 @@ here as prose rather than as code:
 * the JSON path operations ``json_path`` / ``json_value`` -- served by
   ``GET_PATH`` and its ``:`` shorthand, which the reference defines for "An
   expression that evaluates to a VARIANT, OBJECT, or ARRAY column" and which
-  this dialect already renders
-  (:attr:`~.capabilities.SnowflakeCapabilityMixin._JSON_FUNCTION_NAMES`).
+  this dialect already renders (``format_json_function_expression`` always
+  emits ``GET_PATH``).
   文档（待云端验证）<https://docs.snowflake.com/en/sql-reference/functions/get_path>
 
 **One probe was left open rather than answered, and stays open.** Core's
@@ -99,14 +99,15 @@ import uuid
 from typing import Any, Dict, Tuple, Type
 
 from rhosocial.activerecord.backend.adapters import (
+    AwareDatetime,
     BitString,
     Geometry,
+    IPAddress,
     MacAddress,
     Multirange,
     Range,
     Vector,
 )
-from rhosocial.activerecord.backend.dialect.mixins.column_type import ColumnTypeMixin
 from rhosocial.activerecord.backend.expression.column_types import (
     BinaryColumn,
     BitStringColumn,
@@ -115,6 +116,7 @@ from rhosocial.activerecord.backend.expression.column_types import (
     GeometryColumn,
     IntegerColumn,
     IntervalColumn,
+    IPAddressColumn,
     JSONColumn,
     MacAddressColumn,
     MultirangeColumn,
@@ -125,6 +127,7 @@ from rhosocial.activerecord.backend.expression.column_types import (
     UUIDColumn,
     VectorColumn,
 )
+from ..suggestion.column_type_suggestion import SnowflakeColumnTypeSuggestionMixin
 
 #: The evidence level of this whole table, stated once so a reader (and a test)
 #: can find it without reading every entry. See the module docstring.
@@ -189,6 +192,10 @@ SNOWFLAKE_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
     # 文档（待云端验证）<https://docs.snowflake.com/en/sql-reference/data-types-datetime>
     datetime.date: TimestampColumn,
     datetime.time: TimestampColumn,
+    # An aware datetime is still an instant carried by one of the three
+    # TIMESTAMP_* variants; which variant the DataType layer spells is its
+    # decision, so the column answer is the same as for a naive datetime.
+    AwareDatetime: TimestampColumn,
     datetime.datetime: TimestampColumn,
     # **Group 5 -- duration.** ``IntervalColumn``, which names the value and
     # promises no arithmetic. Snowflake does have interval storage -- the
@@ -253,32 +260,24 @@ SNOWFLAKE_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
     Range: RangeColumn,
     Multirange: MultirangeColumn,
     MacAddress: MacAddressColumn,
+    IPAddress: IPAddressColumn,
 }
 
 
-class SnowflakeColumnTypeMixin(ColumnTypeMixin):
+class SnowflakeColumnTypeMixin(SnowflakeColumnTypeSuggestionMixin):
     """Snowflake's column-class answers: one class per common Python type.
 
-    Subclasses core's :class:`~...dialect.mixins.column_type.ColumnTypeMixin`
-    and overrides the one method it requires. What differs from any other
-    backend is the *answer*, not the question.
+    The two answers live in :mod:`.suggestion.column_type_suggestion`, which
+    this class inherits; the name stays the dialect's base so the composition
+    site reads unchanged. The table below stays here with its evidence, and the
+    suggestion mixin reads it at call time.
 
-    No entry is answered ``None``: every one of the twenty-four has a column class
-    here, including ``dict`` and the four sequence types. That is a real
+    No entry is answered ``None``: every framework-committed type has a column
+    class here, including ``dict`` and the four sequence types. That is a real
     difference from the backends with no JSON functions at all (Firebird),
     where an entry genuinely has nowhere to go and ``None`` -- with a reason --
     is the honest answer.
     """
-
-    def suggested_column_types(self) -> Dict[Any, Type[ColumnBase]]:
-        """Snowflake's table, one column class per common Python type.
-
-        Every key of the framework's common types is answered with a class; no
-        entry is ``None``, and a future ``None`` would be a refusal that has to
-        carry its reason where the entry is written. The returned dict is a
-        copy, so a caller cannot corrupt what later lookups will read.
-        """
-        return dict(SNOWFLAKE_COLUMN_TYPES)
 
 
 __all__ = [

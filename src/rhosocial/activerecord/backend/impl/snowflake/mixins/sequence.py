@@ -47,11 +47,13 @@ if TYPE_CHECKING:  # pragma: no cover
         CreateSequenceStatement,
         DropSequenceStatement,
     )
-    from ..expression.sequence import SnowflakeNextvalExpression
+    from ..expression.statements.sequence import SnowflakeNextvalExpression
 
 
 class SnowflakeSequenceMixin:
     """Snowflake's own ``CREATE`` / ``ALTER`` / ``DROP SEQUENCE`` renderers."""
+    # Container: a statement / type aggregation, not one capability question.
+    __capability_kind__ = "container"
 
     def format_create_sequence_statement(
         self, expr: "CreateSequenceStatement"
@@ -107,6 +109,10 @@ class SnowflakeSequenceMixin:
                 f"{type(expr).__name__}.sequence must be a Sequence, "
                 f"got {type(expr.sequence).__name__}"
             )
+
+        # A malformed two-spelling option is judged here, at render time, by
+        # core's public validation rather than in the constructor.
+        expr.validate()
 
         parts = ["CREATE SEQUENCE"]
         if expr.if_not_exists:
@@ -287,6 +293,10 @@ class SnowflakeSequenceMixin:
                 f"{type(expr).__name__}.sequence must be a Sequence, "
                 f"got {type(expr.sequence).__name__}"
             )
+
+        # A malformed two-spelling option is judged here, at render time, by
+        # core's public validation rather than in the constructor.
+        expr.validate()
 
         parts = [f"ALTER SEQUENCE {expr.sequence.to_sql()[0]}"]
 

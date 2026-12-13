@@ -13,7 +13,7 @@ Official Documentation:
 from typing import Protocol, Tuple, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..expression.ddl.materialized_view import (
+    from ..expression.statements.ddl.materialized_view import (
         SnowflakeCreateMaterializedViewStatement,
     )
 

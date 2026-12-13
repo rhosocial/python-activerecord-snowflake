@@ -20,7 +20,7 @@ relation, an `ON` predicate, and `when_matched` / `when_not_matched` actions of
 type `UPDATE` or `INSERT`:
 
 ```python
-from rhosocial.activerecord.backend.expression.core import Column
+from rhosocial.activerecord.backend.expression.column_types.column import Column
 from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
 from rhosocial.activerecord.backend.expression.statements.dml import (
     MergeAction, MergeActionType, MergeStatement,
@@ -47,10 +47,18 @@ sql, params = stmt.to_sql()
 ## No `RETURNING`
 
 Do not expect `INSERT ... RETURNING id` (or the UPDATE/DELETE equivalents) to
-work here. The supported pattern is a `MERGE` for the write plus a separate
-query when you need the resulting row. A few `supports_returning_*` probes in
-the dialect consult the connector version via `version_at_least((7, 32, 0))`;
-they are not a promise that DML-level `RETURNING` is available on this engine.
+work here. Snowflake has no DML-level `RETURNING` clause, and the connector
+version does not add one: `LAST_QUERY_ID()` plus `RESULT_SCAN` is the nearest
+mechanism, and an `INSERT` leaves only the inserted row count there, not the new
+row. The supported pattern is a `MERGE` for the write plus a separate query when
+you need the resulting row; the dialect's `supports_returning_*` probes therefore
+answer `False` at every version. The write-read-back policy lives in
+`suggest_dml_returning` and is operation-aware: an INSERT reads after the write
+when a caller-supplied or natural key identifies the row (otherwise it returns
+nothing), an UPDATE reads after the write by the key or the write predicate, and
+a DELETE returns nothing, because the only possible read is before the write and
+Snowflake cannot make that pre-read stable. Each follow-up carries a
+`FollowUpReadPlan` and shares the write's explicit transaction.
 See [Capability boundaries](../introduction/capability_boundaries.md).
 
 ## INSERT OVERWRITE
@@ -59,7 +67,7 @@ Snowflake also supports `INSERT OVERWRITE`, exposed by `SnowflakeDMLMixin` and
 `supports_insert_overwrite()`:
 
 ```python
-from rhosocial.activerecord.backend.impl.snowflake.expression.dml import SnowflakeInsertExpression
+from rhosocial.activerecord.backend.impl.snowflake.expression.statements.dml import SnowflakeInsertExpression
 
 stmt = SnowflakeInsertExpression(dialect=dialect, ..., overwrite=True)
 # INSERT OVERWRITE INTO ...

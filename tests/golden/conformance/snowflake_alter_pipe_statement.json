@@ -1,0 +1,1 @@
+{"kind":"snowflake_alter_pipe_statement","params":{"name":"x","mode":"REFRESH","if_exists":false,"modified_after":null,"pipe_execution_paused":null,"comment":null}}

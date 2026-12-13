@@ -4,31 +4,12 @@
 from __future__ import annotations
 
 from rhosocial.activerecord.backend.impl.snowflake.backend import SnowflakeBackend
-from rhosocial.activerecord.backend.impl.snowflake.backend.async_backend import AsyncSnowflakeBackend
+from rhosocial.activerecord.backend.impl.snowflake.backend.async_backend import (
+    AsyncSnowflakeBackend,
+)
 
-from .connection import add_connection_args, resolve_connection_config_from_args
+from .connection import create_connection_parent_parser, resolve_connection_config_from_args
 from .output import create_provider
-
-
-def create_connection_parent_parser():
-    """Create a parent parser with connection and output arguments."""
-    import argparse
-
-    parent = argparse.ArgumentParser(add_help=False)
-    add_connection_args(parent)
-
-    parent.add_argument(
-        "-o", "--output",
-        choices=["table", "json", "csv", "tsv"],
-        default="table",
-        help='Output format. Defaults to "table" if rich is installed.',
-    )
-    parent.add_argument(
-        "--rich-ascii",
-        action="store_true",
-        help="Use ASCII characters for rich table borders.",
-    )
-    return parent
 
 
 def create_parser(subparsers):
@@ -54,6 +35,9 @@ def create_parser(subparsers):
 
   # Apply asynchronously
   %(prog)s myapp.migrations.v001.CreateUsersTable --account myaccount --database mydb --direction up --async
+
+  # Apply asynchronously (legacy spelling)
+  %(prog)s myapp.migrations.v001.CreateUsersTable --account myaccount --database mydb --direction up --use-async
 
   # List available migrations
   %(prog)s myapp.migrations --list
@@ -88,18 +72,17 @@ def handle(args):
     if is_async:
         async_backend = None
 
-        async def backend_async_factory():
+        def backend_async_factory():
             nonlocal async_backend
             config = resolve_connection_config_from_args(args)
+            # The shared async handler connects the backend itself.
             async_backend = AsyncSnowflakeBackend(connection_config=config)
-            await async_backend.connect()
-            await async_backend.introspect_and_adapt()
             return async_backend
 
-        async def disconnect_async(backend=None):
-            target = backend if backend is not None else async_backend
-            if target and getattr(target, "_connection", None):
-                await target.disconnect()
+        async def disconnect_async(target=None):
+            chosen = target if target is not None else async_backend
+            if chosen and getattr(chosen, "_connection", None):
+                await chosen.disconnect()
 
         handle_nm(
             args,

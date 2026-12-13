@@ -37,7 +37,8 @@ permissions:
 
 jobs:
   test-with-coverage:
-    name: Python 3.12 with coverage
+    name: Run tests with Python 3.12
+    needs: formal-rules-contracts
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repository
@@ -52,8 +53,8 @@ jobs:
         run: |
           pip install -r requirements.txt
           pip install -r requirements-dev.txt
-          pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@release/v1.0.0.dev30"  # NOSONAR
-          pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@release/v1.0.0.dev17"  # NOSONAR
+          pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"  # NOSONAR
+          pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"  # NOSONAR
 
       - name: Install the DuckDB emulator
         run: |
@@ -86,19 +87,21 @@ jobs:
           export PYTHONPATH=src:tests
           pytest tests/ \
             --ignore=tests/benchmark \
-            -n 4 --dist=loadgroup --tb=short --cov=rhosocial.activerecord.backend.impl.snowflake --cov-report=xml --cov-report=term-missing
+            --ignore=tests/rhosocial/activerecord_snowflake_test/feature/rules \
+            -n 4 --dist=loadgroup --tb=short --cov=rhosocial.activerecord.backend.impl.snowflake --cov-branch --cov-report=xml:coverage-3.12.xml
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage.xml
+          files: ./coverage-3.12.xml
           flags: unittests,python-3.12
           name: codecov-snowflake-3.12
           fail_ci_if_error: false
 
   test-other-versions:
-    name: Python ${{ matrix.python-version }}
+    name: Run tests with Python ${{ matrix.python-version }}
+    needs: formal-rules-contracts
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -128,8 +131,8 @@ jobs:
         run: |
           pip install -r requirements.txt
           pip install -r requirements-dev.txt
-          pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@release/v1.0.0.dev30"  # NOSONAR
-          pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@release/v1.0.0.dev17"  # NOSONAR
+          pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"  # NOSONAR
+          pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"  # NOSONAR
 
       - name: Install the DuckDB emulator
         if: matrix.emulator
@@ -157,10 +160,20 @@ jobs:
       - name: Run tests
         run: |
           export PYTHONPATH=src:tests
-          pytest tests/ -n 4 --dist=loadgroup --tb=short --ignore=tests/benchmark
+          pytest tests/ -n 4 --dist=loadgroup --tb=short --cov=rhosocial.activerecord.backend.impl.snowflake --cov-branch --cov-report=xml:coverage-${{ matrix.python-version }}.xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_snowflake_test/feature/rules
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage-${{ matrix.python-version }}.xml
+          flags: unittests,python-${{ matrix.python-version }}
+          name: codecov-snowflake-${{ matrix.python-version }}
+          fail_ci_if_error: false
 
   test-free-threaded:
-    name: Python ${{ matrix.python-version }} (free-threaded)
+    name: Run tests with Python ${{ matrix.python-version }} (free-threaded)
+    needs: formal-rules-contracts
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -180,8 +193,8 @@ jobs:
         run: |
           pip install -r requirements.txt
           pip install -r requirements-dev.txt
-          pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@release/v1.0.0.dev30"  # NOSONAR
-          pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@release/v1.0.0.dev17"  # NOSONAR
+          pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"  # NOSONAR
+          pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"  # NOSONAR
 
       - name: Install package
         run: |
@@ -193,4 +206,51 @@ jobs:
         # interpreter while the unit and dialect half still runs.
         run: |
           export PYTHONPATH=src:tests
-          pytest tests/ -n 4 --dist=loadgroup --tb=short --ignore=tests/benchmark
+          pytest tests/ -n 4 --dist=loadgroup --tb=short --cov=rhosocial.activerecord.backend.impl.snowflake --cov-branch --cov-report=xml:coverage-3.14t.xml --ignore=tests/benchmark --ignore=tests/rhosocial/activerecord_snowflake_test/feature/rules
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage-3.14t.xml
+          flags: unittests,python-3.14t
+          name: codecov-snowflake-3.14t
+          fail_ci_if_error: false
+
+  formal-rules-contracts:
+    name: Formal rules contracts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
+          pip install "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"  # NOSONAR
+          pip install "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"  # NOSONAR
+          pip install -e . --no-deps
+
+      - name: Formal rules contracts
+        # Isolated from the full suite: these modules read source and metadata
+        # only, and module-level global registries elsewhere can make an
+        # order-dependent pass meaningless. No warehouse is involved.
+        run: |
+          export PYTHONPATH=src:tests
+          python -m pytest tests/rhosocial/activerecord_snowflake_test/feature/rules -q -p no:warnings
+
+      - name: Rich rendering smoke
+        # rich is optional: the full suite runs without it and asserts content
+        # there. Install it in this connection-free job and run the style-only
+        # smoke tests that prove the rich path still renders, so neither
+        # environment can silently stop being tested.
+        run: |
+          python -m pip install rich
+          export PYTHONPATH=src:tests
+          python -m pytest tests/rhosocial/activerecord_snowflake_test/feature/backend/construct/cli/test_cli_rich_smoke.py -q -p no:warnings

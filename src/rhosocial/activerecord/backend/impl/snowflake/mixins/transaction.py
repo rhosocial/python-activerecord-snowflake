@@ -3,11 +3,17 @@
 
 Snowflake supports READ COMMITTED isolation level only.
 """
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, TYPE_CHECKING, Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.protocols import ConcurrencyHint
 from rhosocial.activerecord.backend.transaction import IsolationLevel
+
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.statements import (
+        BeginTransactionStatement,
+        SetTransactionStatement,
+    )
 
 
 class SnowflakeTransactionMixin:
@@ -17,6 +23,8 @@ class SnowflakeTransactionMixin:
     ALTER SESSION SET TRANSACTION_ISOLATION_LEVEL is not needed
     as Snowflake only supports READ COMMITTED.
     """
+    # Ungated: each member names its own independent probe (or is only a spelling).
+    __capability_gate__ = False
 
     _ISOLATION_LEVELS = {
         IsolationLevel.READ_COMMITTED: 'READ COMMITTED',
@@ -24,6 +32,22 @@ class SnowflakeTransactionMixin:
 
     def supports_transaction_mode(self) -> bool:
         """Snowflake does not support READ ONLY / READ WRITE modes."""
+        return False
+
+    def supports_isolation_level_read_uncommitted(self) -> bool:
+        """Snowflake has no READ UNCOMMITTED request; READ COMMITTED is its floor."""
+        return False
+
+    def supports_isolation_level_repeatable_read(self) -> bool:
+        """Snowflake documents READ COMMITTED as its only table isolation level."""
+        return False
+
+    def supports_isolation_level_serializable(self) -> bool:
+        """Snowflake documents READ COMMITTED as its only table isolation level."""
+        return False
+
+    def supports_isolation_level_snapshot(self) -> bool:
+        """Snowflake exposes no requestable SNAPSHOT level."""
         return False
 
     def supports_isolation_level_in_begin(self) -> bool:
@@ -74,6 +98,54 @@ class SnowflakeTransactionMixin:
     def supports_savepoint(self) -> bool:
         """Snowflake supports savepoints."""
         return True
+
+    def format_begin_transaction_statement(
+        self, expr: "BeginTransactionStatement"
+    ) -> Tuple[str, tuple]:
+        """Format BEGIN TRANSACTION for Snowflake, consuming its mode pairs.
+
+        Snowflake's BEGIN takes no transaction characteristics; in particular
+        it has no ``DEFERRABLE`` / ``NOT DEFERRABLE`` mode, which
+        :meth:`supports_deferrable_transaction` already answers ``False`` for,
+        and no ``WAIT`` / ``NO WAIT`` clause, which
+        :meth:`supports_transaction_wait` answers ``False`` for. The shared
+        formatter renders a bare ``BEGIN`` and ignores these pairs, so each
+        requested spelling is refused by name here instead of being silently
+        dropped. With neither pair set the base rendering is unchanged.
+
+        https://docs.snowflake.com/en/sql-reference/sql/begin
+        """
+        params = expr.get_params()
+        self._refuse_transaction_wait(params, "BEGIN TRANSACTION")
+        if params.get("deferrable"):
+            raise UnsupportedFeatureError(
+                self.name,
+                "BEGIN TRANSACTION DEFERRABLE",
+                suggestion="Snowflake does not support DEFERRABLE transactions.",
+            )
+        if params.get("not_deferrable"):
+            raise UnsupportedFeatureError(
+                self.name,
+                "BEGIN TRANSACTION NOT DEFERRABLE",
+                suggestion="Snowflake does not support DEFERRABLE transactions.",
+            )
+        return super().format_begin_transaction_statement(expr)
+
+    def format_set_transaction_statement(
+        self, expr: "SetTransactionStatement"
+    ) -> Tuple[str, tuple]:
+        """Format SET TRANSACTION statement for Snowflake.
+
+        Snowflake only supports READ COMMITTED isolation level, so
+        no SET TRANSACTION is needed and the statement renders as nothing.
+        Its grammar has no ``WAIT`` / ``NO WAIT`` clause (and no SET
+        TRANSACTION statement at all), so a requested spelling is refused by
+        name rather than dropped along with the rest of the statement.
+
+        https://docs.snowflake.com/en/sql-reference/sql/begin
+        """
+        self._refuse_transaction_wait(expr.get_params(), "SET TRANSACTION")
+        return ("", ())
 
     def _build_set_isolation_sql(self, level: IsolationLevel) -> Tuple[str, tuple]:
         """Build SQL to set transaction isolation level.

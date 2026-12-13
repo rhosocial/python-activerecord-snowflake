@@ -4,6 +4,8 @@
 
 class SnowflakeDQLMixin:
     """Snowflake DQL (Data Query Language) support."""
+    # Ungated: each member names its own independent probe (or is only a spelling).
+    __capability_gate__ = False
 
     def supports_offset_without_limit(self) -> bool:
         """Snowflake supports OFFSET without LIMIT."""

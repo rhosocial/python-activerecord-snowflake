@@ -1,0 +1,1 @@
+{"kind":"snowflake_pivot_expression","params":{"aggregate_function":"x","aggregate_column":"x","pivot_column":"x","values":[],"alias":null}}

@@ -5,7 +5,7 @@ from typing import Tuple, Type, Union, cast
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.dialect.mixins.user_defined_type import UserDefinedTypeMixin
 from rhosocial.activerecord.backend.expression.objects import Type as TypeObject
-from rhosocial.activerecord.backend.expression.statements.ddl_type import (
+from rhosocial.activerecord.backend.expression.statements import (
     AlterTypeStatement,
     CreateTypeStatement,
     DropTypeStatement,
@@ -13,16 +13,15 @@ from rhosocial.activerecord.backend.expression.statements.ddl_type import (
     TypeDefinition,
 )
 
-from ..expression.ddl.type import (
+from ..expression.statements.ddl.type import (
     SnowflakeCreateTypeExpression,
-    SnowflakeDropTypeExpression,
     SnowflakeObjectTypeDefinition,
     SnowflakeScalarTypeDefinition,
     SnowflakeSetTypeCommentAction,
     SnowflakeTypeField,
     SnowflakeUnsetTypeCommentAction,
 )
-from ..expression.types import SnowflakeUserDefinedType
+from ..expression.types.types import SnowflakeUserDefinedType
 
 
 SNOWFLAKE_TYPE_DDL_MIN_VERSION = (10, 8, 0)
@@ -30,14 +29,12 @@ SNOWFLAKE_TYPE_DDL_MIN_VERSION = (10, 8, 0)
 
 class SnowflakeTypeDDLMixin(UserDefinedTypeMixin):
     """Snowflake UDT capability gates and TYPE DDL formatters."""
+    # Container: a statement / type aggregation, not one capability question.
+    __capability_kind__ = "container"
 
     _TYPE_DEFINITION_TYPES = (
         SnowflakeScalarTypeDefinition,
         SnowflakeObjectTypeDefinition,
-    )
-    _TYPE_ACTION_TYPES = (
-        SnowflakeSetTypeCommentAction,
-        SnowflakeUnsetTypeCommentAction,
     )
 
     def _has_type_support(self) -> bool:
@@ -74,30 +71,6 @@ class SnowflakeTypeDDLMixin(UserDefinedTypeMixin):
             return ()
         return self._TYPE_DEFINITION_TYPES
 
-    def supports_type_definition(
-        self,
-        definition_type: Type[TypeDefinition],
-    ) -> bool:
-        try:
-            return self._has_type_support() and issubclass(
-                definition_type,
-                self._TYPE_DEFINITION_TYPES,
-            )
-        except TypeError:
-            return False
-
-    def supports_type_alter_action(
-        self,
-        action_type: Type[TypeAlterAction],
-    ) -> bool:
-        try:
-            return self._has_type_support() and issubclass(
-                action_type,
-                self._TYPE_ACTION_TYPES,
-            )
-        except TypeError:
-            return False
-
     def supports_create_type_if_not_exists(self) -> bool:
         return self._has_type_support()
 
@@ -108,9 +81,6 @@ class SnowflakeTypeDDLMixin(UserDefinedTypeMixin):
         return self._has_type_support()
 
     def supports_drop_type_if_exists(self) -> bool:
-        return False
-
-    def supports_multiple_type_alter_actions(self) -> bool:
         return False
 
     def _format_type_name(
@@ -152,7 +122,7 @@ class SnowflakeTypeDDLMixin(UserDefinedTypeMixin):
             raise UnsupportedFeatureError(self.name, "CREATE TYPE IF NOT EXISTS")
         if expr.or_replace and not self.supports_create_type_or_replace():
             raise UnsupportedFeatureError(self.name, "CREATE OR REPLACE TYPE")
-        if not self.supports_type_definition(type(expr.definition)):
+        if not issubclass(type(expr.definition), self.supported_type_definitions()):
             raise UnsupportedFeatureError(
                 self.name,
                 f"TYPE definition {expr.definition.definition_kind}",
@@ -182,25 +152,13 @@ class SnowflakeTypeDDLMixin(UserDefinedTypeMixin):
         self._require_type_support("ALTER TYPE")
         if expr.if_exists and not self.supports_alter_type_if_exists():
             raise UnsupportedFeatureError(self.name, "ALTER TYPE IF EXISTS")
-        if not expr.actions:
-            raise ValueError("ALTER TYPE requires at least one action")
-        if len(expr.actions) > 1 and not self.supports_multiple_type_alter_actions():
-            raise UnsupportedFeatureError(self.name, "multiple ALTER TYPE actions")
-        action_parts = []
-        action_params = []
-        for action in expr.actions:
-            if not self.supports_type_alter_action(type(action)):
-                raise UnsupportedFeatureError(
-                    self.name,
-                    f"ALTER TYPE action {action.action_kind}",
-                )
-            action_sql, params = action.to_sql()
-            action_parts.append(action_sql)
-            action_params.extend(params)
+        # An action outside this backend's vocabulary has no grammar;
+        # ``format_type_alter_action`` ends in the refusal that names it.
+        action_sql, action_params = expr.action.to_sql()
         parts = ["ALTER TYPE"]
         if expr.if_exists:
             parts.append("IF EXISTS")
-        parts.extend((self._format_type_name(expr), ", ".join(action_parts)))
+        parts.extend((self._format_type_name(expr), action_sql))
         return " ".join(parts), tuple(action_params)
 
     def format_drop_type_statement(
@@ -211,15 +169,14 @@ class SnowflakeTypeDDLMixin(UserDefinedTypeMixin):
         if expr.if_exists:
             raise UnsupportedFeatureError(self.name, "DROP TYPE IF EXISTS")
         # ``cascade`` / ``restrict`` are declared only by this backend's
-        # expression, which refuses either spelling at construction time and
-        # pins both fields to False; the render-time refusal stays as the
-        # second gate rather than silently trusting the first. The core
-        # statement has no such fields, so a plain one renders the bare form.
-        if isinstance(expr, SnowflakeDropTypeExpression):
-            if expr.cascade:
-                raise UnsupportedFeatureError(self.name, "DROP TYPE CASCADE")
-            if expr.restrict:
-                raise UnsupportedFeatureError(self.name, "DROP TYPE RESTRICT")
+        # expression, which collects both flags and refuses neither at
+        # construction time: the render-time check below is the single gate.
+        # It reads the fields rather than the class, so the gate holds even if
+        # the expression arrives through a different re-export path.
+        if getattr(expr, "cascade", False):
+            raise UnsupportedFeatureError(self.name, "DROP TYPE CASCADE")
+        if getattr(expr, "restrict", False):
+            raise UnsupportedFeatureError(self.name, "DROP TYPE RESTRICT")
         return f"DROP TYPE {self._format_type_name(expr)}", ()
 
     def format_type_definition(

@@ -111,8 +111,10 @@ export SNOWFLAKE_ROLE=SYSADMIN
 python -m rhosocial.activerecord.backend.impl.snowflake introspect tables
 ```
 
-> The CLI has no `status` subcommand: this backend has no status introspector.
-> `info` reports the version and the protocol/capability matrix instead.
+> The CLI provides a `status` subcommand with `all`, `config`, `performance`,
+> `storage` and `databases`; its statements are reviewed against Snowflake's
+> documentation but have not been run against a real account. `info` reports
+> the version and the protocol/capability matrix.
 
 ## Async backend — experimental only
 

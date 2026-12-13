@@ -17,7 +17,7 @@ from datetime import datetime
 import pytest
 
 from rhosocial.activerecord.backend.expression import (
-    Literal,
+    Parameter,
     QueryStatement,
     seconds_between,
 )
@@ -29,8 +29,8 @@ def _elapsed(backend, start: datetime, end: datetime) -> float:
     dialect = backend.dialect
     expr = seconds_between(
         dialect,
-        Literal(dialect, start, inline=True),
-        Literal(dialect, end, inline=True),
+        Parameter(dialect, start, inline=True),
+        Parameter(dialect, end, inline=True),
     )
     query = QueryStatement(dialect, select=[expr])
     sql, params = query.to_sql()

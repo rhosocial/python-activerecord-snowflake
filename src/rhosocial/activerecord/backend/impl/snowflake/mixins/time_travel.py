@@ -17,7 +17,7 @@ from typing import Any, Dict, Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression.datetime import (
+    from rhosocial.activerecord.backend.expression.functions import (
         TemporalOptionsExpression,
     )
 
@@ -32,6 +32,7 @@ class SnowflakeTimeTravelMixin:
     SQL-standard ``FOR SYSTEM_TIME AS OF`` form, which is not what Snowflake
     speaks.
     """
+    __capability_gate__ = True
 
     #: The two time-travel keywords Snowflake accepts, in its own spelling.
     _TIME_TRAVEL_KEYWORDS = ("AT", "BEFORE")
@@ -40,7 +41,13 @@ class SnowflakeTimeTravelMixin:
         """Snowflake supports time travel queries."""
         return True
 
-    def format_time_travel_point(self, keyword: str, point: Tuple[str, Any]) -> str:
+    def validate_time_travel_gate(self) -> bool:
+        """One check: this dialect renders the feature. Returns True or raises."""
+        if not self.supports_time_travel():
+            raise UnsupportedFeatureError(self.name, 'TIME TRAVEL')
+        return True
+
+    def build_time_travel_point(self, keyword: str, point: Tuple[str, Any]) -> str:
         """Render one ``AT`` / ``BEFORE`` clause.
 
         Args:
@@ -87,7 +94,7 @@ class SnowflakeTimeTravelMixin:
 
         The options mapping is a single ``at`` or ``before`` key whose value is
         a ``(kind, value)`` pair -- the same shape
-        :class:`~...expression.ddl.stream.SnowflakeCreateStreamStatement`
+        :class:`~...expression.statements.ddl.stream.SnowflakeCreateStreamStatement`
         takes, so one point definition serves both statements.
 
         Args:
@@ -100,6 +107,7 @@ class SnowflakeTimeTravelMixin:
             ValueError: no temporal options were given.
             UnsupportedFeatureError: an option Snowflake cannot express.
         """
+        self.validate_time_travel_gate()
         options: Dict[str, Any] = expr.options or {}
         if not options:
             raise ValueError(
@@ -116,4 +124,4 @@ class SnowflakeTimeTravelMixin:
                 ),
             )
         keyword, point = next(iter(options.items()))
-        return self.format_time_travel_point(keyword, point), ()
+        return self.build_time_travel_point(keyword, point), ()

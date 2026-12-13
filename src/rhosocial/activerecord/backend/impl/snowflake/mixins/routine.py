@@ -1,31 +1,38 @@
 # src/rhosocial/activerecord/backend/impl/snowflake/mixins/routine.py
 """SnowflakeRoutineMixin — procedure / function DDL support."""
 
-from typing import Dict, Tuple, TYPE_CHECKING
+from typing import Tuple, TYPE_CHECKING
+
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
+from ..suggestion.function_suggestion import SnowflakeFunctionSuggestionMixin
 
 if TYPE_CHECKING:
-    from ..expression.ddl.routine import (
+    from ..expression.statements.ddl.routine import (
         SnowflakeCreateFunctionStatement,
         SnowflakeCreateProcedureStatement,
         SnowflakeDropRoutineStatement,
     )
 
 
-class SnowflakeRoutineMixin:
-    """Mixin for Snowflake stored procedure / UDF support."""
+class SnowflakeRoutineMixin(SnowflakeFunctionSuggestionMixin):
+    """Mixin for Snowflake stored procedure / UDF support.
+
+    The function-catalogue answer is inherited from the suggestion package;
+    what stays here is the capability gate and the three routine formatters.
+    """
+    __capability_group__ = "routines"
+    __capability_gate__ = True
 
     def supports_routines(self) -> bool:
         """Snowflake supports procedures and functions."""
         return True
 
-    def supports_functions(self) -> Dict[str, bool]:
-        """Return the SQL functions available in this dialect.
-
-        Snowflake ships a large built-in function library; this mapping is
-        intentionally empty so function-gated tests skip rather than assume
-        availability.
-        """
-        return {}
+    def validate_routines_gate(self) -> bool:
+        """One check: this dialect renders the feature. Returns True or raises."""
+        if not self.supports_routines():
+            raise UnsupportedFeatureError(self.name, 'ROUTINE')
+        return True
 
     def format_create_procedure_statement(
         self, expr: "SnowflakeCreateProcedureStatement"
@@ -39,6 +46,7 @@ class SnowflakeRoutineMixin:
             Tuple of (SQL string, empty params tuple).
 
         """
+        self.validate_routines_gate()
         parts = ["CREATE"]
         if expr.or_replace:
             parts.append("OR REPLACE")
@@ -89,6 +97,7 @@ class SnowflakeRoutineMixin:
             Tuple of (SQL string, empty params tuple).
 
         """
+        self.validate_routines_gate()
         parts = ["CREATE"]
         if expr.or_replace:
             parts.append("OR REPLACE")
@@ -143,6 +152,7 @@ class SnowflakeRoutineMixin:
             Tuple of (SQL string, empty params tuple).
 
         """
+        self.validate_routines_gate()
         parts = [f"DROP {expr.routine_type.value}"]
         if expr.if_exists:
             parts.append("IF EXISTS")

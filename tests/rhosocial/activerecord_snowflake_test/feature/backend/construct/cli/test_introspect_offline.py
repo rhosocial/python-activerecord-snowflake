@@ -20,6 +20,7 @@ import pytest
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
 from rhosocial.activerecord.backend.impl.snowflake.cli import introspect as mod
 from rhosocial.activerecord.backend.impl.snowflake.cli import output as cli_output
+from support.rich_env import no_rich
 
 #: An argv skeleton that satisfies the "account or database" gate.
 CONNECTION = ["--account", "acct"]
@@ -99,6 +100,7 @@ class _ModelNoMode:
 # ================================================================== #
 
 
+@no_rich
 class TestCreateParser:
     def test_defaults(self):
         args = parse("tables")
@@ -107,7 +109,7 @@ class TestCreateParser:
         assert args.output == "table"
         assert args.include_system is False
         assert args.rich_ascii is False
-        assert args.use_async is False
+        assert args.is_async is False
         assert (args.column, args.right_table, args.right_column, args.limit) == (
             None,
             None,
@@ -140,9 +142,17 @@ class TestCreateParser:
         with pytest.raises(SystemExit):
             parse("tables", "-o", "yaml")
 
-    @pytest.mark.parametrize("flag", ["--include-system", "--rich-ascii", "--use-async"])
-    def test_store_true_flags(self, flag):
-        assert getattr(parse("tables", flag), flag.lstrip("-").replace("-", "_")) is True
+    @pytest.mark.parametrize(
+        "flag,attribute",
+        [
+            ("--include-system", "include_system"),
+            ("--rich-ascii", "rich_ascii"),
+            ("--async", "is_async"),
+            ("--use-async", "is_async"),
+        ],
+    )
+    def test_store_true_flags(self, flag, attribute):
+        assert getattr(parse("tables", flag), attribute) is True
 
     def test_limit_is_an_integer(self):
         assert parse("value-samples", "orders", "--column", "c", "--limit", "5").limit == 5
@@ -185,6 +195,7 @@ class TestCreateParser:
 # ================================================================== #
 
 
+@no_rich
 class TestSerialiseForOutput:
     @pytest.mark.parametrize("value", [None, "s", 3, 1.5, True])
     def test_primitives_pass_through(self, value):
@@ -220,6 +231,7 @@ class TestSerialiseForOutput:
         assert mod._serialize_for_output(Opaque()) == "opaque"
 
 
+@no_rich
 class TestValueSampleArguments:
     @pytest.mark.parametrize("limit,expected", [(None, {}), (0, {"limit": 0}), (25, {"limit": 25})])
     def test_limit_is_forwarded_only_when_supplied(self, limit, expected):
@@ -230,6 +242,7 @@ class TestValueSampleArguments:
         assert mod._value_sample_arguments(argparse.Namespace()) == {}
 
 
+@no_rich
 class TestRequireCapability:
     def test_an_unknown_type_has_no_switch(self):
         backend = MagicMock()
@@ -260,6 +273,7 @@ class TestRequireCapability:
         assert "not supported by this server" in capsys.readouterr().err
 
 
+@no_rich
 class TestRefuseName:
     def test_a_type_that_takes_a_name_is_unaffected(self):
         mod._refuse_name(argparse.Namespace(type="columns", name="orders"))
@@ -277,6 +291,7 @@ class TestRefuseName:
         assert "analytics" in err
 
 
+@no_rich
 class TestRequireName:
     def test_a_family_type_does_not_need_a_name(self):
         mod._require_name(argparse.Namespace(type="tables", name=None))
@@ -292,6 +307,7 @@ class TestRequireName:
         assert "Table name is required" in capsys.readouterr().err
 
 
+@no_rich
 class TestRefuseUnusedArguments:
     def test_a_type_with_no_type_options_accepts_a_bare_namespace(self):
         mod._refuse_unused_arguments(argparse.Namespace(type="tables"))
@@ -347,7 +363,7 @@ class TestHandleDispatch:
             account="acct",
             database=None,
             type="tables",
-            use_async=False,
+            is_async=False,
         )
         values.update(overrides)
         values["name"] = values.get("name")
@@ -374,6 +390,7 @@ class TestHandleDispatch:
         factory.assert_called_once_with(connection_config="CFG")
         assert seen["args"] == (args, backend, provider)
 
+    @no_rich
     def test_missing_account_and_database_exits_before_connecting(self, capsys):
         args = self._args(account=None, database=None)
         with patch.object(mod, "create_provider", return_value=MagicMock()), patch.object(
@@ -385,6 +402,7 @@ class TestHandleDispatch:
         assert "--account and/or --database" in capsys.readouterr().err
         factory.assert_not_called()
 
+    @no_rich
     def test_database_alone_satisfies_the_connection_gate(self):
         args = self._args(account=None, database="ANALYTICS")
         with patch.object(mod, "create_provider", return_value=MagicMock()), patch.object(
@@ -395,6 +413,7 @@ class TestHandleDispatch:
             mod.handle(args)
         sync.assert_called_once()
 
+    @no_rich
     def test_argument_helpers_run_before_the_backend_is_built(self):
         args = self._args()
         with patch.object(mod, "create_provider", return_value=MagicMock()), patch.object(
@@ -409,6 +428,7 @@ class TestHandleDispatch:
         unused.assert_not_called()
         factory.assert_not_called()
 
+    @no_rich
     def test_all_three_argument_helpers_are_consulted(self):
         args = self._args()
         with patch.object(mod, "create_provider", return_value=MagicMock()), patch.object(
@@ -429,6 +449,7 @@ class TestHandleDispatch:
 # ================================================================== #
 
 
+@no_rich
 class TestSyncBranchDispatch:
     @pytest.mark.parametrize(
         "itype,name,method,args,kwargs,title",
@@ -456,7 +477,7 @@ class TestSyncBranchDispatch:
             ),
             ("database", None, "get_database_info", (), {}, "Database Info"),
             ("databases", None, "list_databases", (), {}, "Databases"),
-            ("schemas", None, "list_schemas", (), {"database": None}, "Schemas"),
+            ("schemas", None, "list_schema_infos", (), {"database": None}, "Schemas"),
             ("warehouses", None, "list_warehouses", (), {}, "Warehouses"),
             ("routines", None, "list_routines", (), {"schema": None}, "Routines"),
             ("sequences", None, "list_sequences", (), {"schema": None}, "Sequences"),
@@ -596,6 +617,7 @@ class TestSyncBranchDispatch:
         assert captured.out == ""
 
 
+@no_rich
 class TestSyncErrorHandling:
     def test_connection_error_uses_the_provider_and_exits_one(self):
         backend = make_backend()

@@ -4,11 +4,13 @@
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..expression.sample import SnowflakeSampleExpression
+    from ..expression.functions.sample import SnowflakeSampleExpression
 
 
 class SnowflakeSampleMixin:
     """Mixin for Snowflake SAMPLE / TABLESAMPLE clause support."""
+    # Ungated: each member names its own independent probe (or is only a spelling).
+    __capability_gate__ = False
 
     def supports_sample(self) -> bool:
         """Snowflake supports the SAMPLE clause."""
@@ -18,7 +20,7 @@ class SnowflakeSampleMixin:
         """Snowflake supports the TABLESAMPLE clause."""
         return True
 
-    def format_sample_expression(
+    def _render_sample_expression(
         self, expr: "SnowflakeSampleExpression"
     ) -> Tuple[str, tuple]:
         """Format a ``SAMPLE`` clause.
@@ -32,7 +34,7 @@ class SnowflakeSampleMixin:
         """
         return self.format_sampling_clause(expr)
 
-    def format_tablesample_clause(
+    def _render_tablesample_clause(
         self, expr: "SnowflakeSampleExpression"
     ) -> Tuple[str, tuple]:
         """Format a ``TABLESAMPLE`` clause.
@@ -53,6 +55,10 @@ class SnowflakeSampleMixin:
 
         Emits ``{keyword} [method] ({count} ROWS | {percentage})
         [REPEATABLE ({seed})]``.
+
+        This is the single entry the expression dispatches to: both
+        ``SAMPLE`` and ``TABLESAMPLE`` are the same clause with a different
+        keyword, and the keyword is read off ``expr.form``.
         """
         keyword = expr.form.value
         parts = [keyword]

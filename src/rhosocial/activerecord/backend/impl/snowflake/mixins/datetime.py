@@ -6,7 +6,7 @@ Snowflake uses DATEADD/DATEDIFF for datetime arithmetic.
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression.datetime import (
+    from rhosocial.activerecord.backend.expression.functions import (
         DatetimeAddExpression,
         DatetimeDiffExpression,
         DatetimeSubtractExpression,
@@ -26,6 +26,8 @@ class SnowflakeDateTimeMixin:
     error a reader can see, instead of an ``AttributeError`` raised later from
     inside the body.
     """
+    # Ungated: each member names its own independent probe (or is only a spelling).
+    __capability_gate__ = False
 
     def format_datetime_add_expression(
         self, expr: "DatetimeAddExpression"

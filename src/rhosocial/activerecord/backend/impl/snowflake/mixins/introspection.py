@@ -3,6 +3,7 @@
 
 from typing import TYPE_CHECKING, List, Optional, Tuple
 
+from rhosocial.activerecord.backend.dialect.exceptions import ProtocolNotImplementedError
 from rhosocial.activerecord.backend.expression import (
     CaseExpression,
     Column,
@@ -15,9 +16,9 @@ from rhosocial.activerecord.backend.expression import (
     LikeOperator,
     LikePredicate,
     LimitOffsetClause,
-    Literal,
     LogicalPredicate,
     OrderByClause,
+    Parameter,
     QueryStatement,
     RowCountWildcard,
     SelectModifier,
@@ -25,15 +26,15 @@ from rhosocial.activerecord.backend.expression import (
     SumFunction,
     WhereClause,
 )
-from rhosocial.activerecord.backend.expression.core import CastExpression
+from rhosocial.activerecord.backend.expression.functions import CastExpression
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.query_parts import JoinClause, JoinType
-from rhosocial.activerecord.backend.expression.sources.derived import DerivedTableSource
-from rhosocial.activerecord.backend.expression.sources.relation import NamedRelationRef
-from rhosocial.activerecord.backend.expression.types.string import VarCharType
-from rhosocial.activerecord.backend.introspection.types import ProfileSource
+from rhosocial.activerecord.backend.expression.sources import DerivedTableSource
+from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
+from rhosocial.activerecord.backend.expression.types import VarCharType
+from rhosocial.activerecord.backend.introspection.types import ItemKind, ProfileSource
 
-from ..expression.introspection import (
+from ..expression.introspection.introspection import (
     SnowflakeDatabaseListQueryStatement,
     SnowflakeFileFormatListQueryStatement,
     SnowflakeFunctionListQueryStatement,
@@ -47,7 +48,7 @@ from ..expression.introspection import (
     SnowflakeTaskListQueryStatement,
     SnowflakeWarehouseListQueryStatement,
 )
-from ..expression.show import SnowflakeShowObjectType, SnowflakeShowStatement
+from ..expression.introspection.show import SnowflakeShowObjectType, SnowflakeShowStatement
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.introspection import (
@@ -65,11 +66,17 @@ if TYPE_CHECKING:
     )
     from rhosocial.activerecord.backend.introspection.types import IntrospectionScope
 
+    from ..expression.introspection.introspection import (
+        SnowflakeObjectExistsQueryStatement,
+        SnowflakeTableStateQueryStatement,
+    )
+
 
 class SnowflakeIntrospectionMixin:
     """Snowflake introspection capability declaration and query formatting.
 
-    This mixin implements the IntrospectionSupport protocol by:
+    This mixin answers core's introspection family protocols -- structure,
+    operational statistics, data profiles and DDL extraction -- by:
     1. Declaring which introspection features Snowflake supports (supports_* methods)
     2. Formatting SQL queries for introspection (format_*_query methods)
 
@@ -86,7 +93,7 @@ class SnowflakeIntrospectionMixin:
     Snowflake does not support traditional indexes or triggers.
 
     Every formatter here builds a **tree**, not text. The projection is a list
-    of :class:`~rhosocial.activerecord.backend.expression.core.Column` nodes,
+    of :class:`~rhosocial.activerecord.backend.expression.column_types.column.Column` nodes,
     the filtering a conjunction of predicate nodes, and the whole question a
     :class:`~rhosocial.activerecord.backend.expression.statements.QueryStatement`
     that renders itself through the dialect. Nothing in this file writes a
@@ -95,6 +102,8 @@ class SnowflakeIntrospectionMixin:
     defect -- a clause added in one branch and forgotten in another is
     invisible in a concatenation and obvious in a tree.
     """
+    # Container: a statement / type aggregation, not one capability question.
+    __capability_kind__ = "container"
 
     def supports_warehouse_introspection(self) -> bool:
         """Snowflake answers for its warehouses from ``SHOW WAREHOUSES``.
@@ -158,8 +167,8 @@ class SnowflakeIntrospectionMixin:
     # ------------------------------------------------------------------
     # Schema-object families core does not model yet
     # ------------------------------------------------------------------
-    # Core's ``IntrospectionSupport`` protocol names the families every
-    # backend shares; routines and the Snowflake catalog objects below have
+    # Core's introspection family protocols name the questions every backend
+    # shares; routines and the Snowflake catalog objects below have
     # no core member, so these switches are declared here, beside the
     # formatters that answer for them. The CLI's ``_TYPE_CAPABILITIES``
     # names each switch, and the tests refuse a type whose switch the
@@ -236,7 +245,18 @@ class SnowflakeIntrospectionMixin:
         return True
 
     def supports_index_introspection(self) -> bool:
-        """Snowflake does not have traditional indexes; uses constraints instead."""
+        """The INDEX introspection scope is answered from constraint metadata.
+
+        ``True`` is about the *scope*, not about physical indexes: an ordinary
+        Snowflake table has no index catalogue because it has no indexes (see
+        ``SnowflakeIndexMixin``). ``format_index_info_query_statement``
+        therefore reads ``TABLE_CONSTRAINTS`` + ``KEY_COLUMN_USAGE`` and
+        reports PRIMARY KEY / UNIQUE constraints as the closest index analog.
+        Hybrid-table secondary indexes are not modelled, so ``SHOW INDEXES`` is
+        not what this scope reads.
+
+        https://docs.snowflake.com/en/sql-reference/info-schema/table_constraints
+        """
         return True
 
     def supports_foreign_key_introspection(self) -> bool:
@@ -417,8 +437,8 @@ class SnowflakeIntrospectionMixin:
         return ComparisonPredicate(
             self,
             "eq",
-            Literal(self, 1, inline=True),
-            Literal(self, 2, inline=True),
+            Parameter(self, 1, inline=True),
+            Parameter(self, 2, inline=True),
         )
 
     def format_table_list_query_statement(
@@ -451,7 +471,7 @@ class SnowflakeIntrospectionMixin:
 
         conditions = [
             ComparisonPredicate(
-                self, "eq", self._catalog_column("TABLE_SCHEMA"), Literal(self, schema)
+                self, "eq", self._catalog_column("TABLE_SCHEMA"), Parameter(self, schema)
             )
         ]
 
@@ -463,7 +483,7 @@ class SnowflakeIntrospectionMixin:
                 ~InPredicate(
                     self,
                     self._catalog_column("TABLE_SCHEMA"),
-                    Literal(self, ["information_schema", "PUBLIC"], inline=True),
+                    Parameter(self, ["information_schema", "PUBLIC"], inline=True),
                 )
             )
         if not include_views:
@@ -471,7 +491,7 @@ class SnowflakeIntrospectionMixin:
                 ~InPredicate(
                     self,
                     self._catalog_column("TABLE_TYPE"),
-                    Literal(self, list(SNOWFLAKE_VIEW_TYPES), inline=True),
+                    Parameter(self, list(SNOWFLAKE_VIEW_TYPES), inline=True),
                 )
             )
         if table_type:
@@ -481,7 +501,7 @@ class SnowflakeIntrospectionMixin:
                     InPredicate(
                         self,
                         self._catalog_column("TABLE_TYPE"),
-                        Literal(self, list(spellings)),
+                        Parameter(self, list(spellings)),
                     )
                 )
             else:
@@ -497,6 +517,155 @@ class SnowflakeIntrospectionMixin:
             conditions,
             [self._catalog_column("TABLE_NAME")],
         )
+
+    def format_table_state_query_statement(
+        self, expr: "SnowflakeTableStateQueryStatement"
+    ) -> Tuple[str, tuple]:
+        """``INFORMATION_SCHEMA.TABLES`` for one table's neutral state.
+
+        Documentation: https://docs.snowflake.com/en/sql-reference/info-schema/tables
+
+        The seven columns are what ``TableState`` can carry from this view:
+        the catalogue's kind spelling, the transient and temporary flags, the
+        clustering key with its automatic-clustering switch, and the comment.
+        The storage parameters (``DATA_RETENTION_TIME_IN_DAYS``,
+        ``DEFAULT_DDL_COLLATION``, the ``STAGE_*`` properties) are ``SHOW
+        TABLES`` facts, not columns of this view, so they are left unread
+        rather than filled with a guess -- ``StorageOptionsState`` keeps its
+        defaults and the reason is recorded on
+        :meth:`~...introspection.introspector.SnowflakeIntrospector.get_table_state`.
+
+        ``table_name`` and ``schema`` are bind values: they are compared to the
+        view's columns, not interpolated into an object name.
+
+        The two view spellings are excluded. A view is not a table and has no
+        neutral table kind, so a view name answers with no row -- which the
+        manager reports as ``ObjectNotFoundError`` -- rather than with a state
+        whose ``kind`` would read "regular".
+        """
+        from ..introspection.table_types import SNOWFLAKE_VIEW_TYPES
+
+        params = expr.get_params()
+        table_name = params.get("table_name", "")
+        schema = params.get("schema", "")
+
+        return self._catalog_query(
+            [
+                self._catalog_column("TABLE_NAME"),
+                self._catalog_column("TABLE_TYPE"),
+                self._catalog_column("IS_TRANSIENT"),
+                self._catalog_column("IS_TEMPORARY"),
+                self._catalog_column("CLUSTERING_KEY"),
+                self._catalog_column("AUTO_CLUSTERING_ON"),
+                self._catalog_column("COMMENT"),
+            ],
+            self._information_schema_view("TABLES"),
+            [
+                ComparisonPredicate(
+                    self,
+                    "eq",
+                    self._catalog_column("TABLE_SCHEMA"),
+                    Parameter(self, schema),
+                ),
+                ComparisonPredicate(
+                    self,
+                    "eq",
+                    self._catalog_column("TABLE_NAME"),
+                    Parameter(self, table_name),
+                ),
+                # A view is not a table and has no neutral table kind; the
+                # two view spellings are dropped so a view name answers with
+                # no row rather than a state whose ``kind`` says "regular".
+                ~InPredicate(
+                    self,
+                    self._catalog_column("TABLE_TYPE"),
+                    Parameter(self, list(SNOWFLAKE_VIEW_TYPES), inline=True),
+                ),
+            ],
+        )
+
+    #: The view, name column and schema column that answer one ``ItemKind``.
+    #:
+    #: Keyed by the core member, so the vocabulary stays core's. Every kind
+    #: missing here is either one this engine has no objects of -- the
+    #: introspector answers those ``False`` without a query -- or, if a
+    #: supported kind is ever added to ``ItemKind`` without a query, a genuine
+    #: gap the formatter refuses rather than pretends is absent. ``None`` as
+    #: the schema column means the kind is not schema-scoped -- ``SCHEMATA`` is
+    #: a database-level view and the schema is the object being named.
+    _OBJECT_EXISTS_VIEWS = {
+        ItemKind.SCHEMA: ("SCHEMATA", "SCHEMA_NAME", None),
+        ItemKind.TABLE: ("TABLES", "TABLE_NAME", "TABLE_SCHEMA"),
+        ItemKind.SEQUENCE: ("SEQUENCES", "SEQUENCE_NAME", "SEQUENCE_SCHEMA"),
+        ItemKind.FUNCTION: ("FUNCTIONS", "FUNCTION_NAME", "FUNCTION_SCHEMA"),
+    }
+
+    def format_object_exists_query_statement(
+        self, expr: "SnowflakeObjectExistsQueryStatement"
+    ) -> Tuple[str, tuple]:
+        """One filtered row of the view that lists the asked-about kind.
+
+        ``LIMIT 1`` is what turns a listing into an existence question: the
+        statement asks for at most one row carrying the name, and the manager
+        reads presence as ``True``. The limit is a bind parameter like every
+        other number this dialect renders.
+
+        ``ItemKind.TABLE`` excludes the two view spellings, because a view is
+        not a table: ``TABLES`` lists both, and answering ``True`` for a view
+        would make ``TABLE`` mean "table or view". The vendor table kinds --
+        external, hybrid, Iceberg, dynamic, event -- are tables and stay.
+
+        A kind absent from the table above cannot render a query. Those in
+        ``ITEM_KINDS_WITHOUT_OBJECTS`` never get here: the manager answers
+        them ``False``. Any other kind would be a supported object whose
+        catalogue query is genuinely missing, and raises the protocol refusal
+        naming ``item_exists`` so the gap cannot pass as an answer -- the same
+        rule core states for ``item_exists``.
+        """
+        params = expr.get_params()
+        kind = ItemKind(params.get("kind"))
+        name = params.get("name", "")
+        schema = params.get("schema", "")
+
+        entry = self._OBJECT_EXISTS_VIEWS.get(kind)
+        if entry is None:
+            raise ProtocolNotImplementedError(
+                self.name, "StructureIntrospectionSupport", "item_exists"
+            )
+        view_name, name_column, schema_column = entry
+
+        conditions = [
+            ComparisonPredicate(
+                self, "eq", self._catalog_column(name_column), Parameter(self, name)
+            )
+        ]
+        if schema_column is not None:
+            conditions.append(
+                ComparisonPredicate(
+                    self, "eq", self._catalog_column(schema_column), Parameter(self, schema)
+                )
+            )
+        if kind is ItemKind.TABLE:
+            from ..introspection.table_types import SNOWFLAKE_VIEW_TYPES
+
+            conditions.append(
+                ~InPredicate(
+                    self,
+                    self._catalog_column("TABLE_TYPE"),
+                    Parameter(self, list(SNOWFLAKE_VIEW_TYPES), inline=True),
+                )
+            )
+
+        statement = QueryStatement(
+            self,
+            select=[self._catalog_column(name_column)],
+            from_=self._information_schema_view(view_name),
+        )
+        statement.where = WhereClause(
+            self, LogicalPredicate(self, "AND", *conditions)
+        )
+        statement.limit_offset = LimitOffsetClause(self, limit=1)
+        return statement.to_sql()
 
     def format_column_info_query_statement(
         self, expr: "ColumnInfoQueryStatement"
@@ -544,13 +713,13 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("TABLE_SCHEMA"),
-                    Literal(self, schema),
+                    Parameter(self, schema),
                 ),
                 ComparisonPredicate(
                     self,
                     "eq",
                     self._catalog_column("TABLE_NAME"),
-                    Literal(self, table_name),
+                    Parameter(self, table_name),
                 ),
             ],
             [self._catalog_column("ORDINAL_POSITION")],
@@ -604,20 +773,20 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("TABLE_SCHEMA", "tc"),
-                    Literal(self, schema),
+                    Parameter(self, schema),
                 ),
                 ComparisonPredicate(
                     self,
                     "eq",
                     self._catalog_column("TABLE_NAME", "tc"),
-                    Literal(self, table_name),
+                    Parameter(self, table_name),
                 ),
                 # Inline: the two constraint names are the statement's own
                 # vocabulary, not a caller's value.
                 InPredicate(
                     self,
                     self._catalog_column("CONSTRAINT_TYPE", "tc"),
-                    Literal(self, ["PRIMARY KEY", "UNIQUE"], inline=True),
+                    Parameter(self, ["PRIMARY KEY", "UNIQUE"], inline=True),
                 ),
             ],
             [
@@ -709,13 +878,13 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("CONSTRAINT_SCHEMA", "rc"),
-                    Literal(self, schema),
+                    Parameter(self, schema),
                 ),
                 ComparisonPredicate(
                     self,
                     "eq",
                     self._catalog_column("TABLE_NAME", "kcu"),
-                    Literal(self, table_name),
+                    Parameter(self, table_name),
                 ),
             ],
             [
@@ -735,7 +904,7 @@ class SnowflakeIntrospectionMixin:
                 self,
                 "eq",
                 self._catalog_column("TABLE_SCHEMA"),
-                Literal(self, schema),
+                Parameter(self, schema),
             )
         ]
         if not include_system:
@@ -744,7 +913,7 @@ class SnowflakeIntrospectionMixin:
                     self,
                     LikeOperator.NOT_LIKE,
                     self._catalog_column("TABLE_SCHEMA"),
-                    Literal(self, "information_schema", inline=True),
+                    Parameter(self, "information_schema", inline=True),
                 )
             )
 
@@ -779,13 +948,13 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("TABLE_SCHEMA"),
-                    Literal(self, schema),
+                    Parameter(self, schema),
                 ),
                 ComparisonPredicate(
                     self,
                     "eq",
                     self._catalog_column("TABLE_NAME"),
-                    Literal(self, view_name),
+                    Parameter(self, view_name),
                 ),
             ],
         )
@@ -799,14 +968,14 @@ class SnowflakeIntrospectionMixin:
         # read the concatenated form produced.
         return QueryStatement(
             self,
-            select=[Literal(self, 1, inline=True)],
+            select=[Parameter(self, 1, inline=True)],
             where=WhereClause(
                 self,
                 ComparisonPredicate(
                     self,
                     "eq",
-                    Literal(self, 1, inline=True),
-                    Literal(self, 0, inline=True),
+                    Parameter(self, 1, inline=True),
+                    Parameter(self, 0, inline=True),
                 ),
             ),
         ).to_sql()
@@ -891,7 +1060,7 @@ class SnowflakeIntrospectionMixin:
     def _profile_label(self, text: Optional[str], alias: str) -> CastExpression:
         """A constant label as a named select-list entry.
 
-        ``Literal`` is deliberately unaliasable -- a value has nothing to name
+        ``Parameter`` is deliberately unaliasable -- a value has nothing to name
         -- so the constant is cast to text, which is the smallest node that
         produces a named result. The cast is not there for its type: it is
         there so the label can be called ``COLUMN_NAME`` or ``SOURCE``, which
@@ -904,7 +1073,7 @@ class SnowflakeIntrospectionMixin:
         choice would silently truncate the name it carries.
         """
         return CastExpression(
-            self, Literal(self, text, inline=True), VarCharType(self), alias=alias
+            self, Parameter(self, text, inline=True), VarCharType(self), alias=alias
         )
 
     def _profile_arm(self, table_name: str, schema: Optional[str], column_name: str):
@@ -933,10 +1102,10 @@ class SnowflakeIntrospectionMixin:
                         cases=[
                             (
                                 IsNullPredicate(self, Column(self, column_name)),
-                                Literal(self, 1, inline=True),
+                                Parameter(self, 1, inline=True),
                             )
                         ],
-                        else_result=Literal(self, 0, inline=True),
+                        else_result=Parameter(self, 0, inline=True),
                     ),
                 ).as_("NULL_COUNT"),
                 CountFunction(self, Column(self, column_name), distinct=True).as_("DISTINCT_COUNT"),
@@ -1001,8 +1170,8 @@ class SnowflakeIntrospectionMixin:
                     ComparisonPredicate(
                         self,
                         "eq",
-                        Literal(self, 0, inline=True),
-                        Literal(self, 1, inline=True),
+                        Parameter(self, 0, inline=True),
+                        Parameter(self, 1, inline=True),
                     ),
                 ),
             ).to_sql()
@@ -1114,7 +1283,7 @@ class SnowflakeIntrospectionMixin:
                         self,
                         "NULLIF",
                         CountFunction(self, column, distinct=True),
-                        Literal(self, 0, inline=True),
+                        Parameter(self, 0, inline=True),
                     )
                 ],
                 from_=source,
@@ -1295,7 +1464,7 @@ class SnowflakeIntrospectionMixin:
         (https://docs.snowflake.com/en/sql-reference/account-usage) -- no object
         view for a warehouse in either schema. The documented access path is
         therefore the ``SHOW`` command, and
-        :class:`~...expression.show.SnowflakeShowStatement` renders it so the
+        :class:`~...expression.introspection.show.SnowflakeShowStatement` renders it so the
         ``SHOW`` spelling stays in one place.
 
         **Row shape.** ``SHOW`` is not a ``SELECT``: its output columns are
@@ -1397,7 +1566,7 @@ class SnowflakeIntrospectionMixin:
                 self,
                 "eq",
                 self._catalog_column("TABLE_NAME", "m"),
-                Literal(self, expr.table_name),
+                Parameter(self, expr.table_name),
             ),
             IsNullPredicate(self, self._catalog_column("TABLE_DROPPED", "m")),
         ]
@@ -1407,7 +1576,7 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("TABLE_SCHEMA", "m"),
-                    Literal(self, expr.schema),
+                    Parameter(self, expr.schema),
                 )
             )
         source = JoinClause(
@@ -1552,7 +1721,7 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("FUNCTION_SCHEMA"),
-                    Literal(self, expr.schema or ""),
+                    Parameter(self, expr.schema or ""),
                 )
             ],
             [
@@ -1609,7 +1778,7 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("PROCEDURE_SCHEMA"),
-                    Literal(self, expr.schema or ""),
+                    Parameter(self, expr.schema or ""),
                 )
             ],
             [
@@ -1664,7 +1833,7 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("SEQUENCE_SCHEMA"),
-                    Literal(self, expr.schema or ""),
+                    Parameter(self, expr.schema or ""),
                 )
             ],
             [self._catalog_column("SEQUENCE_NAME")],
@@ -1700,7 +1869,7 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("STAGE_SCHEMA"),
-                    Literal(self, expr.schema or ""),
+                    Parameter(self, expr.schema or ""),
                 )
             ],
             [self._catalog_column("STAGE_NAME")],
@@ -1751,7 +1920,7 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("FILE_FORMAT_SCHEMA"),
-                    Literal(self, expr.schema or ""),
+                    Parameter(self, expr.schema or ""),
                 )
             ],
             [self._catalog_column("FILE_FORMAT_NAME")],
@@ -1790,7 +1959,7 @@ class SnowflakeIntrospectionMixin:
                     self,
                     "eq",
                     self._catalog_column("PIPE_SCHEMA"),
-                    Literal(self, expr.schema or ""),
+                    Parameter(self, expr.schema or ""),
                 )
             ],
             [self._catalog_column("PIPE_NAME")],
@@ -1805,7 +1974,7 @@ class SnowflakeIntrospectionMixin:
 
         The Information Schema view index lists no ``TASKS`` view, so this is
         the documented route. The ``SHOW`` statement renders the scope through
-        :class:`~...expression.show.SnowflakeShowStatement`; with no
+        :class:`~...expression.introspection.show.SnowflakeShowStatement`; with no
         configured schema it emits the bare command, whose documented default
         is the current database. With a schema it emits ``IN SCHEMA`` so the
         listing matches the schema the other families read.
@@ -1814,7 +1983,7 @@ class SnowflakeIntrospectionMixin:
         privilege-filtered, both of which are recorded where the parser reads
         the rows.
         """
-        from ..expression.show import SnowflakeShowObjectType, SnowflakeShowScope
+        from ..expression.introspection.show import SnowflakeShowObjectType, SnowflakeShowScope
 
         return SnowflakeShowStatement(
             self,
@@ -1835,7 +2004,7 @@ class SnowflakeIntrospectionMixin:
         are lowercase, and ``STALE`` / ``STALE_AFTER`` are the columns a caller
         watches to know whether the stream can still be read.
         """
-        from ..expression.show import SnowflakeShowObjectType, SnowflakeShowScope
+        from ..expression.introspection.show import SnowflakeShowObjectType, SnowflakeShowScope
 
         return SnowflakeShowStatement(
             self,

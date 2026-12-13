@@ -1,0 +1,1 @@
+{"kind":"snowflake_create_stage_statement","params":{"name":"x","or_replace":false,"temporary":false,"url":null,"storage_integration":null,"file_format":null,"encryption":null,"directory":null}}

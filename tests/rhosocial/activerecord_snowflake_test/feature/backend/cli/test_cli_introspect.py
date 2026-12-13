@@ -125,7 +125,7 @@ class FakeIntrospector:
             )
         ]
 
-    def list_schemas(self, database=None):
+    def list_schema_infos(self, database=None):
         self.calls.append(("schemas", database))
         return [{"SCHEMA_NAME": "PUBLIC"}]
 
@@ -152,7 +152,7 @@ class AsyncFacade:
             "get_table_storage_metrics",
             "get_database_info",
             "list_databases",
-            "list_schemas",
+            "list_schema_infos",
             "list_warehouses",
         ):
             fn = getattr(sync, attr)
@@ -237,7 +237,7 @@ class TestIntrospectParserContract:
         assert args.name is None
         assert args.include_system is False
         assert args.output == "table"
-        assert args.use_async is False
+        assert args.is_async is False
 
     def test_name_and_flags(self):
         args = build_parser().parse_args(

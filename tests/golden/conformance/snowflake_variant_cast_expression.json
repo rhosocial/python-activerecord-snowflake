@@ -1,0 +1,1 @@
+{"kind":"snowflake_variant_cast_expression","params":{"column":"x","path":"x","target_type":"x"}}

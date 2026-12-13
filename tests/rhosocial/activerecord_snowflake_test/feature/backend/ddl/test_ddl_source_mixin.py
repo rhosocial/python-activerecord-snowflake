@@ -9,8 +9,8 @@ except ImportError:
 
 import pytest
 
-from rhosocial.activerecord.backend.expression.core import Column
-from rhosocial.activerecord.backend.expression import ComparisonPredicate, Literal
+from rhosocial.activerecord.backend.expression.column_types.column import Column
+from rhosocial.activerecord.backend.expression import ComparisonPredicate, Parameter
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnCheckConstraint,
     ColumnDefinition,
@@ -26,8 +26,7 @@ from rhosocial.activerecord.backend.expression.statements import (
     TableUniqueConstraint,
 )
 from rhosocial.activerecord.backend.expression.statements.ddl_partition import (
-    PartitionClause,
-    PartitionStrategy,
+    PartitionByRangeClause,
 )
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
 from rhosocial.activerecord.backend.impl.snowflake.expression import (
@@ -37,8 +36,8 @@ from rhosocial.activerecord.backend.impl.snowflake.expression import (
 )
 from rhosocial.activerecord.base import (
     CollationAttribute,
-    DDLSource,
     IdentityAttribute,
+    ModelDDLDeclaration,
     UseColumn,
     UseColumnAttributes,
     UseComment,
@@ -62,7 +61,7 @@ UNIQUE_CONSTRAINT = UseConstraint(
     name="uq_value",
 )
 CHECK_CONDITION = ComparisonPredicate(
-    None, "=", Column(None, "physical_value"), Literal(None, "active")
+    None, "=", Column(None, "physical_value"), Parameter(None, "active")
 )
 CHECK_CONSTRAINT = UseConstraint(
     ColumnCheckConstraint,
@@ -105,7 +104,7 @@ TABLE_CONSTRAINT_TWO = TableConstraint(
     branch=TableCheckConstraint(
         None,
         ComparisonPredicate(
-            None, "=", Column(None, "physical_value"), Literal(None, "active")
+            None, "=", Column(None, "physical_value"), Parameter(None, "active")
         ),
     ),
     name="ck_physical_quantity",
@@ -127,9 +126,8 @@ TABLE_OPTIONS = (
     SnowflakeCreateTableOptions(None, transient=True),
 )
 STORAGE_OPTIONS = StorageOptionsExpression(None, {"engine": "MergeTree"})
-TABLE_PARTITION = PartitionClause(
+TABLE_PARTITION = PartitionByRangeClause(
     None,
-    PartitionStrategy.RANGE,
     [Column(None, "physical_value")],
 )
 TABLE_INHERITS = ["parent_a", "parent_b"]
@@ -139,7 +137,7 @@ COMPOSITE_CONSTRAINT = TableConstraint(
     branch=TableCheckConstraint(
         None,
         ComparisonPredicate(
-            None, "=", Column(None, "tenant_id"), Literal(None, "active")
+            None, "=", Column(None, "tenant_id"), Parameter(None, "active")
         ),
     ),
     name="ck_composite",
@@ -296,7 +294,7 @@ def _same_objects(actual, expected):
 
 
 def _assert_declaration_model(model):
-    assert isinstance(model, DDLSource)
+    assert isinstance(model, ModelDDLDeclaration)
     assert model.table_name().startswith("ddl_source_declarations")
     assert model.schema_name() == "analytics"
     assert model.primary_key_columns() == ("record_id",)
@@ -418,7 +416,7 @@ def _assert_batch_interfaces(model):
 
 
 def _assert_plain_defaults(model):
-    assert isinstance(model, DDLSource)
+    assert isinstance(model, ModelDDLDeclaration)
     assert model.ddl_field_names() == ("id", "value")
     assert model.column_type("value") is None
     assert model.column_constraints("value") == []

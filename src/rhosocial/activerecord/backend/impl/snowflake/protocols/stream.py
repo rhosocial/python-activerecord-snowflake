@@ -14,7 +14,7 @@ Official Documentation:
 from typing import Protocol, Tuple, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..expression.ddl.stream import (
+    from ..expression.statements.ddl.stream import (
         SnowflakeCreateStreamStatement,
         SnowflakeDropStreamStatement,
     )

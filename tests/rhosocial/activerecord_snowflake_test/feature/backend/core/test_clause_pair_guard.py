@@ -40,9 +40,10 @@ signature*: ``("rendered", sql)``, ``("refused", feature_name)``, or
 
 Mandatory pairs (``AlterConstraintAction.enforced`` / ``not_enforced``) have no
 "neither" state at all: the action *is* the keyword. They are guarded by
-:class:`MandatoryPairCase`, which requires "neither" and "both" to raise
-``ValueError`` and each requested spelling to be answered (rendered or refused
-by name) rather than dropped.
+:class:`MandatoryPairCase`, which requires "neither" and "both" to be refused
+(``TypeError`` where the clause is judged at render time, ``ValueError`` where
+it is still judged in ``__init__``) and each requested spelling to be answered
+(rendered or refused by name) rather than dropped.
 
 Not server-verified
 ===================
@@ -66,7 +67,7 @@ from typing import Callable, Optional, Tuple
 import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.core import Column
+from rhosocial.activerecord.backend.expression.column_types.column import Column
 from rhosocial.activerecord.backend.expression.objects import (
     MaterializedView,
     Schema,
@@ -74,7 +75,7 @@ from rhosocial.activerecord.backend.expression.objects import (
     Table,
     View,
 )
-from rhosocial.activerecord.backend.expression.query_sources import CTEClause
+from rhosocial.activerecord.backend.expression.sources.query_sources import CTEClause
 from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
     AlterConstraintAction,
 )
@@ -101,15 +102,15 @@ from rhosocial.activerecord.backend.expression.statements.ddl_view import (
     RefreshMaterializedViewStatement,
 )
 from rhosocial.activerecord.backend.expression.statements.dql import QueryStatement
-from rhosocial.activerecord.backend.expression.transaction import (
+from rhosocial.activerecord.backend.expression.statements.transaction import (
     BeginTransactionStatement,
     SetTransactionStatement,
 )
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
-from rhosocial.activerecord.backend.impl.snowflake.expression.ddl.routine import (
+from rhosocial.activerecord.backend.impl.snowflake.expression.statements.ddl.routine import (
     SnowflakeCreateFunctionStatement,
 )
-from rhosocial.activerecord.backend.impl.snowflake.expression.pivot import (
+from rhosocial.activerecord.backend.impl.snowflake.expression.operators.pivot import (
     SnowflakeUnpivotExpression,
 )
 from rhosocial.activerecord.backend.impl.snowflake.mixins import (
@@ -138,7 +139,15 @@ def _query(d):
 
 
 def _render(build: Callable[[], object]) -> Outcome:
-    """Render one state; a refusal is an outcome, a construction error is too."""
+    """Build one state, then render it; a refusal is an outcome, not a failure.
+
+    A malformed pair can be judged in either phase: some nodes still raise
+    ``ValueError`` in ``__init__``, while the ones that collect their payload
+    at construction judge it in the formatter's ``validate()`` call and raise
+    from ``to_sql()``. Build first, then classify the render, so both phases
+    answer the same outcome channel. ``TypeError`` is kept separate: it is
+    where a node answers a payload/caller error at render time.
+    """
     try:
         expr = build()
     except ValueError as exc:
@@ -147,6 +156,10 @@ def _render(build: Callable[[], object]) -> Outcome:
         sql, _params = expr.to_sql()
     except UnsupportedFeatureError as exc:
         return ("refused", exc.feature_name)
+    except TypeError as exc:
+        return ("type-error", str(exc))
+    except ValueError as exc:
+        return ("value-error", str(exc))
     return ("rendered", sql)
 
 
@@ -590,6 +603,10 @@ class MandatoryPairCase:
     a_outcome: Outcome
     b_outcome: Outcome
     note: str = ""
+    #: The outcome kind the pair's grammar refusal answers with. A clause
+    #: judged at render time answers ``type-error``; one still judged in
+    #: ``__init__`` answers ``value-error``.
+    refusal: str = "value-error"
 
 
 MANDATORY_CASES: Tuple[MandatoryPairCase, ...] = (
@@ -607,6 +624,8 @@ MANDATORY_CASES: Tuple[MandatoryPairCase, ...] = (
             "Snowflake declares supports_alter_constraint_enforced() False; both "
             "spellings are refused by name, neither is dropped."
         ),
+        # Core judges this action's grammar at render time.
+        refusal="type-error",
     ),
 )
 
@@ -619,7 +638,7 @@ class TestMandatoryPairs:
     @pytest.mark.parametrize("case", MANDATORY_CASES, ids=MANDATORY_IDS)
     def test_neither_set_is_refused(self, case):
         outcome = _render(lambda: case.build(_dialect()))
-        assert outcome[0] == "value-error", f"{case.case_id}: {outcome!r}"
+        assert outcome[0] == case.refusal, f"{case.case_id}: {outcome!r}"
         assert case.neither_fragment in outcome[1], f"{case.case_id}: {outcome[1]!r}"
 
     @pytest.mark.parametrize("case", MANDATORY_CASES, ids=MANDATORY_IDS)
@@ -631,9 +650,9 @@ class TestMandatoryPairs:
             )
 
     @pytest.mark.parametrize("case", MANDATORY_CASES, ids=MANDATORY_IDS)
-    def test_both_set_is_refused_at_construction(self, case):
+    def test_both_set_is_refused(self, case):
         outcome = _render(lambda: case.build(_dialect(), **{case.a: True, case.b: True}))
-        assert outcome[0] == "value-error", f"{case.case_id}: {outcome!r}"
+        assert outcome[0] == case.refusal, f"{case.case_id}: {outcome!r}"
         assert f"{case.a} and {case.b} are mutually exclusive options" in outcome[1], (
             f"{case.case_id}: {outcome[1]!r}"
         )

@@ -8,6 +8,8 @@ class SnowflakeCapabilityMixin:
 
     Aggregated capability checks for Snowflake features.
     """
+    # Container: a statement / type aggregation, not one capability question.
+    __capability_kind__ = "container"
 
     def supports_cte(self) -> bool:
         """Snowflake supports CTEs including recursive CTEs."""
@@ -59,6 +61,109 @@ class SnowflakeCapabilityMixin:
         """Snowflake supports EXPLAIN."""
         return True
 
+    # Snowflake's grammar is ``EXPLAIN [ USING { TABULAR | JSON | TEXT } ]
+    # <statement>``. The shared formatter spells formats the PostgreSQL way
+    # (``FORMAT <NAME>``) and appends tails Snowflake does not accept, so this
+    # dialect supplies its own ``format_explain_statement`` below. The option
+    # switches answer False; the format switches answer for the ``USING``
+    # spellings that exist.
+    #
+    # https://docs.snowflake.com/en/sql-reference/sql/explain
+    def supports_explain_analyze(self) -> bool:
+        """Snowflake has no ``EXPLAIN ANALYZE``; it never executes the query."""
+        return False
+
+    def supports_explain_verbose(self) -> bool:
+        """Snowflake has no ``VERBOSE`` tail."""
+        return False
+
+    def supports_explain_costs(self) -> bool:
+        """Snowflake has no ``COSTS`` option."""
+        return False
+
+    def supports_explain_buffers(self) -> bool:
+        """Snowflake has no ``BUFFERS`` option."""
+        return False
+
+    def supports_explain_timing(self) -> bool:
+        """Snowflake has no ``TIMING`` option."""
+        return False
+
+    def supports_explain_settings(self) -> bool:
+        """Snowflake has no ``SETTINGS`` option."""
+        return False
+
+    def supports_explain_wal(self) -> bool:
+        """Snowflake has no ``WAL`` option."""
+        return False
+
+    def supports_explain_format_text(self) -> bool:
+        """Snowflake writes ``USING TEXT``; text is also the default."""
+        return True
+
+    def supports_explain_format_json(self) -> bool:
+        """Snowflake writes ``USING JSON``."""
+        return True
+
+    def supports_explain_format_xml(self) -> bool:
+        """Snowflake has no XML explain format."""
+        return False
+
+    def supports_explain_format_yaml(self) -> bool:
+        """Snowflake has no YAML explain format."""
+        return False
+
+    def supports_explain_format_tree(self) -> bool:
+        """Snowflake has no TREE explain format."""
+        return False
+
+    def supports_explain_format_traditional(self) -> bool:
+        """Snowflake has no TRADITIONAL explain format."""
+        return False
+
+    def format_explain_statement(self, expr) -> tuple:
+        """Render ``EXPLAIN [USING TEXT|JSON] <statement>`` for Snowflake.
+
+        Text is the default and carries no ``USING`` clause. Every option
+        Snowflake's grammar lacks is refused by name rather than dropped.
+        """
+        from rhosocial.activerecord.backend.dialect.exceptions import (
+            UnsupportedFeatureError,
+        )
+        from rhosocial.activerecord.backend.expression.statements import (
+            ExplainFormat,
+            ExplainType,
+        )
+
+        statement_sql, statement_params = expr.statement.to_sql()
+        options = expr.options
+        if options is None:
+            return f"EXPLAIN {statement_sql}", statement_params
+
+        if options.type == ExplainType.ANALYZE or options.analyze:
+            raise UnsupportedFeatureError(self.name, "EXPLAIN ANALYZE")
+        if not options.costs:
+            raise UnsupportedFeatureError(self.name, "EXPLAIN COSTS")
+        if options.buffers:
+            raise UnsupportedFeatureError(self.name, "EXPLAIN BUFFERS")
+        if options.verbose:
+            raise UnsupportedFeatureError(self.name, "EXPLAIN VERBOSE")
+        if options.timing:
+            raise UnsupportedFeatureError(self.name, "EXPLAIN TIMING")
+        if options.settings:
+            raise UnsupportedFeatureError(self.name, "EXPLAIN SETTINGS")
+        if options.wal:
+            raise UnsupportedFeatureError(self.name, "EXPLAIN WAL")
+
+        fmt = options.format
+        if fmt is ExplainFormat.JSON:
+            return f"EXPLAIN USING JSON {statement_sql}", statement_params
+        if fmt is not None and fmt is not ExplainFormat.TEXT:
+            raise UnsupportedFeatureError(
+                self.name, f"EXPLAIN FORMAT {fmt.value}"
+            )
+        return f"EXPLAIN {statement_sql}", statement_params
+
     def supports_advanced_grouping(self) -> bool:
         """Snowflake supports GROUPING SETS, ROLLUP, CUBE."""
         return True
@@ -76,40 +181,56 @@ class SnowflakeCapabilityMixin:
         return True
 
     def supports_if_not_exists_view(self) -> bool:
-        """Snowflake supports CREATE VIEW IF NOT EXISTS."""
+        """Snowflake supports CREATE VIEW IF NOT EXISTS.
+
+        The reference grammar carries ``[ IF NOT EXISTS ]`` after ``VIEW``.
+        ``OR REPLACE`` and ``IF NOT EXISTS`` are mutually exclusive, which
+        core's create-view formatter does not pair; this dialect advertises
+        both clauses individually.
+
+        https://docs.snowflake.com/en/sql-reference/sql/create-view
+        """
         return True
 
     def supports_if_exists_view(self) -> bool:
-        """Snowflake supports DROP VIEW IF EXISTS."""
+        """Snowflake supports DROP VIEW IF EXISTS.
+
+        The reference grammar is ``DROP VIEW [ IF EXISTS ] <name>``.
+
+        https://docs.snowflake.com/en/sql-reference/sql/drop-view
+        """
         return True
 
     def supports_introspection(self) -> bool:
         """Snowflake supports introspection."""
         return True
 
+    # --- DML RETURNING ------------------------------------------------------
+    #
+    # Snowflake has no DML ``RETURNING`` clause.  The connector version is not a
+    # proxy for one: ``LAST_QUERY_ID()`` plus ``RESULT_SCAN`` is the nearest
+    # mechanism, and an ``INSERT`` leaves only the inserted row count there, not
+    # the new row.  These three probes answered True from version 7.32.0 in an
+    # earlier revision; they now answer the engine's actual grammar so a
+    # formatter cannot emit a clause the server rejects.  The insert-return
+    # policy lives in ``suggestion.dml_returning_suggestion`` (FOLLOW_UP when a
+    # unique key exists, otherwise no return).
+
     def supports_returning_insert(self) -> bool:
-        """Snowflake supports RETURNING for INSERT from version 7.32.0+."""
-        return self.version_at_least((7, 32, 0))
+        """Snowflake has no ``INSERT ... RETURNING``."""
+        return False
 
     def supports_returning_update(self) -> bool:
-        """Snowflake supports RETURNING for UPDATE from version 7.32.0+."""
-        return self.version_at_least((7, 32, 0))
+        """Snowflake has no ``UPDATE ... RETURNING``."""
+        return False
 
     def supports_returning_delete(self) -> bool:
-        """Snowflake supports RETURNING for DELETE from version 7.32.0+."""
-        return self.version_at_least((7, 32, 0))
+        """Snowflake has no ``DELETE ... RETURNING``."""
+        return False
 
     def supports_filter_clause(self) -> bool:
         """Snowflake supports FILTER clause."""
         return True
-
-    def supports_indexes(self) -> bool:
-        """Snowflake supports indexes (clustering keys and search optimization)."""
-        return True
-
-    def supports_drop_index_on_table(self) -> bool:
-        """Snowflake drops indexes/search-optimization by name (no ON <table>)."""
-        return False
 
     def supports_constraints(self) -> bool:
         """Snowflake supports constraints (PK, FK, UNIQUE, NOT NULL, CHECK)."""
@@ -337,7 +458,13 @@ class SnowflakeCapabilityMixin:
         return True
 
     def supports_if_exists_table(self) -> bool:
-        """Snowflake supports DROP TABLE IF EXISTS."""
+        """Snowflake supports DROP TABLE IF EXISTS.
+
+        The reference grammar is ``DROP TABLE [ IF EXISTS ] <name>
+        [ CASCADE | RESTRICT ]``.
+
+        https://docs.snowflake.com/en/sql-reference/sql/drop-table
+        """
         return True
 
     def supports_drop_table_cascade(self) -> bool:
@@ -350,11 +477,11 @@ class SnowflakeCapabilityMixin:
 
     def alter_column_type_action(self, old_col, new_col):
         """Build the in-place type-change action (MODIFY COLUMN)."""
-        from rhosocial.activerecord.backend.expression.statements.ddl_alter import ModifyColumnAction
+        from rhosocial.activerecord.backend.expression.statements import ModifyColumnAction
 
         return ModifyColumnAction(self, column=new_col)
 
-    def format_modify_column_action(self, action) -> Tuple[str, tuple]:
+    def format_modify_column_action(self, expr) -> Tuple[str, tuple]:
         """Render Snowflake ALTER TABLE ... MODIFY COLUMN <col> <type>.
 
         The MODIFY path re-spells the column's inline constraint list, which
@@ -370,7 +497,7 @@ class SnowflakeCapabilityMixin:
             ColumnNullableConstraint,
         )
 
-        col = action.column
+        col = expr.column
         type_sql, _ = self.format_data_type(col.data_type)
         parts = [type_sql]
         for c in col.constraints:
@@ -380,20 +507,61 @@ class SnowflakeCapabilityMixin:
             elif isinstance(branch, ColumnNullableConstraint):
                 parts.append("NULL")
             elif isinstance(branch, ColumnDefaultConstraint) and branch.value is not None:
-                from rhosocial.activerecord.backend.expression.core import Literal
+                from rhosocial.activerecord.backend.expression.value_types import (
+                    Parameter,
+                )
 
-                lit_sql, lit_params = Literal(self, branch.value).to_sql()
-                parts.append(f"DEFAULT {lit_sql}")
+                # A DDL position accepts no bind parameters: the value has to
+                # be written into the statement text, escaped and quoted the
+                # way ``DEFAULT`` does everywhere else. Without ``inline=True``
+                # this renders ``DEFAULT %s`` and discards the parameters,
+                # which is an unexecutable column re-specification.
+                value_sql, _ = Parameter(self, branch.value, inline=True).to_sql()
+                parts.append(f"DEFAULT {value_sql}")
         spec = " ".join(parts)
         return f"MODIFY COLUMN {self.format_identifier(col.name)} {spec}", ()
 
-    def supports_alter_column_properties(self) -> bool:
-        """Snowflake has no independent ALTER COLUMN SET DEFAULT clause."""
-        return False
+    def supports_alter_column_default(self) -> bool:
+        """Snowflake spells DROP DEFAULT and a sequence-only SET DEFAULT.
 
-    def supports_alter_table_index_actions(self) -> bool:
-        """Snowflake has no traditional indexes."""
-        return False
+        The reference grammar for ``ALTER TABLE ... ALTER COLUMN`` carries both
+        as native column actions::
+
+            [ COLUMN ] <col1_name> DROP DEFAULT
+            [ COLUMN ] <col1_name> SET DEFAULT <seq_name>.NEXTVAL
+
+        so the clause exists and the probe answers ``True``. ``SET DEFAULT`` is
+        narrower than core's action, though: the same reference lists "Change
+        the default for a column, unless the default is a sequence" and "Add a
+        default for a column" as unsupported, and the usage notes say the column
+        must already have a sequence default. Adding a default, or replacing a
+        non-sequence one, needs the full column re-specification ``MODIFY
+        COLUMN <col> <type> [ DEFAULT <value> ] ...``, which carries the type an
+        ``ALTER COLUMN`` action does not. The formatter refuses that request by
+        name instead of rendering a ``SET DEFAULT`` the server rejects.
+
+        https://docs.snowflake.com/en/sql-reference/sql/alter-table-column
+        """
+        return True
+
+    def supports_alter_column_nullability(self) -> bool:
+        """Snowflake changes nullability on the column itself.
+
+        The reference grammar carries it as one ``ALTER COLUMN`` action --
+        ``[ COLUMN ] <col1_name> { [ SET ] NOT NULL | DROP NOT NULL }`` -- and
+        the action table lists "Change the nullability of a column (i.e. ``SET
+        NOT NULL`` or ``DROP NOT NULL``)" as supported. Core renders exactly
+        those two spellings, so the probe answers ``True``.
+
+        Runtime data state can still make a valid request fail: setting
+        ``NOT NULL`` errors when the column holds NULLs, and ARRAY, OBJECT and
+        VARIANT columns cannot be set ``NOT NULL`` unless the table is empty.
+        Those are the server's evaluation of an existing clause, not an absent
+        spelling.
+
+        https://docs.snowflake.com/en/sql-reference/sql/alter-table-column
+        """
+        return True
 
     def supports_json_type(self) -> bool:
         """Snowflake stores semi-structured values in VARIANT.
@@ -406,15 +574,6 @@ class SnowflakeCapabilityMixin:
         is dead code and the core's False is what a caller sees.
         """
         return True
-
-    #: The JSON path function Snowflake spells this way. Declared so a
-    #: conformance check can tell it from a function inherited from the core,
-    #: which is MySQL's JSON_EXTRACT.
-    _JSON_FUNCTION_NAMES = ("GET_PATH",)
-
-    def supports_json_function(self, function_name: str) -> bool:
-        """Whether a named JSON function is available on this server."""
-        return function_name.upper() in self._JSON_FUNCTION_NAMES
 
     def format_json_function_expression(self, expr) -> Tuple[str, tuple]:
         """Render a JSON path with GET_PATH.

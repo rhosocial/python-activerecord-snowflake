@@ -5,6 +5,11 @@ Snowflake has no declarative (RANGE/LIST/HASH) partitioning: standard tables
 are micro-partitioned automatically with optional CLUSTER BY, and external
 tables use PARTITION BY (cols). These tests assert the honest capability bits
 and the two valid clause forms.
+
+The capability is ``AUTOMATIC`` rather than ``UNSUPPORTED``: the engine
+partitions every table itself, so there is partitioning, but no addressable
+partition DDL. ``supports_table_partitioning()`` stays ``False`` because it
+answers only whether such DDL exists.
 """
 
 from typing import Set
@@ -13,15 +18,15 @@ import pytest
 
 from rhosocial.activerecord.backend.dialect import PartitionSupport
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 from rhosocial.activerecord.backend.expression.statements import (
-    PartitionClause,
-    PartitionStrategy,
+    PartitionByRangeClause,
 )
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
 from rhosocial.activerecord.backend.impl.snowflake.mixins import SnowflakePartitionMixin
 from rhosocial.activerecord.backend.impl.snowflake.protocols import SnowflakePartitionSupport
 from rhosocial.activerecord.backend.impl.snowflake.expression import (
+    SnowflakeAlterTableClusteringStatement,
     SnowflakeClusterByClause,
     SnowflakeExternalPartitionClause,
 )
@@ -62,9 +67,31 @@ class TestSnowflakePartitionProtocolConformance:
 
 
 class TestSnowflakePartitionCapabilities:
-    """Snowflake has no declarative table partitioning; capabilities are False."""
+    """Automatic engine partitioning, but no addressable partition DDL."""
+
+    def test_capability_is_automatic(self, dialect):
+        """Micro-partitioning happens without user DDL, so this is not UNSUPPORTED.
+
+        Source: https://docs.snowflake.com/en/user-guide/tables-clustering-micropartitions
+        ("Micro-partitioning is automatically performed on all Snowflake
+        tables.")
+        """
+        # AUTOMATIC is derived from these two probes by the migration layer.
+        assert dialect.supports_automatic_partitioning() is True
+        assert dialect.supports_table_partitioning() is False
+
+    def test_the_answer_is_declared_here(self, dialect):
+        """The backend owns the automatic case; core's default is unsupported."""
+        declaring = next(
+            cls
+            for cls in type(dialect).__mro__
+            if "supports_automatic_partitioning" in cls.__dict__
+        )
+        assert declaring is SnowflakePartitionMixin
+        assert dialect.supports_automatic_partitioning() is True
 
     def test_no_declarative_table_partitioning(self, dialect):
+        """The boolean answers whether addressable partition DDL exists."""
         assert dialect.supports_table_partitioning() is False
         assert dialect.supports_partitioned_table_creation() is False
         assert dialect.supports_range_table_partitioning() is False
@@ -90,7 +117,7 @@ class TestSnowflakeGenericPartitionClauseRejected:
     """The generic RANGE/LIST/HASH PartitionClause is not valid Snowflake SQL."""
 
     def test_generic_partition_clause_rejected(self, dialect):
-        clause = PartitionClause(dialect, PartitionStrategy.RANGE, [MockKey(dialect, "id")])
+        clause = PartitionByRangeClause(dialect, [MockKey(dialect, "id")])
         with pytest.raises(UnsupportedFeatureError):
             clause.to_sql()
 
@@ -112,8 +139,10 @@ class TestSnowflakeClusterByClause:
         assert sql == ' CLUSTER BY ("date", "id")'
 
     def test_cluster_by_requires_keys(self, dialect):
+        # The node collects parameters only; the formatter refuses an empty list.
+        clause = SnowflakeClusterByClause(dialect, [])
         with pytest.raises(ValueError, match="at least one clustering key"):
-            SnowflakeClusterByClause(dialect, [])
+            clause.to_sql()
 
 
 class TestSnowflakeExternalPartitionClause:
@@ -133,5 +162,48 @@ class TestSnowflakeExternalPartitionClause:
         assert sql == ' PARTITION BY ("col1", "col2")'
 
     def test_external_partition_requires_columns(self, dialect):
+        clause = SnowflakeExternalPartitionClause(dialect, [])
         with pytest.raises(ValueError, match="at least one partition column"):
-            SnowflakeExternalPartitionClause(dialect, [])
+            clause.to_sql()
+
+
+class TestSnowflakeAlterTableClustering:
+    """ALTER TABLE ... CLUSTER BY (...) / DROP CLUSTERING KEY on an existing table."""
+
+    def _table(self, dialect):
+        from rhosocial.activerecord.backend.expression.objects import Table
+
+        return Table(dialect, "events")
+
+    def test_set_cluster_by(self, dialect):
+        clause = SnowflakeClusterByClause(dialect, [MockKey(dialect, "id")])
+        stmt = SnowflakeAlterTableClusteringStatement(
+            dialect, self._table(dialect), cluster_by=clause
+        )
+        sql, params = stmt.to_sql()
+        assert sql == 'ALTER TABLE "events" CLUSTER BY ("id")'
+        assert params == ()
+
+    def test_multiple_cluster_keys(self, dialect):
+        clause = SnowflakeClusterByClause(
+            dialect, [MockKey(dialect, "date"), MockKey(dialect, "id")]
+        )
+        stmt = SnowflakeAlterTableClusteringStatement(
+            dialect, self._table(dialect), cluster_by=clause
+        )
+        assert stmt.to_sql()[0] == 'ALTER TABLE "events" CLUSTER BY ("date", "id")'
+
+    def test_drop_clustering_key(self, dialect):
+        stmt = SnowflakeAlterTableClusteringStatement(dialect, self._table(dialect))
+        sql, params = stmt.to_sql()
+        assert sql == 'ALTER TABLE "events" DROP CLUSTERING KEY'
+        assert params == ()
+
+    def test_empty_cluster_keys_are_refused_at_render(self, dialect):
+        stmt = SnowflakeAlterTableClusteringStatement(
+            dialect,
+            self._table(dialect),
+            cluster_by=SnowflakeClusterByClause(dialect, []),
+        )
+        with pytest.raises(ValueError, match="at least one clustering key"):
+            stmt.to_sql()

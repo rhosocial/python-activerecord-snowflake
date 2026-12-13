@@ -3,7 +3,7 @@
 import pytest
 
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
-from rhosocial.activerecord.backend.impl.snowflake.expression.types import (
+from rhosocial.activerecord.backend.impl.snowflake.expression.types.types import (
     SnowflakeVarcharType,
     SnowflakeNumberType,
     SnowflakeBooleanType,
@@ -50,8 +50,8 @@ class TestSnowflakeQualifyClauseAssembly:
         from rhosocial.activerecord.backend.expression import (
             Column,
             FunctionCall,
-            Literal,
             OrderByClause,
+            Parameter,
             QualifyClause,
             QueryStatement,
         )
@@ -63,7 +63,7 @@ class TestSnowflakeQualifyClauseAssembly:
             from_=Table(dialect, "users"),
             qualify=QualifyClause(
                 dialect,
-                FunctionCall(dialect, "ROW_NUMBER") <= Literal(dialect, 3),
+                FunctionCall(dialect, "ROW_NUMBER") <= Parameter(dialect, 3),
             ),
             order_by=OrderByClause(
                 dialect, expressions=[(Column(dialect, "id"), "ASC")]
@@ -125,7 +125,13 @@ class TestSnowflakeDialectCapabilities:
         assert dialect.supports_filter_clause() is True
 
     def test_supports_indexes(self, dialect):
-        assert dialect.supports_indexes() is True
+        """Ordinary tables have no indexes; clustering keys are not indexes.
+
+        ``CREATE INDEX`` is hybrid-table only and this backend models no hybrid
+        table, so the honest answer is False. See
+        ``ddl.test_snowflake_index_capabilities`` for the full probe set.
+        """
+        assert dialect.supports_indexes() is False
 
     def test_supports_constraints(self, dialect):
         assert dialect.supports_constraints() is True
@@ -182,21 +188,19 @@ class TestSnowflakeDialectCapabilities:
     def test_supports_modify_column(self, dialect):
         assert dialect.supports_modify_column() is True
 
-    def test_returning_clause_version_dependent(self, dialect):
-        """RETURNING support depends on Snowflake server version."""
-        assert dialect.supports_returning_insert() is True
-        assert dialect.supports_returning_update() is True
-        assert dialect.supports_returning_delete() is True
+    def test_returning_clause_is_never_supported(self):
+        """Snowflake has no DML RETURNING, whatever the connector version says.
 
-        old_dialect = SnowflakeDialect(version=(7, 31, 0))
-        assert old_dialect.supports_returning_insert() is False
-        assert old_dialect.supports_returning_update() is False
-        assert old_dialect.supports_returning_delete() is False
-
-        boundary_dialect = SnowflakeDialect(version=(7, 32, 0))
-        assert boundary_dialect.supports_returning_insert() is True
-        assert boundary_dialect.supports_returning_update() is True
-        assert boundary_dialect.supports_returning_delete() is True
+        ``LAST_QUERY_ID`` plus ``RESULT_SCAN`` only reports the inserted row
+        count for an INSERT, so it cannot stand in for a ``RETURNING`` result
+        row.  The probes stay constant ``False`` instead of tracking a version
+        floor that never bought the feature.
+        """
+        for version in ((7, 31, 0), (7, 32, 0), (8, 0, 0), (10, 2, 0)):
+            checked = SnowflakeDialect(version=version)
+            assert checked.supports_returning_insert() is False
+            assert checked.supports_returning_update() is False
+            assert checked.supports_returning_delete() is False
 
     def test_returning_predicates_do_not_raise_without_a_version(self):
         """An unconfirmed version is "not supported", not an exception.
@@ -261,7 +265,7 @@ class TestSnowflakeSpecificFormatting:
     """Test Snowflake-specific SQL formatting."""
 
     def test_format_variant_path_access(self, dialect):
-        from rhosocial.activerecord.backend.impl.snowflake.expression.variant import (
+        from rhosocial.activerecord.backend.impl.snowflake.expression.functions.variant import (
             SnowflakeVariantPathAccessExpression,
         )
         expr = SnowflakeVariantPathAccessExpression(dialect, "data", "key.nested")
@@ -269,7 +273,7 @@ class TestSnowflakeSpecificFormatting:
         assert result == "data:key.nested"
 
     def test_format_variant_cast(self, dialect):
-        from rhosocial.activerecord.backend.impl.snowflake.expression.variant import (
+        from rhosocial.activerecord.backend.impl.snowflake.expression.functions.variant import (
             SnowflakeVariantCastExpression,
         )
         expr = SnowflakeVariantCastExpression(dialect, "data", "count", "NUMBER")
@@ -287,12 +291,12 @@ class TestSnowflakeDataTypeFormatting:
         assert params == ()
 
     def test_varchar_type_default(self, dialect):
-        # An undeclared width is Snowflake's own default: "If no length is
-        # specified, the default is 16777216."  It used to render a bare
-        # ``VARCHAR``, which is the same column on this server.
+        # An undeclared width stays undeclared in the SQL; the server applies
+        # "If no length is specified, the default is 16777216." Core no longer
+        # resolves default parameters onto a type.
         t = SnowflakeVarcharType(dialect)
         sql, params = t.to_sql()
-        assert sql == "VARCHAR(16777216)"
+        assert sql == "VARCHAR"
         assert params == ()
 
     def test_number_type(self, dialect):
@@ -301,20 +305,18 @@ class TestSnowflakeDataTypeFormatting:
         assert sql == "NUMBER(38, 2)"
 
     def test_number_type_precision_only(self, dialect):
-        # A precision with no scale is still stored with scale 0 — the manual's
-        # default — and core resolves the declared pair onto the type, so the
-        # pair is what gets written.
+        # Only the declared precision is written; the server applies its
+        # documented default scale of 0.
         t = SnowflakeNumberType(dialect, precision=10)
         sql, params = t.to_sql()
-        assert sql == "NUMBER(10, 0)"
+        assert sql == "NUMBER(10)"
 
     def test_number_type_default(self, dialect):
-        # A bare ``NUMBER`` is ``NUMBER(38, 0)``: "By default, precision is 38,
-        # and scale is 0; that is, NUMBER(38, 0)".  The resolved pair is what
-        # the catalog reports for the column, so it is what the type renders.
+        # A bare ``NUMBER`` stays bare in the SQL; the server applies its
+        # documented default of NUMBER(38, 0).
         t = SnowflakeNumberType(dialect)
         sql, params = t.to_sql()
-        assert sql == "NUMBER(38, 0)"
+        assert sql == "NUMBER"
 
     def test_boolean_type(self, dialect):
         t = SnowflakeBooleanType(dialect)
@@ -391,24 +393,20 @@ class TestSnowflakeDataTypeFormatting:
         sql, params = t.to_sql()
         assert sql == "GEOMETRY"
 
-    def test_supports_data_types(self, dialect):
-        result = dialect.supports_data_types()
-        assert isinstance(result, dict)
-        assert len(result) >= 14
-        assert "snowflake_varchar" in result
-        assert "snowflake_number" in result
-        assert "snowflake_boolean" in result
-        assert "snowflake_timestamp_ltz" in result
-        assert "snowflake_timestamp_ntz" in result
-        assert "snowflake_timestamp_tz" in result
-        assert "snowflake_variant" in result
-        assert "snowflake_array" in result
-        assert "snowflake_object" in result
-        assert "snowflake_geography" in result
-        assert "snowflake_geometry" in result
-        assert "snowflake_date" in result
-        assert "snowflake_time" in result
-        assert "snowflake_blob" in result
+    def test_snowflake_type_family_formatters(self, dialect):
+        # The old registry is gone: support is now stated
+        # by the naming-convention formatters and the version-gated probes.
+        names = (
+            "snowflake_varchar", "snowflake_number", "snowflake_boolean",
+            "snowflake_timestamp_ltz", "snowflake_timestamp_ntz",
+            "snowflake_timestamp_tz", "snowflake_variant", "snowflake_array",
+            "snowflake_object", "snowflake_geography", "snowflake_geometry",
+            "snowflake_date", "snowflake_time", "snowflake_blob",
+        )
+        for name in names:
+            assert callable(getattr(dialect, f"format_data_type_{name}", None)), name
+        assert callable(dialect.supports_data_type_snowflake_uuid)
+        assert callable(dialect.supports_data_type_snowflake_user_defined)
 
 
 class TestSnowflakeDialectVersion:

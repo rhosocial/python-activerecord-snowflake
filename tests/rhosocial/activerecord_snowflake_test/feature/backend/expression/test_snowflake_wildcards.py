@@ -18,7 +18,7 @@ where a spelling could be got wrong (``* EXCLUDE department_id``,
 
 import pytest
 
-from rhosocial.activerecord.backend.expression.core import (
+from rhosocial.activerecord.backend.expression.value_types.wildcards import (
     AllColumnsWildcard,
     RowCountWildcard,
 )
@@ -239,7 +239,7 @@ class TestWildcardInASelectList:
         assert dialect.format_row_count_wildcard(node) == ('"n".*', ())
 
     def test_count_star_is_still_the_bare_asterisk(self, dialect):
-        from rhosocial.activerecord.backend.expression.core import FunctionCall
+        from rhosocial.activerecord.backend.expression.functions.function_call import FunctionCall
 
         sql, params = FunctionCall(
             dialect, "COUNT", RowCountWildcard(dialect)
@@ -256,7 +256,7 @@ class TestWildcardInASelectList:
         rather than pretending the preferred spelling is reached, so a change in
         core moves this test rather than silently changing what Snowflake emits.
         """
-        from rhosocial.activerecord.backend.expression.core import FunctionCall
+        from rhosocial.activerecord.backend.expression.functions.function_call import FunctionCall
 
         node = SnowflakeRowCountWildcard(
             dialect, relation=_relation(dialect, "basic_example", alias="n")

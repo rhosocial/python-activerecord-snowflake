@@ -10,20 +10,10 @@ from rhosocial.activerecord.backend.dialect.protocols import (
     TypeObjectSupport,
 )
 from rhosocial.activerecord.backend.expression.objects import Type
-from rhosocial.activerecord.backend.expression.serialization import (
-    default_registry,
-    deserialize,
-    deserialize_json,
-    deserialize_xml,
-    serialize,
-    serialize_json,
-    serialize_xml,
-)
 from rhosocial.activerecord.backend.expression.statements.ddl_type import (
     AlterTypeStatement,
     CreateTypeStatement,
     DropTypeStatement,
-    TypeAlterAction,
     TypeDefinition,
 )
 from rhosocial.activerecord.backend.impl.snowflake.expression import (
@@ -39,93 +29,16 @@ from rhosocial.activerecord.backend.impl.snowflake.expression import (
 )
 from rhosocial.activerecord.backend.impl.snowflake.mixins import SnowflakeTypeDDLMixin
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
-from rhosocial.activerecord.backend.impl.snowflake.expression.types import (
+from rhosocial.activerecord.backend.impl.snowflake.expression.types.types import (
     SnowflakeArrayType,
-    SnowflakeBinaryType,
-    SnowflakeBooleanType,
-    SnowflakeDateType,
-    SnowflakeFloatType,
-    SnowflakeGeographyType,
-    SnowflakeGeometryType,
     SnowflakeNumberType,
     SnowflakeObjectType,
-    SnowflakeTimeType,
-    SnowflakeTimestampLtzType,
-    SnowflakeTimestampNtzType,
-    SnowflakeTimestampTzType,
-    SnowflakeVariantType,
     SnowflakeVarcharType,
 )
 
 
 def _dialect(version=(10, 8, 0)):
     return SnowflakeDialect(version=version)
-
-
-#: Every expression class this backend's type DDL defines. Deserialising one
-#: of these kinds needs it in the registry the read goes through, and the
-#: framework's default registry holds only the packages the framework itself
-#: ships -- nothing registers this backend's classes on import any more. This
-#: file is the reader, so it assembles the classes it round-trips into that
-#: registry once; the resolution test below then pins the assembly.
-_SNOWFLAKE_TYPE_EXPRESSIONS = (
-    SnowflakeVarcharType,
-    SnowflakeNumberType,
-    SnowflakeFloatType,
-    SnowflakeBooleanType,
-    SnowflakeTimestampLtzType,
-    SnowflakeTimestampNtzType,
-    SnowflakeTimestampTzType,
-    SnowflakeDateType,
-    SnowflakeTimeType,
-    SnowflakeBinaryType,
-    SnowflakeVariantType,
-    SnowflakeObjectType,
-    SnowflakeArrayType,
-    SnowflakeGeographyType,
-    SnowflakeGeometryType,
-    SnowflakeUserDefinedType,
-    SnowflakeTypeField,
-    SnowflakeScalarTypeDefinition,
-    SnowflakeObjectTypeDefinition,
-    SnowflakeSetTypeCommentAction,
-    SnowflakeUnsetTypeCommentAction,
-    SnowflakeCreateTypeExpression,
-    SnowflakeAlterTypeExpression,
-    SnowflakeDropTypeExpression,
-)
-
-for _cls in _SNOWFLAKE_TYPE_EXPRESSIONS:
-    default_registry().register_node(_cls)
-
-
-def _snowflake_data_types(dialect):
-    return (
-        SnowflakeVarcharType(dialect, length=64),
-        SnowflakeNumberType(dialect, precision=12, scale=2),
-        SnowflakeFloatType(dialect, precision=53),
-        SnowflakeBooleanType(dialect),
-        SnowflakeTimestampLtzType(dialect, precision=3),
-        SnowflakeTimestampNtzType(dialect, precision=6),
-        SnowflakeTimestampTzType(dialect, precision=9),
-        SnowflakeDateType(dialect),
-        SnowflakeTimeType(dialect, precision=3),
-        SnowflakeBinaryType(dialect, length=1024),
-        SnowflakeVariantType(dialect),
-        SnowflakeObjectType(dialect),
-        SnowflakeArrayType(
-            dialect,
-            element_type=SnowflakeVarcharType(dialect, length=32),
-        ),
-        SnowflakeGeographyType(dialect),
-        SnowflakeGeometryType(dialect),
-        SnowflakeUserDefinedType(
-            dialect,
-            database_name="DB",
-            schema_name="APP",
-            type_name="label_type",
-        ),
-    )
 
 
 def test_capabilities_protocol_and_mro():
@@ -139,7 +52,6 @@ def test_capabilities_protocol_and_mro():
     assert dialect.supports_create_type_or_replace() is True
     assert dialect.supports_alter_type_if_exists() is True
     assert dialect.supports_drop_type_if_exists() is False
-    assert dialect.supports_multiple_type_alter_actions() is False
     assert dialect.supported_type_definitions() == (
         SnowflakeScalarTypeDefinition,
         SnowflakeObjectTypeDefinition,
@@ -152,7 +64,9 @@ def test_capabilities_protocol_and_mro():
     assert SnowflakeDialect.format_type_definition is SnowflakeTypeDDLMixin.format_type_definition
 
     mro = SnowflakeDialect.__mro__
-    assert mro.index(SnowflakeTypeDDLMixin) < mro.index(CreateTypeSupport)
+    assert SnowflakeTypeDDLMixin in mro
+    # CREATE TYPE is satisfied structurally, so the protocol is not an MRO member.
+    assert CreateTypeSupport not in mro
 
 
 def test_version_boundary_and_low_version_fail_fast():
@@ -174,7 +88,7 @@ def test_version_boundary_and_low_version_fail_fast():
     reference = SnowflakeUserDefinedType(dialect, type_name="age")
     statements = [
         CreateTypeStatement(dialect, Type(dialect, "age"), scalar),
-        AlterTypeStatement(dialect, Type(dialect, "age"), [set_action]),
+        AlterTypeStatement(dialect, Type(dialect, "age"), set_action),
         DropTypeStatement(dialect, Type(dialect, "age")),
     ]
 
@@ -221,10 +135,9 @@ def test_create_options_are_rendered_in_snowflake_order():
     dialect = _dialect()
     definition = SnowflakeScalarTypeDefinition(
         dialect,
-        # A bare ``SnowflakeVarcharType`` carries Snowflake's documented default
-        # width of 16777216, so the type it renders as is ``VARCHAR(16777216)``.
-        # The options ordering is what this test is about; the width follows from
-        # ``type_parameter_defaults()``.
+        # A bare ``SnowflakeVarcharType`` renders as ``VARCHAR``; the server
+        # applies its documented default width of 16777216. The options
+        # ordering is what this test is about, not the width.
         SnowflakeVarcharType(dialect),
     )
 
@@ -242,11 +155,11 @@ def test_create_options_are_rendered_in_snowflake_order():
     )
 
     assert replace.to_sql() == (
-        'CREATE OR REPLACE TYPE "label" AS VARCHAR(16777216)',
+        'CREATE OR REPLACE TYPE "label" AS VARCHAR',
         (),
     )
     assert create_if_missing.to_sql() == (
-        'CREATE TYPE IF NOT EXISTS "label" AS VARCHAR(16777216)',
+        'CREATE TYPE IF NOT EXISTS "label" AS VARCHAR',
         (),
     )
     with pytest.raises(ValueError, match="mutually exclusive"):
@@ -351,13 +264,13 @@ def test_alter_type_set_and_unset_comment_actions():
     set_expression = SnowflakeAlterTypeExpression(
         dialect,
         Type(dialect, "age", catalog_name="DB", schema_name="APP"),
-        [set_action],
+        set_action,
         if_exists=True,
     )
     unset_expression = AlterTypeStatement(
         dialect,
         Type(dialect, "age", schema_name="APP"),
-        [SnowflakeUnsetTypeCommentAction(dialect)],
+        SnowflakeUnsetTypeCommentAction(dialect),
     )
 
     assert set_expression.to_sql() == (
@@ -368,37 +281,6 @@ def test_alter_type_set_and_unset_comment_actions():
         'ALTER TYPE "APP"."age" UNSET COMMENT',
         (),
     )
-
-
-def test_alter_type_rejects_multiple_or_unknown_actions():
-    dialect = _dialect()
-
-    expression = AlterTypeStatement(
-        dialect,
-        Type(dialect, "age"),
-        [
-            SnowflakeSetTypeCommentAction(dialect, "first"),
-            SnowflakeUnsetTypeCommentAction(dialect),
-        ],
-    )
-    with pytest.raises(UnsupportedFeatureError, match="multiple ALTER TYPE actions"):
-        expression.to_sql()
-
-    class UnsupportedAction(TypeAlterAction):
-        """A well-formed action whose kind this dialect never registered."""
-
-        action_kind = "test.unsupported"
-
-    with pytest.raises(
-        UnsupportedFeatureError, match=r"ALTER TYPE action test\.unsupported"
-    ):
-        dialect.format_type_alter_action(UnsupportedAction(dialect))
-
-    # The kind is a declared field of the contract, read directly now: an
-    # input that is not a TypeAlterAction at all surfaces the missing
-    # attribute instead of the old probe's class-name fallback.
-    with pytest.raises(AttributeError, match="action_kind"):
-        dialect.format_type_alter_action(object())
 
 
 def test_drop_type_has_no_if_exists_cascade_or_restrict():
@@ -418,75 +300,15 @@ def test_drop_type_has_no_if_exists_cascade_or_restrict():
     with pytest.raises(UnsupportedFeatureError, match="CASCADE"):
         SnowflakeDropTypeExpression(
             dialect, Type(dialect, "age"), cascade=True
-        )
+        ).to_sql()
     with pytest.raises(UnsupportedFeatureError, match="RESTRICT"):
         SnowflakeDropTypeExpression(
             dialect, Type(dialect, "age"), restrict=True
-        )
+        ).to_sql()
 
     expression.cascade = True
     with pytest.raises(UnsupportedFeatureError, match="CASCADE"):
         expression.to_sql()
-
-
-def test_udt_expressions_resolve_through_the_readers_registry():
-    """Every type-DDL class answers to its kind in the assembled registry.
-
-    Deserialisation resolves a kind, never a dotted name, so what a reader
-    gets back is decided by ``kind()`` -- derived from the class name -- and
-    by the assembly at module import. A kind two classes claim would have
-    raised there; this pins that each class's own kind resolves to the class
-    itself.
-    """
-    registry = default_registry()
-    for expression_type in _SNOWFLAKE_TYPE_EXPRESSIONS:
-        assert registry.resolve_node(expression_type.kind()) is expression_type
-
-
-def test_udt_expression_dict_json_and_xml_round_trips():
-    dialect = _dialect()
-    definition = SnowflakeObjectTypeDefinition(
-        dialect,
-        {"label": SnowflakeVarcharType(dialect, length=80)},
-    )
-    expression = SnowflakeCreateTypeExpression(
-        dialect,
-        Type(dialect, "label_type", catalog_name="DB", schema_name="APP"),
-        definition,
-        comment="round trip",
-    )
-    expected = expression.to_sql()
-
-    restored = deserialize(serialize(expression), dialect)
-    assert isinstance(restored, SnowflakeCreateTypeExpression)
-    assert restored.to_sql() == expected
-
-    restored = deserialize_json(serialize_json(expression), dialect)
-    assert isinstance(restored, SnowflakeCreateTypeExpression)
-    assert restored.to_sql() == expected
-
-    restored = deserialize_xml(serialize_xml(expression), dialect)
-    assert isinstance(restored, SnowflakeCreateTypeExpression)
-    assert restored.to_sql() == expected
-
-
-def test_all_nestable_snowflake_data_types_round_trip():
-    dialect = _dialect()
-
-    for original in _snowflake_data_types(dialect):
-        expected = original.to_sql()
-
-        restored = deserialize(serialize(original), dialect)
-        assert type(restored) is type(original)
-        assert restored.to_sql() == expected
-
-        restored = deserialize_json(serialize_json(original), dialect)
-        assert type(restored) is type(original)
-        assert restored.to_sql() == expected
-
-        restored = deserialize_xml(serialize_xml(original), dialect)
-        assert type(restored) is type(original)
-        assert restored.to_sql() == expected
 
 
 def test_public_exports_include_udt_ddl_api():

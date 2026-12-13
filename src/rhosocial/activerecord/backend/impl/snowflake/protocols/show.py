@@ -13,7 +13,7 @@ Official Documentation:
 from typing import Protocol, Tuple, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..expression.show import SnowflakeShowStatement
+    from ..expression.introspection.show import SnowflakeShowStatement
 
 
 @runtime_checkable

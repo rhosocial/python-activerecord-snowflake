@@ -2,9 +2,10 @@
 """SnowflakeStreamMixin — stream (change data capture) DDL support."""
 
 from typing import Tuple, TYPE_CHECKING
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
-    from ..expression.ddl.stream import (
+    from ..expression.statements.ddl.stream import (
         SnowflakeCreateStreamStatement,
         SnowflakeDropStreamStatement,
     )
@@ -12,9 +13,16 @@ if TYPE_CHECKING:
 
 class SnowflakeStreamMixin:
     """Mixin for Snowflake stream (CDC) support."""
+    __capability_gate__ = True
 
     def supports_stream(self) -> bool:
         """Snowflake supports streams."""
+        return True
+
+    def validate_stream_gate(self) -> bool:
+        """One check: this dialect renders the feature. Returns True or raises."""
+        if not self.supports_stream():
+            raise UnsupportedFeatureError(self.name, 'STREAM')
         return True
 
     def format_create_stream_statement(
@@ -31,6 +39,7 @@ class SnowflakeStreamMixin:
         Raises:
             ValueError: when ``object_name`` is not specified.
         """
+        self.validate_stream_gate()
         if expr.object_name is None:
             raise ValueError("CREATE STREAM requires an object_name")
         parts = ["CREATE"]
@@ -58,9 +67,9 @@ class SnowflakeStreamMixin:
         # AT / BEFORE is a clause, not part of the name, so it renders through
         # the same helper a time-travelled FROM reference uses.
         if expr.at is not None:
-            parts.append(self.format_time_travel_point("AT", expr.at))
+            parts.append(self.build_time_travel_point("AT", expr.at))
         if expr.before is not None:
-            parts.append(self.format_time_travel_point("BEFORE", expr.before))
+            parts.append(self.build_time_travel_point("BEFORE", expr.before))
         if expr.copy_grants is not None:
             parts.append(f"COPY_GRANTS = {str(bool(expr.copy_grants)).upper()}")
         if expr.comment is not None:
@@ -81,6 +90,7 @@ class SnowflakeStreamMixin:
             Tuple of (SQL string, empty params tuple).
 
         """
+        self.validate_stream_gate()
         parts = ["DROP STREAM"]
         if expr.if_exists:
             parts.append("IF EXISTS")

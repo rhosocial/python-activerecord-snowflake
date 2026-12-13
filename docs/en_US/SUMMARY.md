@@ -18,6 +18,7 @@
 * [VARIANT & ARRAY](features/semi_structured.md)
 * [Time travel](features/time_travel.md)
 * [MERGE & upsert](features/merge.md)
+* [CREATE TABLE / DROP TABLE suggestion plans](features/table_lifecycle.md)
 
 ## Querying
 
@@ -26,6 +27,11 @@
 ## Introspection
 
 * [Database introspection](introspection/README.md)
+
+## Command Line
+
+* [CLI usage](cli/README.md)
+* [Inspecting dialect support](cli.md)
 
 ## Testing
 

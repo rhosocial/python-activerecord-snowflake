@@ -14,62 +14,19 @@ Snowflake SQL is largely ANSI SQL compliant with extensions for:
 from typing import Any, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.transaction import (
-        BeginTransactionStatement,
-        SetTransactionStatement,
-    )
+    from .expression.value_types.identifier import SnowflakeIdentifierExpression
 
 from rhosocial.activerecord.backend.dialect.base import SQLDialectBase
-from rhosocial.activerecord.backend.dialect.protocols import (
-    AdvancedGroupingSupport,
-    AlterTypeSupport,
-    ArraySupport,
-    AutoIncrementColumnSupport,
-    CollationSupport,
-    ColumnTypeSupport,
-    ConstraintSupport,
-    CreateTypeSupport,
-    CTESupport,
-    DDLTypeSupport,
-    DropTypeSupport,
-    ExplainSupport,
-    FilterClauseSupport,
-    GeneratedColumnSupport,
-    ILIKESupport,
-    IdentityColumnSupport,
-    IndexObjectSupport,
-    IntrospectionSupport,
-    JSONSupport,
-    JoinSupport,
-    LateralJoinSupport,
-    MaterializedViewObjectSupport,
-    MergeSupport,
-    NamespaceSupport,
-    OrderedSetAggregationSupport,
-    PartitionSupport,
-    QualifyClauseSupport,
-    ReturningSupport,
-    SequenceObjectSupport,
-    SetOperationSupport,
-    SQLFunctionSupport,
-    TableObjectSupport,
-    TransactionControlSupport,
-    TruncateSupport,
-    TypeObjectSupport,
-    UpsertSupport,
-    ViewObjectSupport,
-    WildcardSupport,
-    WindowFunctionSupport,
-)
 from rhosocial.activerecord.backend.dialect.mixins import (
 
     ArrayMixin,
-    AutoIncrementMixin,
+    AutoIncrementColumnMixin,
     CollationMixin,
+    ColumnAttributeMixin,
     LpadMixin,
     RepeatMixin,
     RpadMixin,
-    CommentOnMixin,
+    CommentMixin,
     ConstraintMixin,
     CTEMixin,
     DDLColumnMixin,
@@ -80,15 +37,15 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     # through ``NamespaceMixin`` for the namespace levels. Snowflake overrides
     # none of them; ``db.schema.table`` falls out of the slots they are handed.
     DatabaseNameMixin,
-    IndexNameMixin,
-    MaterializedViewNameMixin,
+    IndexObjectMixin,
+    MaterializedViewObjectMixin,
     NamespaceMixin,
     RelationSourceMixin,
     SchemaNameMixin,
-    SequenceNameMixin,
-    TableNameMixin,
-    TypeNameMixin,
-    ViewNameMixin,
+    SequenceObjectMixin,
+    TableObjectMixin,
+    TypeObjectMixin,
+    ViewObjectMixin,
     ExplainMixin,
     ExpressionMixin,
     IdentityColumnMixin,
@@ -112,27 +69,6 @@ from rhosocial.activerecord.backend.dialect.mixins import (
 )
 
 from .reserved_words import SNOWFLAKE_RESERVED_WORDS
-from .protocols import (
-    SnowflakeArraySupport,
-    SnowflakeCloneSupport,
-    SnowflakeDMLSupport,
-    SnowflakeFileFormatSupport,
-    SnowflakeMaterializedViewSupport,
-    SnowflakePartitionSupport,
-    SnowflakePipeSupport,
-    SnowflakePivotSupport,
-    SnowflakeRoutineSupport,
-    SnowflakeSampleSupport,
-    SnowflakeShowSupport,
-    SnowflakeStageSupport,
-    SnowflakeStreamSupport,
-    SnowflakeTableModifierSupport,
-    SnowflakeTaskSupport,
-    SnowflakeTimeTravelSupport,
-    SnowflakeUndropSupport,
-    SnowflakeVariantSupport,
-    SnowflakeWarehouseSupport,
-)
 from .mixins import (
     SnowflakeArrayMixin,
     SnowflakeCloneMixin,
@@ -156,15 +92,20 @@ from .mixins import (
     SnowflakeTypeDDLMixin,
     SnowflakeDataTypeSuggestionsMixin,
     SnowflakeTypeSupportMixin,
+    # Database-assigned integer columns: core's generic mixin for this domain is
+    # not a base of this dialect, so the answer is this backend's own; its
+    # stable group id is snowflake:database_assigned_integer_column.
+    SnowflakeDatabaseAssignedColumnMixin,
     # Column types: which column class each common Python type means on this
-    # server. It subclasses core's ColumnTypeMixin, so the protocol's own
-    # plumbing comes with it and only the answer is Snowflake's.
+    # server. Core's ColumnTypeMixin was removed in the suggestion refactor, so
+    # this mixin is standalone and answers ColumnTypeSuggestionSupport itself.
     # Placed among the Snowflake-specific mixins because nothing generic can
     # answer for a VARIANT document or for Snowflake's ILIKE.
     SnowflakeColumnTypeMixin,
     SnowflakeUndropMixin,
     SnowflakeVariantMixin,
     SnowflakeAlterColumnModifierMixin,
+    SnowflakeIndexMixin,
     SnowflakeWarehouseMixin,
     SnowflakeSchemaMixin,
     SnowflakeDatabaseMixin,
@@ -183,13 +124,75 @@ from .mixins import (
     SnowflakeTruncateMixin,
     SnowflakeWildcardMixin,
     SnowflakeLiteralValueMixin,
-    SnowflakeIntegerAutoIncrementColumnSuggestionMixin,
+)
+
+from .suggestion import (
+    SnowflakeBatchLimitsSuggestionMixin,
+    SnowflakeColumnReorderSuggestionMixin,
+    SnowflakeCreateTableLayoutSuggestionMixin,
+    SnowflakeCreateTableSuggestionMixin,
+    SnowflakeAlterTableSuggestionMixin,
+    SnowflakeDMLReturningSuggestionMixin,
+    SnowflakeDropTableSuggestionMixin,
+    SnowflakeGeneratedKeySuggestionMixin,
+    SnowflakePartitionAddSuggestionMixin,
+    SnowflakePartitionBuildSuggestionMixin,
+    SnowflakePartitionDropSuggestionMixin,
+    SnowflakePartitionMergeSuggestionMixin,
+    SnowflakePartitionRemovePartitioningSuggestionMixin,
+    SnowflakePartitionRetentionSuggestionMixin,
+    SnowflakePartitionSchemeChangeSuggestionMixin,
+    SnowflakePartitionSplitSuggestionMixin,
+    SnowflakePartitionTableDropSuggestionMixin,
+    SnowflakeStringConcatenationSuggestionMixin,
+    SnowflakeTableConstraintChangeSuggestionMixin,
+    SnowflakeTableIndexChangeSuggestionMixin,
+    SnowflakeTableReshapeSuggestionMixin,
 )
 
 
 class SnowflakeDialect(
-    # Backend suggestion first: no core mixin may shadow its answer.
-    SnowflakeIntegerAutoIncrementColumnSuggestionMixin,
+    # Backend suggestion first: no core mixin may shadow its answer. This is
+    # the INSERT-return policy: Snowflake has no DML RETURNING, so the answer
+    # is a same-transaction follow-up read when a key exists, or no return.
+    SnowflakeDMLReturningSuggestionMixin,
+    # The layout answer is assembled from this dialect's own capability probes
+    # below.
+    SnowflakeCreateTableLayoutSuggestionMixin,
+    SnowflakeGeneratedKeySuggestionMixin,
+    # How many rows one statement may carry. Snowflake documents a statement
+    # size, not a parameter count, so this answer is all-``None``; it is still
+    # listed because a caller must be able to ask the question.
+    SnowflakeBatchLimitsSuggestionMixin,
+    # The four multi-step change points. No column-position action exists;
+    # constraint ADD is possible from the enriched declarations, and a drop can
+    # now be addressed by kind from the same declarations (CHECK by name); index
+    # DDL is hybrid-only and unmodelled; and there is no addressable partition
+    # DDL. Each answer carries its own evidence.
+    SnowflakeColumnReorderSuggestionMixin,
+    SnowflakeTableConstraintChangeSuggestionMixin,
+    SnowflakeTableIndexChangeSuggestionMixin,
+    SnowflakePartitionSchemeChangeSuggestionMixin,
+    # Snowflake has no declarative partitioning; these answer the partition
+    # suggestion protocols with an explicit refusal (or, for the whole-table
+    # drop, the ordinary DROP TABLE answer).
+    SnowflakePartitionBuildSuggestionMixin,
+    SnowflakePartitionAddSuggestionMixin,
+    SnowflakePartitionDropSuggestionMixin,
+    SnowflakePartitionRetentionSuggestionMixin,
+    SnowflakePartitionTableDropSuggestionMixin,
+    SnowflakePartitionRemovePartitioningSuggestionMixin,
+    SnowflakePartitionSplitSuggestionMixin,
+    SnowflakePartitionMergeSuggestionMixin,
+    SnowflakeCreateTableSuggestionMixin,
+    SnowflakeAlterTableSuggestionMixin,
+    SnowflakeDropTableSuggestionMixin,
+    # Reshape, swap and data copy: Snowflake rebuilds through a shadow table
+    # and publishes it with SWAP WITH (replace) or RENAME TO (new name).
+    SnowflakeTableReshapeSuggestionMixin,
+    # Core's concatenation formatter asks the dialect for its spelling; this
+    # answer must precede core's ExpressionMixin (below).
+    SnowflakeStringConcatenationSuggestionMixin,
     # The bases below come in bundles: a backend mixin, then the core bundle
     # it stands in for. The backend's answer has to come first -- a mixin
     # placed after the class it overrides never wins -- so a new mixin goes
@@ -198,6 +201,13 @@ class SnowflakeDialect(
     # where they occur: a mixin that overrides a method ``SQLDialectBase``
     # defines has to precede the base, and a mixin that subclasses a core
     # mixin has to precede it too (C3: a subclass precedes its base).
+    # Plain index DDL: Snowflake has none for ordinary tables. Every index
+    # probe answers False and both statement formatters refuse by name; the
+    # hybrid-table index family is a different table kind and is not modelled.
+    # Before SQLDialectBase so core's CreateIndexMixin / DropIndexMixin /
+    # CreateTableMixin answers cannot win (the core mixins are inherited
+    # through that base, so their MRO slots land before a later direct base).
+    SnowflakeIndexMixin,
     # Ahead of ``SQLDialectBase``, unlike every other mixin here. Those add
     # methods the base does not have, so their position is a readability
     # choice; this one overrides ``format_literal``, and a mixin placed after
@@ -214,30 +224,24 @@ class SnowflakeDialect(
     # overrides the shared defaults; each ``*NameMixin`` in turn precedes
     # NamespaceMixin so its own ``format_*_object`` wins over the inherited one.
     SnowflakeNamespaceMixin,
-    # The object tree. Each ``*NameMixin`` renders one object kind. The object
-    # protocols name those ``format_*_object`` methods and inherit
-    # ``NamespaceSupport``, so they come last and lose to both.
+    # The object tree. Each ``*NameMixin`` renders one object kind. The
+    # ``*Support`` protocols name those ``format_*_object`` methods; they are
+    # satisfied structurally by the methods these mixins define, so no protocol
+    # class is listed as a base.
     # The object kinds Snowflake's own statements hold. Trigger, routine,
     # foreign-table, synonym, domain and property-graph objects are left out on
     # purpose: the engine either has none of them, or exposes them through a
     # statement of its own that carries a bare name. Naming one is not a
     # capability to claim where no statement asks for it.
-    TableNameMixin,
-    ViewNameMixin,
-    MaterializedViewNameMixin,
-    IndexNameMixin,
-    SequenceNameMixin,
-    TypeNameMixin,
+    TableObjectMixin,
+    ViewObjectMixin,
+    MaterializedViewObjectMixin,
+    IndexObjectMixin,
+    SequenceObjectMixin,
+    TypeObjectMixin,
     SchemaNameMixin,
     DatabaseNameMixin,
     NamespaceMixin,
-    TableObjectSupport,
-    ViewObjectSupport,
-    MaterializedViewObjectSupport,
-    IndexObjectSupport,
-    SequenceObjectSupport,
-    TypeObjectSupport,
-    NamespaceSupport,
     # New Snowflake-specific mixins (BEFORE generic mixins they override)
     SnowflakeDateTimeMixin,
     SnowflakeCollationMixin,
@@ -276,15 +280,21 @@ class SnowflakeDialect(
     DMLMixin,
     SnowflakeAlterColumnModifierMixin,  # Before DDLColumnMixin to override format_*_action
     DDLColumnMixin,
-    AutoIncrementMixin,
+    # Column-attribute dispatch moved out of DDLColumnMixin into its own mixin;
+    # SnowflakeCollationMixin (above) overrides its quoted-COLLATE spelling.
+    ColumnAttributeMixin,
+    AutoIncrementColumnMixin,
     IdentityColumnMixin,
+    # Database-assigned integer columns: core's generic mixin for this domain is
+    # not a base of this dialect, so the answer is this backend's own, with the
+    # stable group id snowflake:database_assigned_integer_column.
+    SnowflakeDatabaseAssignedColumnMixin,
     SnowflakeTypeDDLMixin,
     # Suggested data types: the DDL half of the type answer. Ahead of
     # SnowflakeTypeSupportMixin, which inherits core's
     # NotImplementedError-raising default, so this dialect's answers win.
     SnowflakeDataTypeSuggestionsMixin,
     SnowflakeTypeSupportMixin,
-    TransactionControlMixin,
     SetOperationMixin,
     # Deliberate: Snowflake's own sequence grammar, placed immediately before
     # the core ``SequenceMixin`` so its three formatters win. Core's emits
@@ -318,9 +328,13 @@ class SnowflakeDialect(
     SnowflakeTableModifierMixin,  # Before TableMixin to override create-table capability flags
     TableMixin,
     ConstraintMixin,
-    CommentOnMixin,
+    CommentMixin,
     # Snowflake-specific mixins (before generic IntrospectionMixin to override methods)
     SnowflakeTransactionMixin,
+    # Core's TransactionControlMixin supplies the transaction formatters and
+    # default probes. It must come *after* SnowflakeTransactionMixin so the
+    # backend's own supports_* answers win instead of being dead code.
+    TransactionControlMixin,
     SnowflakeTimeTravelMixin,
     SnowflakeVariantMixin,
     SnowflakeCloneMixin,
@@ -338,69 +352,11 @@ class SnowflakeDialect(
     SnowflakeShowMixin,
     SnowflakeIntrospectionMixin,  # Must be before IntrospectionMixin
     IntrospectionMixin,
-    # Protocol supports (for isinstance checks)
-    AdvancedGroupingSupport,
-    ArraySupport,
-    AutoIncrementColumnSupport,
-    CollationSupport,
-    # Column classes: which operations a value carries, where DDLTypeSupport
-    # answers how it is stored. The mixin (above) supplies the table; the
-    # protocol records that this dialect answers the question at all.
-    ColumnTypeSupport,
-    CTESupport,
-    ConstraintSupport,
-    DDLTypeSupport,
-    CreateTypeSupport,
-    AlterTypeSupport,
-    DropTypeSupport,
-    # SnowflakeTypeSupport is deliberately NOT a base here. It states the two
-    # conditional data-type probes -- CREATE TYPE arrived in server 10.8, the
-    # native UUID in 10.2 -- that no naming convention can express, and
-    # SnowflakeTypeSupportMixin implements both. Listing it as a base would only
-    # add an isinstance answer nothing asks for: no code in this backend tests
-    # it, and it does not appear in the conformance list either. It is still
-    # exported from ``protocols``, which is what the protocol is for.
-    ExplainSupport,
-    FilterClauseSupport,
-    GeneratedColumnSupport,
-    ILIKESupport,
-    IdentityColumnSupport,
-    IntrospectionSupport,
-    JSONSupport,
-    JoinSupport,
-    LateralJoinSupport,
-    MergeSupport,
-    OrderedSetAggregationSupport,
-    QualifyClauseSupport,
-    ReturningSupport,
-    SetOperationSupport,
-    SQLFunctionSupport,
-    TransactionControlSupport,
-    TruncateSupport,
-    UpsertSupport,
-    WildcardSupport,
-    WindowFunctionSupport,
-    PartitionSupport,
-    # Snowflake-specific protocol supports
-    SnowflakePartitionSupport,
-    SnowflakeTimeTravelSupport,
-    SnowflakeVariantSupport,
-    SnowflakeArraySupport,
-    SnowflakeCloneSupport,
-    SnowflakeStageSupport,
-    SnowflakeWarehouseSupport,
-    SnowflakeStreamSupport,
-    SnowflakeTaskSupport,
-    SnowflakePipeSupport,
-    SnowflakeFileFormatSupport,
-    SnowflakeRoutineSupport,
-    SnowflakeUndropSupport,
-    SnowflakeMaterializedViewSupport,
-    SnowflakeTableModifierSupport,
-    SnowflakeSampleSupport,
-    SnowflakePivotSupport,
-    SnowflakeDMLSupport,
-    SnowflakeShowSupport,
+    # No ``*Support`` protocol is a base here: each is ``runtime_checkable`` and
+    # satisfied structurally by the methods the mixins above define. Inheriting
+    # one would only add its ellipsis stubs -- attributes that make
+    # ``isinstance`` answer True for a method this dialect never implemented,
+    # which is the lie the conformance suite exists to catch.
 ):
     """Snowflake SQL dialect implementation.
 
@@ -416,6 +372,8 @@ class SnowflakeDialect(
     Version is represented as (major, minor, patch) and used for
     feature gating where applicable.
     """
+    # Container: a statement / type aggregation, not one capability question.
+    __capability_kind__ = "container"
 
     def __init__(
         self,
@@ -442,188 +400,28 @@ class SnowflakeDialect(
         """Snowflake supports IDENTIFIER() dynamic binding."""
         return True
 
-    def format_snowflake_identifier_expression(self, identifier: str) -> str:
+    def _render_dynamic_identifier(self, expr: str) -> str:
         """Format an IDENTIFIER(placeholder) dynamic object reference."""
         placeholder = self.get_parameter_placeholder()
         return f"IDENTIFIER({placeholder})"
 
-    def format_begin_transaction_statement(self, expr: "BeginTransactionStatement") -> Tuple[str, tuple]:
-        """Format BEGIN TRANSACTION for Snowflake, consuming its mode pairs.
+    def format_dynamic_identifier_expression(
+        self, expr: "SnowflakeIdentifierExpression"
+    ) -> Tuple[str, tuple]:
+        """Format an ``IDENTIFIER(placeholder)`` dynamic identifier node.
 
-        Snowflake's BEGIN takes no transaction characteristics; in particular
-        it has no ``DEFERRABLE`` / ``NOT DEFERRABLE`` mode, which
-        :meth:`supports_deferrable_transaction` already answers ``False`` for,
-        and no ``WAIT`` / ``NO WAIT`` clause, which
-        :meth:`supports_transaction_wait` answers ``False`` for. The shared
-        formatter renders a bare ``BEGIN`` and ignores these pairs, so each
-        requested spelling is refused by name here instead of being silently
-        dropped. With neither pair set the base rendering is unchanged.
+        The object name is handed back as a bind parameter rather than
+        interpolated into the SQL, so no caller can smuggle an identifier
+        through string concatenation.
 
-        https://docs.snowflake.com/en/sql-reference/sql/begin
+        Args:
+            expr: :class:`SnowflakeIdentifierExpression`.
+
+        Returns:
+            Tuple of (SQL string, identifier parameter tuple).
         """
-        from rhosocial.activerecord.backend.dialect.exceptions import (
-            UnsupportedFeatureError,
-        )
-
-        params = expr.get_params()
-        self._refuse_transaction_wait(params, "BEGIN TRANSACTION")
-        if params.get("deferrable"):
-            raise UnsupportedFeatureError(
-                self.name,
-                "BEGIN TRANSACTION DEFERRABLE",
-                suggestion="Snowflake does not support DEFERRABLE transactions.",
-            )
-        if params.get("not_deferrable"):
-            raise UnsupportedFeatureError(
-                self.name,
-                "BEGIN TRANSACTION NOT DEFERRABLE",
-                suggestion="Snowflake does not support DEFERRABLE transactions.",
-            )
-        return super().format_begin_transaction_statement(expr)
-
-    def format_set_transaction_statement(self, expr: "SetTransactionStatement") -> Tuple[str, tuple]:
-        """Format SET TRANSACTION statement for Snowflake.
-
-        Snowflake only supports READ COMMITTED isolation level, so
-        no SET TRANSACTION is needed and the statement renders as nothing.
-        Its grammar has no ``WAIT`` / ``NO WAIT`` clause (and no SET
-        TRANSACTION statement at all), so a requested spelling is refused by
-        name rather than dropped along with the rest of the statement.
-
-        https://docs.snowflake.com/en/sql-reference/sql/begin
-        """
-        self._refuse_transaction_wait(expr.get_params(), "SET TRANSACTION")
-        return ("", ())
-
-    # ========== DDLType Support ==========
-
-    def supports_data_type_integer(self) -> bool:
-        return True
-
-    def supports_data_type_tinyint(self) -> bool:
-        # Rendered, not substituted: TINYINT is one of Snowflake's own integer
-        # names.  It stores NUMBER(38, 0) like every other one — see
-        # SnowflakeTypeSupportMixin.format_data_type_tinyint.
-        return True
-
-    def supports_data_type_bigint(self) -> bool:
-        return True
-
-    def supports_data_type_smallint(self) -> bool:
-        return True
-
-    def supports_data_type_float(self) -> bool:
-        return True
-
-    def supports_data_type_real(self) -> bool:
-        # Snowflake's REAL is its 64-bit FLOAT; the word exists, the 4-byte
-        # width does not.  Rendered so the requested spelling stays visible.
-        return True
-
-    def supports_data_type_double(self) -> bool:
-        return True
-
-    def supports_data_type_decimal(self) -> bool:
-        return True
-
-    def supports_data_type_boolean(self) -> bool:
-        return True
-
-    def supports_data_type_varchar(self) -> bool:
-        return True
-
-    def supports_data_type_char(self) -> bool:
-        return True
-
-    def supports_data_type_text(self) -> bool:
-        return True
-
-    def supports_data_type_blob(self) -> bool:
-        return True
-
-    def supports_data_type_custom(self) -> bool:
-        # So that parse_type()'s honest-ignorance fallback can be written back
-        # out verbatim; the name is validated in CustomType's constructor.
-        return True
-
-    def supports_data_type_datetime(self) -> bool:
-        return True
-
-    def supports_data_type_date(self) -> bool:
-        return True
-
-    def supports_data_type_time(self) -> bool:
-        return True
-
-    def supports_data_type_timetz(self) -> bool:
-        # Snowflake has no TIME WITH TIME ZONE, so this renders TIME — but the
-        # concept is accepted rather than refused because the zone is the only
-        # part that has no storage, and the time of day does.
-        return True
-
-    def supports_data_type_timestamp(self) -> bool:
-        return True
-
-    def supports_data_type_timestamptz(self) -> bool:
-        # Rendered as TIMESTAMP_TZ, which stores the offset with the value.
-        return True
-
-    def supports_data_type_json(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_varchar(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_number(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_float(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_boolean(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_timestamp_ltz(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_timestamp_ntz(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_timestamp_tz(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_date(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_time(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_blob(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_variant(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_object(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_array(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_geography(self) -> bool:
-        return True
-
-    def supports_data_type_snowflake_geometry(self) -> bool:
-        return True
-
-    def supports_database_assigned_integer_column(self) -> bool:
-        """Snowflake assigns the value through its ``IDENTITY`` column property.
-
-        The ``AUTOINCREMENT`` / ``IDENTITY`` property supplies the next value
-        when the column is omitted on INSERT; Snowflake's identity probe already
-        answers ``True`` as a policy choice.
-        """
-        return True
+        sql = self._render_dynamic_identifier(expr.identifier)
+        return sql, (expr.identifier,)
 
     # ========== Snowflake-Specific SQL Formatting ==========
 

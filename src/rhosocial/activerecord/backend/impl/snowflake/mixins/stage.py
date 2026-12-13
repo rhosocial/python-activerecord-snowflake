@@ -3,10 +3,11 @@
 
 from typing import Tuple, TYPE_CHECKING
 
-from ..expression.ddl.stage import SnowflakeCopyIntoMode
+from ..expression.statements.ddl.stage import SnowflakeCopyIntoMode
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
-    from ..expression.ddl.stage import (
+    from ..expression.statements.ddl.stage import (
         SnowflakeAlterStageStatement,
         SnowflakeCopyIntoStatement,
         SnowflakeCreateStageStatement,
@@ -16,9 +17,17 @@ if TYPE_CHECKING:
 
 class SnowflakeStageMixin:
     """Mixin for Snowflake stage (data staging area) support."""
+    __capability_group__ = "stages"
+    __capability_gate__ = True
 
     def supports_stages(self) -> bool:
         """Snowflake supports stages."""
+        return True
+
+    def validate_stages_gate(self) -> bool:
+        """One check: this dialect renders the feature. Returns True or raises."""
+        if not self.supports_stages():
+            raise UnsupportedFeatureError(self.name, 'STAGE')
         return True
 
     def format_copy_into_statement(
@@ -33,11 +42,12 @@ class SnowflakeStageMixin:
             Tuple of (SQL string, empty params tuple).
 
         """
+        self.validate_stages_gate()
         if expr.mode is SnowflakeCopyIntoMode.UNLOAD:
-            return self.format_copy_into_unload(expr)
-        return self.format_copy_into_load(expr)
+            return self._render_copy_into_unload(expr)
+        return self._render_copy_into_load(expr)
 
-    def format_copy_into_load(
+    def _render_copy_into_load(
         self, expr: "SnowflakeCopyIntoStatement"
     ) -> Tuple[str, tuple]:
         """Format COPY INTO <table> FROM @<stage> (load direction)."""
@@ -78,7 +88,7 @@ class SnowflakeStageMixin:
             )
         return " ".join(parts), ()
 
-    def format_copy_into_unload(
+    def _render_copy_into_unload(
         self, expr: "SnowflakeCopyIntoStatement"
     ) -> Tuple[str, tuple]:
         """Format COPY INTO @<stage> FROM <table> (unload direction)."""
@@ -118,6 +128,7 @@ class SnowflakeStageMixin:
             Tuple of (SQL string, empty params tuple).
 
         """
+        self.validate_stages_gate()
         parts = ["CREATE"]
         if expr.or_replace:
             parts.append("OR REPLACE")
@@ -172,6 +183,7 @@ class SnowflakeStageMixin:
             ValueError: when no ``SET`` property is specified.
 
         """
+        self.validate_stages_gate()
         options = []
         if expr.file_format is not None:
             options.append(
@@ -206,6 +218,7 @@ class SnowflakeStageMixin:
             Tuple of (SQL string, empty params tuple).
 
         """
+        self.validate_stages_gate()
         parts = ["DROP STAGE"]
         if expr.if_exists:
             parts.append("IF EXISTS")

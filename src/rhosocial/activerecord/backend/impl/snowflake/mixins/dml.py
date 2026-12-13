@@ -3,7 +3,7 @@
 
 from typing import Tuple, TYPE_CHECKING
 
-from ..expression.dml import SnowflakeInsertExpression
+from ..expression.statements.dml import SnowflakeInsertExpression
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.statements import (
@@ -18,6 +18,8 @@ class SnowflakeDMLMixin:
     ``SnowflakeInsertExpression`` carries the ``overwrite`` flag as a typed
     field so no core changes are required.
     """
+    # Container: a statement / type aggregation, not one capability question.
+    __capability_kind__ = "container"
 
     def supports_insert_overwrite(self) -> bool:
         """Snowflake supports the INSERT OVERWRITE statement."""
@@ -43,10 +45,10 @@ class SnowflakeDMLMixin:
 
         """
         if isinstance(expr, SnowflakeInsertExpression) and expr.overwrite:
-            return self.format_insert_overwrite_statement(expr)
+            return self._render_insert_overwrite(expr)
         return super().format_insert_statement(expr)
 
-    def format_insert_overwrite_statement(
+    def _render_insert_overwrite(
         self, expr: "InsertStatement"
     ) -> Tuple[str, tuple]:
         """Format an INSERT OVERWRITE INTO statement.

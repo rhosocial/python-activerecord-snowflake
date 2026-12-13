@@ -1,0 +1,1 @@
+{"kind":"snowflake_alter_file_format_statement","params":{"name":"x","if_exists":false,"options":{},"comment":null}}

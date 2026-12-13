@@ -13,7 +13,7 @@ Official Documentation:
 from typing import Protocol, Tuple, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..expression.ddl.file_format import (
+    from ..expression.statements.ddl.file_format import (
         SnowflakeAlterFileFormatStatement,
         SnowflakeCreateFileFormatStatement,
         SnowflakeDropFileFormatStatement,

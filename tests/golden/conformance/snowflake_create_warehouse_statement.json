@@ -1,0 +1,1 @@
+{"kind":"snowflake_create_warehouse_statement","params":{"name":"x","or_replace":false,"warehouse_size":null,"max_cluster_count":null,"min_cluster_count":null,"scaling_policy":null,"auto_suspend":null,"auto_resume":null,"initially_suspended":null,"comment":null}}

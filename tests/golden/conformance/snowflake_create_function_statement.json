@@ -1,0 +1,1 @@
+{"kind":"snowflake_create_function_statement","params":{"name":"x","or_replace":false,"args":[],"returns":null,"language":"SQL","immutable":false,"volatile":false,"execute_as":null,"body":null,"comment":null}}

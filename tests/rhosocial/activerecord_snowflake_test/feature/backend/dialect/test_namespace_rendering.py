@@ -240,14 +240,13 @@ class TestTheDecisionsAreDeclaredHere:
         assert dialect.supports_catalog_qualification() is True
         assert dialect.supports_schema_qualification() is True
 
-    def test_validate_namespace_reports_rather_than_returns(self, dialect):
-        """``validate_namespace`` returns nothing and raises; it does not answer
-        with a boolean.
+    def test_validate_namespace_answers_true_and_rejects_by_raising(self, dialect):
+        """``validate_*`` returns True on success and raises to reject.
 
-        A boolean would be ignorable -- a caller could discard it -- so the
-        verdict is raised where it cannot be dropped.
+        Failure is always an exception, so a caller cannot silently drop the
+        verdict; the True result is the uniform success answer of the contract.
         """
-        assert dialect.validate_namespace(Table(dialect, NAME, schema_name=SCHEMA)) is None
+        assert dialect.validate_namespace(Table(dialect, NAME, schema_name=SCHEMA)) is True
 
     def test_a_level_the_dialect_refuses_is_reported_as_unsupported(self, dialect):
         """The named path for "this dialect cannot express that level".

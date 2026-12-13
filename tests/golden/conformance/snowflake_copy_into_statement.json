@@ -1,0 +1,1 @@
+{"kind":"snowflake_copy_into_statement","params":{"mode":"LOAD","table":null,"stage":null,"files":null,"pattern":null,"file_format":null,"on_error":null,"force":null,"purge":null,"validation_mode":null,"partition_by":null,"header":null,"overwrite":null,"single":null}}
