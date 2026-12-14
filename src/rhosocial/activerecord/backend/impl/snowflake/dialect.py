@@ -131,7 +131,6 @@ from .suggestion import (
     SnowflakeColumnReorderSuggestionMixin,
     SnowflakeCreateTableLayoutSuggestionMixin,
     SnowflakeCreateTableSuggestionMixin,
-    SnowflakeAlterTableSuggestionMixin,
     SnowflakeAlterColumnSuggestionMixin,
     SnowflakeAlterCommentSuggestionMixin,
     SnowflakeAlterConstraintSuggestionMixin,
@@ -190,7 +189,6 @@ class SnowflakeDialect(
     SnowflakePartitionSplitSuggestionMixin,
     SnowflakePartitionMergeSuggestionMixin,
     SnowflakeCreateTableSuggestionMixin,
-    SnowflakeAlterTableSuggestionMixin,
     # One operation, one protocol: each ALTER intent is answered on its own
     # (a native statement, a composed drop+add, or an explicit refusal).
     SnowflakeAlterColumnSuggestionMixin,

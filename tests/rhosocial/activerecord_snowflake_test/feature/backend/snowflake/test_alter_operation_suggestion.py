@@ -20,6 +20,8 @@ from rhosocial.activerecord.backend.expression.statements import (
     ColumnDefaultConstraint,
     ColumnDefinition,
     ColumnNotNullConstraint,
+    ColumnNullableConstraint,
+    ColumnUniqueConstraint,
     TableCheckConstraint,
     TableConstraint,
     TableForeignKeyConstraint,
@@ -305,6 +307,50 @@ def test_modify_column_is_native_and_keeps_the_data_flag(dialect):
     assert answer.is_complete is False
 
 
+def test_modify_column_reports_each_changed_property(dialect):
+    old = _column(
+        dialect,
+        "col",
+        "NUMBER(10)",
+        ColumnNotNullConstraint(dialect),
+        ColumnDefaultConstraint(dialect, 1),
+    )
+    new = _column(
+        dialect,
+        "col",
+        "VARCHAR(10)",
+        ColumnNullableConstraint(dialect),
+        ColumnDefaultConstraint(dialect, 2),
+    )
+    answer = dialect.suggest_alter_modify_column(
+        AlterModifyColumnRequest(
+            table=_table(dialect), name="col", old_declaration=old, new_declaration=new
+        )
+    )
+    assert answer.step_roles == (AlterStepRole.MODIFY_COLUMN,)
+    assert _sql(answer) == [
+        'ALTER TABLE "t" MODIFY COLUMN "col" VARCHAR(10) NULL DEFAULT 2'
+    ]
+
+
+def test_modify_column_with_a_new_key_constraint_is_refused(dialect):
+    """``MODIFY COLUMN`` carries type/nullability/default only."""
+    answer = dialect.suggest_alter_modify_column(
+        AlterModifyColumnRequest(
+            table=_table(dialect),
+            name="email",
+            old_declaration=_column(dialect, "email", "VARCHAR(100)"),
+            new_declaration=_column(
+                dialect, "email", "VARCHAR(100)", ColumnUniqueConstraint(dialect)
+            ),
+        )
+    )
+    assert answer.status is SuggestionAnswerStatus.REFUSED
+    assert answer.state is SuggestionValueState.ABSENT
+    assert ChangePointFallback.MIGRATION in answer.fallbacks
+    assert "MODIFY COLUMN" in answer.reason
+
+
 def test_add_constraint_is_native(dialect):
     answer = dialect.suggest_alter_add_constraint(
         AlterAddConstraintRequest(
@@ -323,6 +369,29 @@ def test_drop_foreign_key_uses_the_dependent_role(dialect):
     )
     assert _sql(answer) == ['ALTER TABLE "t" DROP FOREIGN KEY ("user_id")']
     assert answer.step_roles == (AlterStepRole.DROP_DEPENDENT_CONSTRAINT,)
+
+
+@pytest.mark.parametrize(
+    "old_declaration, expected",
+    [
+        (
+            lambda d: _unique(d, ["email"], name="uq_email"),
+            'ALTER TABLE "t" DROP UNIQUE ("email")',
+        ),
+        (
+            lambda d: _check(d, name="ck_age"),
+            'ALTER TABLE "t" DROP CONSTRAINT "ck_age"',
+        ),
+    ],
+    ids=["unique-by-name", "check-by-name"],
+)
+def test_drop_constraint_uses_the_kind_specific_form(dialect, old_declaration, expected):
+    answer = dialect.suggest_alter_drop_constraint(
+        AlterDropConstraintRequest(
+            table=_table(dialect), old_declaration=old_declaration(dialect)
+        )
+    )
+    assert _sql(answer) == [expected]
 
 
 def test_primary_key_change_is_drop_then_add(dialect):
@@ -352,6 +421,18 @@ def test_comment_is_a_comment_on_statement(dialect):
     assert _sql(answer) == ["COMMENT ON TABLE \"t\" IS 'hello'"]
 
 
+def test_column_comment_is_native(dialect):
+    answer = dialect.suggest_alter_comment(
+        AlterCommentRequest(
+            table=_table(dialect),
+            target=CommentTarget.COLUMN,
+            column="email",
+            new_text="who",
+        )
+    )
+    assert _sql(answer) == ['COMMENT ON COLUMN "t"."email" IS \'who\'']
+
+
 def test_create_and_drop_sequence_are_native(dialect):
     created = dialect.suggest_alter_create_sequence(
         AlterCreateSequenceRequest(table=_table(dialect), name="s")
@@ -361,6 +442,14 @@ def test_create_and_drop_sequence_are_native(dialect):
     )
     assert _sql(created) == ['CREATE SEQUENCE "s"']
     assert _sql(dropped) == ['DROP SEQUENCE "old_s"']
+
+
+def test_an_unnamed_sequence_create_is_refused(dialect):
+    answer = dialect.suggest_alter_create_sequence(
+        AlterCreateSequenceRequest(table=_table(dialect))
+    )
+    assert answer.status is SuggestionAnswerStatus.REFUSED
+    assert answer.state is SuggestionValueState.ABSENT
 
 
 def test_rename_table_is_native(dialect):
