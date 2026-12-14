@@ -14,13 +14,26 @@ from rhosocial.activerecord.backend.expression.types import (
     JsonType,
     VarCharType,
 )
-from rhosocial.activerecord.backend.suggestion.definitions import SubstituteTypeSuggestion
+from rhosocial.activerecord.backend.suggestion.definitions import (
+    SubstituteTypeEntry,
+    SubstituteTypeRequest,
+    SubstituteTypeSuggestion,
+    substitute_type_answer,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.type_suggestion import (
+    type_property_reports,
+)
+
+#: One immutable default: the request is frozen, so sharing it is safe.
+_DEFAULT_SUBSTITUTE_TYPE_REQUEST = SubstituteTypeRequest()
 
 
 class SnowflakeSubstituteTypeSuggestionMixin:
     """The concept -> substitute-class mapping for this server."""
 
-    def suggest_substitute_types(self) -> SubstituteTypeSuggestion:
+    def suggest_substitute_types(
+        self, request: SubstituteTypeRequest = _DEFAULT_SUBSTITUTE_TYPE_REQUEST
+    ) -> SubstituteTypeSuggestion:
         """Core types Snowflake stores some other way.
 
         Snowflake's numeric, string, binary, boolean, date/time and
@@ -102,20 +115,24 @@ class SnowflakeSubstituteTypeSuggestionMixin:
             SnowflakeUuidType,
         )
 
-        return SubstituteTypeSuggestion(
-            mapping={
-                "array": SnowflakeArrayType,
-                "binary": BlobType,
-                "varbinary": BlobType,
-                "interval": DecimalType,
-                "jsonb": JsonType,
-                "uuid": (
-                    SnowflakeUuidType if self.supports_data_type_snowflake_uuid() else VarCharType
-                ),
-                "xml": SnowflakeObjectType,
-                "enum": VarCharType,
-            }
-        )
+        classes = {
+            "array": SnowflakeArrayType,
+            "binary": BlobType,
+            "varbinary": BlobType,
+            "interval": DecimalType,
+            "jsonb": JsonType,
+            "uuid": (
+                SnowflakeUuidType if self.supports_data_type_snowflake_uuid() else VarCharType
+            ),
+            "xml": SnowflakeObjectType,
+            "enum": VarCharType,
+        }
+        mapping = {
+            concept: SubstituteTypeEntry.for_concept(concept, substitute)
+            for concept, substitute in classes.items()
+        }
+        reports = type_property_reports(request.requested, request.requested)
+        return substitute_type_answer(mapping, request, reports)
 
 
 __all__ = ["SnowflakeSubstituteTypeSuggestionMixin"]

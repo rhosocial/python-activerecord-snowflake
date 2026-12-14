@@ -70,7 +70,11 @@ def dialect():
 
 @pytest.fixture
 def table(dialect):
-    return dialect.suggest_column_types().table
+    """The answered column class per Python type, projected from each entry."""
+    return {
+        key: entry.value
+        for key, entry in dialect.suggest_column_types().table.items()
+    }
 
 
 def _table_source():
@@ -154,7 +158,7 @@ def test_the_table_is_a_copy_so_a_caller_cannot_corrupt_it(dialect):
     """Mutating the returned table must not change later resolutions."""
     first = dialect.suggest_column_types().table
     first[int] = StringColumn
-    assert dialect.suggest_column_types().table[int] is IntegerColumn
+    assert dialect.suggest_column_types().table[int].value is IntegerColumn
     assert SNOWFLAKE_COLUMN_TYPES[int] is IntegerColumn
 
 
@@ -225,7 +229,7 @@ def test_the_documented_answer_per_entry(dialect, annotation, expected):
     ``DateColumn``/``TimeColumn`` yet), not a claim that Snowflake conflates them
     -- it has three distinct ``TIMESTAMP_*`` types.
     """
-    assert dialect.suggest_column_types().table[annotation] is expected
+    assert dialect.suggest_column_types().table[annotation].value is expected
 
 
 def test_uuid_is_answered_the_same_on_both_sides_of_the_10_2_gate(dialect):
@@ -238,8 +242,8 @@ def test_uuid_is_answered_the_same_on_both_sides_of_the_10_2_gate(dialect):
     """
     old = SnowflakeDialect(version=(10, 1, 0))
     new = SnowflakeDialect(version=(10, 2, 0))
-    assert old.suggest_column_types().table[uuid.UUID] is UUIDColumn
-    assert new.suggest_column_types().table[uuid.UUID] is UUIDColumn
+    assert old.suggest_column_types().table[uuid.UUID].value is UUIDColumn
+    assert new.suggest_column_types().table[uuid.UUID].value is UUIDColumn
 
 
 # ---------------------------------------------------------------------------
@@ -272,7 +276,7 @@ def test_the_provisional_cells_all_answer_json_column(dialect):
     """
     table = dialect.suggest_column_types().table
     for entry in SNOWFLAKE_PROVISIONAL_COLUMN_TYPES:
-        assert table[entry] is JSONColumn, entry
+        assert table[entry].value is JSONColumn, entry
 
 
 def test_list_is_not_answered_as_an_array_column(table):

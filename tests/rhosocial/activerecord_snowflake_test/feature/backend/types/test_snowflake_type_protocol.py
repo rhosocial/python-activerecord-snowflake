@@ -442,13 +442,13 @@ class TestNativeUuidType:
         """``uuid`` stays substituted on both sides of 10.2 — the core name is
         not a Snowflake word either way — but the storage it names changes."""
         suggested = self.dialect.suggest_substitute_types().mapping
-        assert suggested["uuid"] is SnowflakeUuidType
+        assert suggested["uuid"].value is SnowflakeUuidType
         assert self.dialect.supports_data_type_snowflake_uuid() is True
 
     def test_the_uuid_concept_keeps_varchar_on_an_older_server(self):
         """Byte-identical to what this backend has always suggested."""
         old = SnowflakeDialect(version=(10, 1, 0))
-        assert old.suggest_substitute_types().mapping["uuid"] is VarCharType
+        assert old.suggest_substitute_types().mapping["uuid"].value is VarCharType
         assert old.supports_data_type_snowflake_uuid() is False
 
     def test_an_older_server_refuses_the_native_type_by_version(self):
@@ -471,7 +471,7 @@ class TestNativeUuidType:
         """
         for version in ((8, 0, 0), UUID_SERVER_VERSION, (10, 8, 0)):
             dialect = SnowflakeDialect(version=version)
-            substitute = dialect.suggest_substitute_types().mapping["uuid"]
+            substitute = dialect.suggest_substitute_types().mapping["uuid"].value
             sql, _ = dialect.format_data_type(substitute(dialect))
             assert sql in ("UUID", "VARCHAR", "VARCHAR(16777216)"), f"{version} -> {sql!r}"
 
@@ -516,7 +516,8 @@ class TestSuggestedDataTypes:
         dialect = SnowflakeDialect()
         result = dialect.suggest_substitute_types().mapping
         assert isinstance(result, dict)
-        for name, klass in result.items():
+        for name, entry in result.items():
+            klass = entry.value
             assert isinstance(klass, type), f"{name}: value is not a class"
             assert issubclass(klass, DataType), f"{name}: value is not a DataType"
 
@@ -528,7 +529,7 @@ class TestSuggestedDataTypes:
         substitute to name.
         """
         dialect = SnowflakeDialect()
-        assert dialect.suggest_substitute_types().mapping["enum"] is VarCharType
+        assert dialect.suggest_substitute_types().mapping["enum"].value is VarCharType
 
     def test_keys_are_disjoint_from_supported(self):
         dialect = SnowflakeDialect()
@@ -548,7 +549,8 @@ class TestSuggestedDataTypes:
         The message tells the caller "use X instead", so X has to produce SQL.
         """
         dialect = SnowflakeDialect()
-        for name, klass in dialect.suggest_substitute_types().mapping.items():
+        for name, entry in dialect.suggest_substitute_types().mapping.items():
+            klass = entry.value
             sql, _ = dialect.format_data_type(klass(dialect))
             assert sql, f"{name} -> {klass.__name__} rendered empty SQL"
 
@@ -578,8 +580,8 @@ class TestSuggestedDataTypes:
         """
         dialect = SnowflakeDialect()
         suggested = dialect.suggest_substitute_types().mapping
-        assert suggested["binary"] is BlobType
-        assert suggested["varbinary"] is BlobType
+        assert suggested["binary"].value is BlobType
+        assert suggested["varbinary"].value is BlobType
 
     def test_xml_falls_back_to_object_not_text(self):
         """PARSE_XML returns an OBJECT, per the Snowflake manual.
@@ -588,20 +590,29 @@ class TestSuggestedDataTypes:
         disagrees with the manual; the manual is what the server does.
         """
         dialect = SnowflakeDialect()
-        assert dialect.suggest_substitute_types().mapping["xml"] is SnowflakeObjectType
+        assert (
+            dialect.suggest_substitute_types().mapping["xml"].value
+            is SnowflakeObjectType
+        )
 
     def test_interval_falls_back_to_exact_numeric(self):
         """Snowflake has no INTERVAL: a time span is a NUMBER of units, and the
         unit is a function argument rather than a column property."""
         dialect = SnowflakeDialect()
-        assert dialect.suggest_substitute_types().mapping["interval"] is DecimalType
+        assert (
+            dialect.suggest_substitute_types().mapping["interval"].value
+            is DecimalType
+        )
 
     def test_array_falls_back_to_snowflakes_own_array(self):
         """A bare Snowflake ARRAY is the semi-structured form — elements are
         VARIANT and no element type is declared — so it is the substitute for a
         parameterised T[], not a rendering of one."""
         dialect = SnowflakeDialect()
-        assert dialect.suggest_substitute_types().mapping["array"] is SnowflakeArrayType
+        assert (
+            dialect.suggest_substitute_types().mapping["array"].value
+            is SnowflakeArrayType
+        )
 
     def test_uuid_and_jsonb_fall_back_to_what_snowflake_stores(self):
         """The pre-10.2 answer, pinned.
@@ -613,8 +624,8 @@ class TestSuggestedDataTypes:
         dialect = SnowflakeDialect()
         assert dialect.version < SNOWFLAKE_UUID_TYPE_MIN_VERSION
         suggested = dialect.suggest_substitute_types().mapping
-        assert suggested["uuid"] is VarCharType
-        assert suggested["jsonb"] is JsonType
+        assert suggested["uuid"].value is VarCharType
+        assert suggested["jsonb"].value is JsonType
 
 
 class TestNewCoreRenderers:

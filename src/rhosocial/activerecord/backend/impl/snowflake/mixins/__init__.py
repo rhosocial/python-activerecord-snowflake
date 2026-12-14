@@ -13,7 +13,6 @@ from ..suggestion import (
     SnowflakeCreateTableLayoutSuggestionMixin,
     SnowflakeCreateTableSuggestionMixin,
     SnowflakeDropTableSuggestionMixin,
-    SnowflakeFunctionSuggestionMixin,
     SnowflakePartitionAddSuggestionMixin,
     SnowflakePartitionBuildSuggestionMixin,
     SnowflakePartitionDropSuggestionMixin,
@@ -81,7 +80,6 @@ from .ddl_database import SnowflakeDatabaseMixin
 from .sequence import SnowflakeSequenceMixin
 
 __all__ = [
-    'SnowflakeFunctionSuggestionMixin',
     'SnowflakeCreateTableLayoutSuggestionMixin',
     'SnowflakePartitionBuildSuggestionMixin',
     'SnowflakePartitionAddSuggestionMixin',

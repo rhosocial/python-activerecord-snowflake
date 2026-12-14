@@ -10,16 +10,24 @@ empty table is a decision, not an omission.
 from __future__ import annotations
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    SpecificDataAdapterRequest,
     SpecificDataAdapterSuggestion,
+    data_adapter_answer,
 )
+
+#: One immutable default: the request is frozen, so sharing it is safe.
+_DEFAULT_SPECIFIC_DATA_ADAPTER_REQUEST = SpecificDataAdapterRequest()
 
 
 class SnowflakeSpecificDataAdapterSuggestionMixin:
     """Answer the backend-owned adapter table."""
 
-    def suggest_specific_data_adapters(self) -> SpecificDataAdapterSuggestion:
+    def suggest_specific_data_adapters(
+        self,
+        request: SpecificDataAdapterRequest = _DEFAULT_SPECIFIC_DATA_ADAPTER_REQUEST,
+    ) -> SpecificDataAdapterSuggestion:
         """No backend-owned extra adapter types."""
-        return SpecificDataAdapterSuggestion(table={})
+        return data_adapter_answer({}, request, SpecificDataAdapterSuggestion)
 
 
 __all__ = ["SnowflakeSpecificDataAdapterSuggestionMixin"]

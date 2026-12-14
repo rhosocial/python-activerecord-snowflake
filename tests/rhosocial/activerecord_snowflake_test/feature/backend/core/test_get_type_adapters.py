@@ -94,7 +94,7 @@ def test_suggest_data_adapters_maps_ipaddress_to_text(backend):
     entry = backend.suggest_data_adapters().table.get(IPAddress)
 
     assert entry is not None
-    adapter, target_type = entry
+    adapter, target_type = entry.value
     assert target_type is str
     assert isinstance(adapter, SnowflakeIPAddressAdapter)
 

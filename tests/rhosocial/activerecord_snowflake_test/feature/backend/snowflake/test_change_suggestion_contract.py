@@ -1,32 +1,23 @@
 # tests/rhosocial/activerecord_snowflake_test/feature/backend/snowflake/test_change_suggestion_contract.py
-"""Snowflake's multi-step change suggestions: three unsupported, one real.
+"""Snowflake's migration change-point suggestions, through the typed requests.
 
-The decision points are frozen, dialect-neutral projections of an old -> new
-declaration.  Snowflake can express none of these with the expression nodes
-this backend owns:
+Each family has one request, one protocol, one method and one answer. A request
+that states no change is answered ``satisfied/absent``; a real change Snowflake
+cannot address is refused with the remaining route named. Snowflake can
+express no column-position action and no ordinary-table index action, and its
+partitioning is engine-managed.
 
-* column reorder -- no column-position clause in ``ALTER TABLE``;
-* index change -- plain index DDL is hybrid-table-only and unmodelled;
-* partition scheme change -- partitioning is AUTOMATIC (micro-partitions),
-  and ``CLUSTER BY`` is clustering, not partition DDL.
-
-Each of those answers is the tri-state ``False`` (unaddressable), never ``None``
-(absent) and never a guessed chain.
-
-The table-constraint point is different: core's enriched declarations carry the
-live ``TableConstraint`` nodes, and core now lets ``DropTableConstraintAction``
-carry a declaration.  Snowflake's own ``DROP PRIMARY KEY | UNIQUE | FOREIGN KEY
-(cols)`` grammar therefore becomes reachable, so removals and redefinitions of
-the key kinds produce real single-action ``AlterTableStatement`` chains.  The
-remaining refusals are grammar/capability gaps: an unnamed CHECK has no drop
-address, a CHECK cannot be added by ``ALTER TABLE`` without ``ENABLE
-NOVALIDATE``, and the enforcement/deferral/validation traits are declined by
-this dialect's probes.
+The table-constraint point is different: the live ``TableConstraint`` nodes in
+the request make Snowflake's own ``DROP PRIMARY KEY | UNIQUE | FOREIGN KEY
+(cols)`` grammar reachable, so removals and redefinitions of the key kinds
+produce real single-action ``AlterTableStatement`` chains. The remaining
+refusals are grammar/capability gaps: an unnamed CHECK has no drop address, a
+CHECK cannot be added by ``ALTER TABLE`` without ``ENABLE NOVALIDATE``, and the
+enforcement/deferral/validation traits are declined by this dialect's probes.
 """
 
 import inspect
 import sys
-from types import MappingProxyType
 
 import pytest
 
@@ -50,10 +41,6 @@ from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
 from rhosocial.activerecord.backend.expression.statements.ddl_partition import (
     PartitionClause,
 )
-from rhosocial.activerecord.backend.expression.statements.ddl_table import (
-    ColumnDefinition,
-)
-from rhosocial.activerecord.backend.expression.types import DataType
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
 from rhosocial.activerecord.backend.impl.snowflake.mixins import (
     SnowflakeColumnReorderSuggestionMixin,
@@ -61,12 +48,19 @@ from rhosocial.activerecord.backend.impl.snowflake.mixins import (
     SnowflakeTableConstraintChangeSuggestionMixin,
     SnowflakeTableIndexChangeSuggestionMixin,
 )
-from rhosocial.activerecord.backend.suggestion.definitions import (
+from rhosocial.activerecord.backend.suggestion import (
     ChangePointFallback,
+    ColumnReorderRequest,
     ColumnReorderSuggestion,
+    PartitionSchemeChangeRequest,
     PartitionSchemeChangeSuggestion,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+    TableConstraintChangeRequest,
     TableConstraintChangeSuggestion,
+    TableIndexChangeRequest,
     TableIndexChangeSuggestion,
+    resolve_change_point,
 )
 from rhosocial.activerecord.backend.suggestion.protocols import (
     ColumnReorderSuggestionSupport,
@@ -75,26 +69,24 @@ from rhosocial.activerecord.backend.suggestion.protocols import (
     TableIndexChangeSuggestionSupport,
 )
 
-#: label, method, value class, protocol, owning mixin -- for the three points
-#: whose answer is still the explicit unsupported state.
 CASES = [
     (
         "column_reorder",
-        "suggest_column_reorder",
+        ColumnReorderRequest,
         ColumnReorderSuggestion,
         ColumnReorderSuggestionSupport,
         SnowflakeColumnReorderSuggestionMixin,
     ),
     (
         "table_index_change",
-        "suggest_table_index_change",
+        TableIndexChangeRequest,
         TableIndexChangeSuggestion,
         TableIndexChangeSuggestionSupport,
         SnowflakeTableIndexChangeSuggestionMixin,
     ),
     (
         "partition_scheme_change",
-        "suggest_partition_scheme_change",
+        PartitionSchemeChangeRequest,
         PartitionSchemeChangeSuggestion,
         PartitionSchemeChangeSuggestionSupport,
         SnowflakePartitionSchemeChangeSuggestionMixin,
@@ -102,43 +94,36 @@ CASES = [
 ]
 IDS = [case[0] for case in CASES]
 
+#: One real, unaddressable change per family, keyed like ``CASES``.
+CHANGED_REQUESTS = {
+    "column_reorder": ColumnReorderRequest(
+        table_name="db.public.t",
+        old_order=("id", "name"),
+        new_order=("name", "id"),
+        reordered_columns=("name",),
+    ),
+    "table_index_change": TableIndexChangeRequest(
+        table_name="db.public.t",
+        old_indexes=(("params", {"name": "ix_name", "columns": ("name",)}),),
+    ),
+    "partition_scheme_change": PartitionSchemeChangeRequest(
+        table_name="db.public.t",
+        new_partition=("params", {"columns": ("created_at",)}),
+    ),
+}
+
 CONSTRAINT_CASE = (
     "table_constraint_change",
-    "suggest_table_constraint_change",
+    TableConstraintChangeRequest,
     TableConstraintChangeSuggestion,
     TableConstraintChangeSuggestionSupport,
     SnowflakeTableConstraintChangeSuggestionMixin,
 )
 
-#: Realistic frozen projections, in the shape core's ``_freeze`` produces.
-POINTS = {
-    ColumnReorderSuggestion: {
-        "old_order": ("id", "name"),
-        "new_order": ("name", "id"),
-        "reordered_columns": ("name",),
-    },
-    TableConstraintChangeSuggestion: {
-        "old_constraints": (("params", {"name": "uq_name", "kind": "UNIQUE"}),),
-        "new_constraints": (),
-    },
-    TableIndexChangeSuggestion: {
-        "old_indexes": (("params", {"name": "ix_name", "columns": ("name",)}),),
-        "new_indexes": (),
-    },
-    PartitionSchemeChangeSuggestion: {
-        "old_partition": None,
-        "new_partition": ("params", {"columns": ("created_at",)}),
-    },
-}
-
 
 @pytest.fixture
 def dialect():
     return SnowflakeDialect(version=(8, 0, 0))
-
-
-def _point(value_class):
-    return value_class(table_name="db.public.t", **POINTS[value_class])
 
 
 def _module_doc(mixin):
@@ -181,52 +166,43 @@ def _foreign_key(dialect, columns, name=None):
 
 
 def _constraint_answer(dialect, old=(), new=(), table="t"):
-    point = TableConstraintChangeSuggestion(
+    request = TableConstraintChangeRequest(
         table_name=table,
         old_constraint_declarations=tuple(old),
         new_constraint_declarations=tuple(new),
     )
-    return dialect.suggest_table_constraint_change(point)
+    return dialect.suggest_table_constraint_change(request)
 
 
 def _sql(answer):
     return [statement.to_sql()[0] for statement in answer.operations]
 
 
-#: The point fields each answer reads when it refuses a change.
-REFUSAL_FIELDS = {
-    ColumnReorderSuggestion: ("table_name", "old_fields", "new_fields"),
-    TableConstraintChangeSuggestion: (
-        "table_name",
-        "old_constraint_declarations",
-        "new_constraint_declarations",
-    ),
-    TableIndexChangeSuggestion: (
-        "table_name",
-        "old_index_declarations",
-        "new_index_declarations",
-    ),
-    PartitionSchemeChangeSuggestion: (
-        "table_name",
-        "old_partition_declaration",
-        "new_partition_declaration",
-    ),
-}
+def _assert_refusal(answer, request, fallback_members):
+    """A refusal is absent, names its routes and reports what it read."""
+    assert answer.status is SuggestionAnswerStatus.REFUSED
+    assert answer.state is SuggestionValueState.ABSENT
+    assert answer.operations == ()
+    assert answer.alternatives == fallback_members
+    assert answer.reason
+    assert answer.reports_cover(request.requested)
+    assert all(
+        isinstance(alternative, ChangePointFallback)
+        for alternative in answer.alternatives
+    )
 
 
-def _assert_explained_refusal(answer, value_class):
-    """A refusal must name a route and report exactly the fields it read."""
-    assert answer.operations is False
-    assert answer.alternatives, "a refusal must offer a route that remains"
-    assert answer.reason, "a refusal must explain why it cannot proceed"
-    names = [report.name for report in answer.property_reports]
-    assert names == list(REFUSAL_FIELDS[value_class])
-    assert all(report.honoured is False for report in answer.property_reports)
-    assert all(report.reason == answer.reason for report in answer.property_reports)
+# ---------------------------------------------------------------------------
+# One protocol, one method, one answer per family
+# ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("label,method,value_class,protocol,mixin", CASES, ids=IDS)
-def test_protocol_is_registered(dialect, label, method, value_class, protocol, mixin):
+@pytest.mark.parametrize(
+    "label,request_class,value_class,protocol,mixin",
+    CASES,
+    ids=IDS,
+)
+def test_protocol_is_registered(dialect, label, request_class, value_class, protocol, mixin):
     assert isinstance(dialect, protocol)
 
 
@@ -234,82 +210,119 @@ def test_constraint_protocol_is_registered(dialect):
     assert isinstance(dialect, TableConstraintChangeSuggestionSupport)
 
 
-@pytest.mark.parametrize("label,method,value_class,protocol,mixin", CASES, ids=IDS)
-def test_answer_is_the_explicit_unsupported_tri_state(
-    dialect, label, method, value_class, protocol, mixin
-):
-    answer = getattr(dialect, method)(_point(value_class))
-    assert isinstance(answer, value_class)
-    assert answer.operations is False
-    assert answer.state == "unaddressable"
-    # False is a distinct state: not a chain (tuple) and not silence (None).
-    assert answer.operations is not None
-    assert not isinstance(answer.operations, tuple)
-
-
-@pytest.mark.parametrize("label,method,value_class,protocol,mixin", CASES, ids=IDS)
-def test_answer_explains_the_refusal_and_reports_the_fields_it_read(
-    dialect, label, method, value_class, protocol, mixin
-):
-    """A bare ``False`` is not enough; the caller needs a reason and a route."""
-    answer = getattr(dialect, method)(_point(value_class))
-    _assert_explained_refusal(answer, value_class)
-
-
-@pytest.mark.parametrize("label,method,value_class,protocol,mixin", CASES, ids=IDS)
-def test_answer_keeps_the_point_context(dialect, label, method, value_class, protocol, mixin):
-    point = _point(value_class)
-    answer = getattr(dialect, method)(point)
-    assert answer is not point
-    assert answer.label == label
-    assert answer.table_name == point.table_name
-    for field_name, original in POINTS[value_class].items():
-        assert getattr(answer, field_name) == original
-
-
-@pytest.mark.parametrize("label,method,value_class,protocol,mixin", CASES, ids=IDS)
-def test_method_is_owned_by_the_backend_mixin_not_the_protocol_stub(
-    dialect, label, method, value_class, protocol, mixin
+@pytest.mark.parametrize(
+    "label,request_class,value_class,protocol,mixin",
+    CASES,
+    ids=IDS,
+)
+def test_method_is_owned_by_the_backend_mixin(
+    dialect, label, request_class, value_class, protocol, mixin
 ):
     """A protocol stub returning None must never shadow the real answer."""
+    method = next(
+        item
+        for item in vars(protocol)
+        if item.startswith("suggest_") and not item.startswith("_")
+    )
     declaring = next(cls for cls in type(dialect).__mro__ if method in cls.__dict__)
     assert declaring is mixin, f"{method} is resolved on {declaring!r}"
 
 
 def test_constraint_method_is_owned_by_the_backend_mixin(dialect):
-    method = CONSTRAINT_CASE[1]
+    method = "suggest_table_constraint_change"
     declaring = next(cls for cls in type(dialect).__mro__ if method in cls.__dict__)
     assert declaring is SnowflakeTableConstraintChangeSuggestionMixin
 
 
-@pytest.mark.parametrize("label,method,value_class,protocol,mixin", CASES, ids=IDS)
-def test_no_supported_chain_and_no_sql_is_fabricated(
-    dialect, label, method, value_class, protocol, mixin
+# ---------------------------------------------------------------------------
+# No change is absent; a real change is refused with its route
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "label,request_class,value_class,protocol,mixin",
+    CASES,
+    ids=IDS,
+)
+def test_an_empty_request_is_a_satisfied_absent_answer(
+    dialect, label, request_class, value_class, protocol, mixin
 ):
-    """There is no supported chain, so there is nothing to render to SQL.
-
-    A tuple of expression nodes would be the only actionable state; this
-    dialect never manufactures one and never puts SQL text in an answer.
-    """
-    answer = getattr(dialect, method)(_point(value_class))
-    assert answer.operations is False
-    assert not isinstance(answer.operations, (tuple, str))
-    # No field of the answer carries an expression node (the only objects
-    # that could later be rendered into SQL). Labels and names are strings.
-    assert not any(hasattr(value, "to_sql") for value in vars(answer).values())
+    request = request_class(table_name="db.public.t")
+    resolution = resolve_change_point(dialect, request)
+    assert resolution.implemented is True
+    answer = resolution.answer
+    assert isinstance(answer, value_class)
+    assert answer.status is SuggestionAnswerStatus.SATISFIED
+    assert answer.state is SuggestionValueState.ABSENT
+    assert answer.operations == ()
+    assert answer.reports_cover(request.requested)
 
 
-def test_constraint_point_without_declarations_is_unaddressable(dialect):
-    """The frozen projections alone cannot rebuild an action."""
-    point = _point(TableConstraintChangeSuggestion)
-    answer = dialect.suggest_table_constraint_change(point)
-    assert answer.operations is False
-    assert answer.state == "unaddressable"
-    _assert_explained_refusal(answer, TableConstraintChangeSuggestion)
+@pytest.mark.parametrize(
+    "label,request_class,value_class,protocol,mixin",
+    CASES,
+    ids=IDS,
+)
+def test_an_unaddressable_change_is_refused_with_the_remaining_route(
+    dialect, label, request_class, value_class, protocol, mixin
+):
+    request = CHANGED_REQUESTS[label]
+    answer = resolve_change_point(dialect, request).answer
+    assert isinstance(answer, value_class)
+    expected = {
+        "column_reorder": (ChangePointFallback.REBUILD,),
+        "table_index_change": (ChangePointFallback.REBUILD,),
+        "partition_scheme_change": (ChangePointFallback.OTHER_CLAUSE,),
+    }[label]
+    _assert_refusal(answer, request, expected)
+
+
+def test_a_no_change_request_is_not_refused(dialect):
+    """The old implementation refused even an unchanged scheme; it must not."""
+    request = PartitionSchemeChangeRequest(table_name="t", old_partition=None, new_partition=None)
+    answer = resolve_change_point(dialect, request).answer
+    assert answer.status is SuggestionAnswerStatus.SATISFIED
+    assert answer.state is SuggestionValueState.ABSENT
+
+
+def test_column_reorder_refusal_names_the_rebuild_route(dialect):
+    request = ColumnReorderRequest(table_name="t", old_order=("a", "b"), new_order=("b", "a"))
+    answer = dialect.suggest_column_reorder(request)
+    assert answer.alternatives == (ChangePointFallback.REBUILD,)
+    assert "rebuild the table with the new column order" in answer.reason
+
+
+def test_index_change_refusal_names_the_rebuild_route(dialect):
+    request = TableIndexChangeRequest(
+        table_name="t", old_index_declarations=(IndexDefinition(dialect, "ix", ["a"]),)
+    )
+    answer = dialect.suggest_table_index_change(request)
+    assert answer.alternatives == (ChangePointFallback.REBUILD,)
+    assert "recreate the table as a hybrid table" in answer.reason
+
+
+def test_partition_scheme_change_refusal_names_the_other_clause_route(dialect):
+    """CLUSTER BY is the engine's different clause for the same intent."""
+    request = PartitionSchemeChangeRequest(
+        table_name="t",
+        new_partition_declaration=PartitionClause(dialect, "HASH", [Column(dialect, "id")]),
+    )
+    answer = dialect.suggest_partition_scheme_change(request)
+    assert answer.alternatives == (ChangePointFallback.OTHER_CLAUSE,)
+    assert "use CLUSTER BY to co-locate rows by these columns" in answer.reason
+
+
+def test_the_answer_does_not_carry_the_request_facts(dialect):
+    """The request and the answer are separate values."""
+    request = ColumnReorderRequest(table_name="t", old_order=("a", "b"), new_order=("b", "a"))
+    answer = dialect.suggest_column_reorder(request)
+    assert request is not answer
+    for name in ("table_name", "old_order", "new_order", "reordered_columns"):
+        assert name not in vars(answer)
 
 
 # ---------------------------------------------------------------------------
-# The supported half: real chains from the live declarations
+# The supported half: real constraint chains from the live declarations
 # ---------------------------------------------------------------------------
 
 
@@ -317,7 +330,7 @@ def test_unnamed_primary_key_removal_is_a_real_drop_by_kind(dialect):
     primary_key = _primary_key(dialect, ["id"])
     answer = _constraint_answer(dialect, old=(primary_key,))
 
-    assert answer.state == "actions"
+    assert answer.state is SuggestionValueState.VALUED
     assert _sql(answer) == ['ALTER TABLE "t" DROP PRIMARY KEY']
     statement = answer.operations[0]
     assert isinstance(statement, AlterTableStatement)
@@ -354,17 +367,23 @@ def test_named_check_removal_uses_the_name_form(dialect):
 
 
 def test_unnamed_check_removal_is_refused_because_check_needs_a_name(dialect):
-    answer = _constraint_answer(dialect, old=(_check(dialect),))
-    assert answer.operations is False
-    assert answer.state == "unaddressable"
-    _assert_explained_refusal(answer, TableConstraintChangeSuggestion)
+    request = TableConstraintChangeRequest(
+        table_name="t", old_constraint_declarations=(_check(dialect),)
+    )
+    answer = dialect.suggest_table_constraint_change(request)
+    _assert_refusal(
+        answer,
+        request,
+        (ChangePointFallback.REBUILD, ChangePointFallback.SUPPLY_FIELD),
+    )
 
 
 def test_adding_a_check_is_refused_for_the_missing_enable_novalidate(dialect):
-    answer = _constraint_answer(dialect, new=(_check(dialect, name="ck_age"),))
-    assert answer.operations is False
-    assert answer.state == "unaddressable"
-    _assert_explained_refusal(answer, TableConstraintChangeSuggestion)
+    request = TableConstraintChangeRequest(
+        table_name="t", new_constraint_declarations=(_check(dialect, name="ck_age"),)
+    )
+    answer = dialect.suggest_table_constraint_change(request)
+    _assert_refusal(answer, request, (ChangePointFallback.REBUILD,))
 
 
 def test_same_name_primary_key_redefinition_drops_then_adds(dialect):
@@ -372,7 +391,7 @@ def test_same_name_primary_key_redefinition_drops_then_adds(dialect):
     new = _primary_key(dialect, ["a", "b"], name="pk_t")
     answer = _constraint_answer(dialect, old=(old,), new=(new,))
 
-    assert answer.state == "actions"
+    assert answer.state is SuggestionValueState.VALUED
     assert _sql(answer) == [
         'ALTER TABLE "t" DROP PRIMARY KEY',
         'ALTER TABLE "t" ADD CONSTRAINT "pk_t" PRIMARY KEY ("a", "b")',
@@ -399,43 +418,19 @@ def test_adding_a_key_is_a_real_add_statement(dialect):
 
 def test_unchanged_declarations_need_no_action(dialect):
     unique = _unique(dialect, ["a"])
-    answer = _constraint_answer(
-        dialect, old=(unique,), new=(_unique(dialect, ["a"]),)
+    answer = _constraint_answer(dialect, old=(unique,), new=(_unique(dialect, ["a"]),))
+
+    assert answer.operations == ()
+    assert answer.state is SuggestionValueState.ABSENT
+
+
+def test_frozen_projections_without_declarations_are_refused(dialect):
+    request = TableConstraintChangeRequest(
+        table_name="t",
+        old_constraints=(("params", {"name": "uq_name", "kind": "UNIQUE"}),),
     )
-
-    assert answer.operations is None
-    assert answer.state == "absent"
-
-
-def test_constraint_change_evidence(dialect):
-    """ADD and the by-kind DROP are renderable; the remaining gaps are grammar."""
-    assert dialect.supports_add_constraint() is True
-    assert dialect.supports_drop_constraint() is True
-    assert dialect.supports_drop_constraint_if_exists() is False
-    assert dialect.supports_add_constraint_if_not_exists() is False
-    assert dialect.supports_drop_constraint_by_kind() is True
-
-    # The declaration-carrying drop node is what the by-kind form needs.
-    assert "constraint" in DropTableConstraintAction.__name__.lower()
-    params = inspect.signature(DropTableConstraintAction.__init__).parameters
-    assert "constraint_name" in params
-    assert "constraint" in params
-    assert "if_exists" in params
-    assert "cascade" in params
-
-    by_kind_doc = inspect.getdoc(dialect.supports_drop_constraint_by_kind)
-    assert "CHECK" in by_kind_doc and "constraint_name is required" in by_kind_doc
-    assert "Now renderable" in by_kind_doc
-
-    doc = _module_doc(SnowflakeTableConstraintChangeSuggestionMixin)
-    assert "sql/alter-table" in doc
-    assert "create-table-constraint" in doc
-    assert "IF EXISTS" in doc
-    assert "old_constraint_declarations" in doc
-    assert "new_constraint_declarations" in doc
-    assert "DropTableConstraintAction" in doc
-    assert "ENABLE NOVALIDATE" in doc
-    assert "projection" not in doc.lower()
+    answer = dialect.suggest_table_constraint_change(request)
+    _assert_refusal(answer, request, (ChangePointFallback.SUPPLY_DECLARATION,))
 
 
 def test_enriched_declarations_yield_a_complete_constraint_chain(dialect):
@@ -448,69 +443,68 @@ def test_enriched_declarations_yield_a_complete_constraint_chain(dialect):
     new = (
         TableConstraint(dialect, branch=TableUniqueConstraint(dialect, ["email"]), name="uq_email"),
     )
-    point = TableConstraintChangeSuggestion(
+    request = TableConstraintChangeRequest(
         table_name="db.public.t",
-        old_constraints=(("params", {"name": "pk_t"}), ("params", {"name": "ck_age"})),
-        new_constraints=(("params", {"name": "uq_email"}),),
         old_constraint_declarations=old,
         new_constraint_declarations=new,
     )
 
-    assert point.old_constraint_declarations == old
-    assert point.new_constraint_declarations == new
-    assert isinstance(old[0].branch, TablePrimaryKeyConstraint)
-    assert isinstance(old[1].branch, TableCheckConstraint)
-    assert isinstance(new[0].branch, TableUniqueConstraint)
-
-    answer = dialect.suggest_table_constraint_change(point)
-    assert answer.state == "actions"
+    answer = dialect.suggest_table_constraint_change(request)
+    assert answer.state is SuggestionValueState.VALUED
     assert [statement.to_sql()[0] for statement in answer.operations] == [
         'ALTER TABLE "db.public.t" DROP PRIMARY KEY',
         'ALTER TABLE "db.public.t" DROP CONSTRAINT "ck_age"',
         'ALTER TABLE "db.public.t" ADD CONSTRAINT "uq_email" UNIQUE ("email")',
     ]
-    assert answer.old_constraint_declarations == old
-    assert answer.new_constraint_declarations == new
 
 
-def test_enriched_fields_leave_the_other_three_answers_unchanged(dialect):
-    """The new declaration fields are carried through, never turned into actions."""
-    column = ColumnDefinition(dialect, "name", DataType.as_type(dialect, "VARCHAR(64)"))
-    fields = MappingProxyType({"name": column})
-    index = IndexDefinition(dialect, "ix_name", ["name"])
+def test_enriched_fields_belong_to_the_request_not_the_answer(dialect):
+    """The declarations are input context; the answer carries only the chain."""
     partition = PartitionClause(dialect, "HASH", [Column(dialect, "name")])
-    cases = (
-        (
-            ColumnReorderSuggestion,
-            "suggest_column_reorder",
-            {
-                "old_fields": fields,
-                "new_fields": fields,
-            },
-        ),
-        (
-            TableIndexChangeSuggestion,
-            "suggest_table_index_change",
-            {
-                "old_index_declarations": (index,),
-                "new_index_declarations": (),
-            },
-        ),
-        (
-            PartitionSchemeChangeSuggestion,
-            "suggest_partition_scheme_change",
-            {
-                "old_partition_declaration": None,
-                "new_partition_declaration": partition,
-            },
-        ),
+    request = PartitionSchemeChangeRequest(
+        table_name="db.public.t",
+        old_partition_declaration=None,
+        new_partition_declaration=partition,
     )
-    for value_class, method, enriched in cases:
-        point = value_class(table_name="db.public.t", **POINTS[value_class], **enriched)
-        answer = getattr(dialect, method)(point)
-        assert answer.operations is False, method
-        for field_name, value in enriched.items():
-            assert getattr(answer, field_name) is value
+    answer = dialect.suggest_partition_scheme_change(request)
+    assert answer.status is SuggestionAnswerStatus.REFUSED
+    assert not any(
+        name in vars(answer)
+        for name in ("old_partition_declaration", "new_partition_declaration")
+    )
+
+
+# ---------------------------------------------------------------------------
+# Evidence: the capability answers behind each refusal
+# ---------------------------------------------------------------------------
+
+
+def test_constraint_change_evidence(dialect):
+    """ADD and the by-kind DROP are renderable; the remaining gaps are grammar."""
+    assert dialect.supports_add_constraint() is True
+    assert dialect.supports_drop_constraint() is True
+    assert dialect.supports_drop_constraint_if_exists() is False
+    assert dialect.supports_add_constraint_if_not_exists() is False
+    assert dialect.supports_drop_constraint_by_kind() is True
+
+    params = inspect.signature(DropTableConstraintAction.__init__).parameters
+    assert "constraint_name" in params
+    assert "constraint" in params
+    assert "if_exists" in params
+    assert "cascade" in params
+
+    by_kind_doc = inspect.getdoc(dialect.supports_drop_constraint_by_kind)
+    assert "CHECK" in by_kind_doc and "constraint_name is required" in by_kind_doc
+
+    doc = _module_doc(SnowflakeTableConstraintChangeSuggestionMixin)
+    assert "sql/alter-table" in doc
+    assert "create-table-constraint" in doc
+    assert "IF EXISTS" in doc
+    assert "old_constraint_declarations" in doc
+    assert "new_constraint_declarations" in doc
+    assert "DropTableConstraintAction" in doc
+    assert "ENABLE NOVALIDATE" in doc
+    assert "projection" not in doc.lower()
 
 
 def test_index_change_evidence(dialect):
@@ -535,87 +529,16 @@ def test_index_change_evidence(dialect):
 
 def test_automatic_partitioning_does_not_fabricate_a_chain(dialect):
     """AUTOMATIC capability and CLUSTER BY are not partition DDL."""
-    point = _point(PartitionSchemeChangeSuggestion)
-    answer = dialect.suggest_partition_scheme_change(point)
+    request = PartitionSchemeChangeRequest(
+        table_name="t", new_partition=("params", {"columns": ("created_at",)})
+    )
+    answer = dialect.suggest_partition_scheme_change(request)
     assert dialect.supports_automatic_partitioning() is True
     assert dialect.supports_table_partitioning() is False
     assert dialect.supports_cluster_by() is True
     # Clustering exists, yet it must not become a partition action chain.
-    assert answer.operations is False
-    assert not isinstance(answer.operations, tuple)
+    assert answer.operations == ()
     doc = _module_doc(SnowflakePartitionSchemeChangeSuggestionMixin)
     assert "micro-partitions" in doc
     assert "CLUSTER BY" in doc
     assert "tables-clustering-micropartitions" in doc
-
-
-# ---------------------------------------------------------------------------
-# The refusal vocabulary: mechanism kinds, with the wording kept in reason
-# ---------------------------------------------------------------------------
-
-
-def test_column_reorder_refusal_names_the_rebuild_route(dialect):
-    answer = dialect.suggest_column_reorder(_point(ColumnReorderSuggestion))
-    assert answer.alternatives == (ChangePointFallback.REBUILD,)
-    assert "rebuild the table with the new column order" in answer.reason
-
-
-def test_index_change_refusal_names_the_rebuild_route(dialect):
-    answer = dialect.suggest_table_index_change(_point(TableIndexChangeSuggestion))
-    assert answer.alternatives == (ChangePointFallback.REBUILD,)
-    assert "recreate the table as a hybrid table" in answer.reason
-
-
-def test_partition_scheme_change_refusal_names_the_other_clause_route(dialect):
-    """CLUSTER BY is the engine's different clause for the same intent."""
-    answer = dialect.suggest_partition_scheme_change(_point(PartitionSchemeChangeSuggestion))
-    assert answer.alternatives == (ChangePointFallback.OTHER_CLAUSE,)
-    assert "use CLUSTER BY to co-locate rows by these columns" in answer.reason
-
-
-@pytest.mark.parametrize(
-    "build,members,prose",
-    [
-        (
-            lambda dialect: _constraint_answer(dialect, old=(object(),)),
-            (ChangePointFallback.SUPPLY_DECLARATION,),
-            "supply TableConstraint declarations",
-        ),
-        (
-            lambda dialect: dialect.suggest_table_constraint_change(
-                _point(TableConstraintChangeSuggestion)
-            ),
-            (ChangePointFallback.SUPPLY_DECLARATION,),
-            "old_constraint_declarations and new_constraint_declarations",
-        ),
-        (
-            lambda dialect: _constraint_answer(dialect, old=(_check(dialect),)),
-            (ChangePointFallback.REBUILD, ChangePointFallback.SUPPLY_FIELD),
-            "drop the constraint by name after naming it",
-        ),
-        (
-            lambda dialect: _constraint_answer(dialect, new=(_check(dialect, name="ck_age"),)),
-            (ChangePointFallback.REBUILD,),
-            "rebuild the table",
-        ),
-    ],
-    ids=[
-        "not-live-declarations",
-        "frozen-projections-only",
-        "undroppable-old-constraint",
-        "unaddable-new-constraint",
-    ],
-)
-def test_constraint_refusal_names_its_routes_with_the_closed_vocabulary(
-    dialect, build, members, prose
-):
-    """A change-point refusal names mechanism kinds, never free text.
-
-    Every member is a ``ChangePointFallback``; the words describing the route
-    survive in ``reason``.
-    """
-    answer = build(dialect)
-    assert answer.operations is False
-    assert all(isinstance(alternative, ChangePointFallback) for alternative in answer.alternatives)
-    assert answer.alternatives == members
-    assert prose in answer.reason

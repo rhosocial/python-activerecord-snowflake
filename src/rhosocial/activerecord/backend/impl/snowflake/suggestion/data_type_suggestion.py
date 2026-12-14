@@ -43,18 +43,42 @@ templates; the derivation binds a dialect on a copy of the single entry it uses.
 
 from __future__ import annotations
 
-from rhosocial.activerecord.backend.suggestion.definitions import DataTypeSuggestion
+from rhosocial.activerecord.backend.suggestion.definitions import (
+    DataTypeEntry,
+    DataTypeRequest,
+    DataTypeSuggestion,
+    TypeFallback,
+    data_type_answer,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.type_suggestion import (
+    type_property_reports,
+)
+
+#: One immutable default: the request is frozen, so sharing it is safe.
+_DEFAULT_DATA_TYPE_REQUEST = DataTypeRequest()
 
 
 class SnowflakeDataTypeSuggestionMixin:
     """Snowflake's answer to "what declaration does a bare field get here"."""
 
-    def suggest_data_types(self) -> DataTypeSuggestion:
+    def suggest_data_types(
+        self, request: DataTypeRequest = _DEFAULT_DATA_TYPE_REQUEST
+    ) -> DataTypeSuggestion:
         """Snowflake's declaration for each framework-modelled Python type."""
         from ..mixins.data_type_suggestions import SNOWFLAKE_DATA_TYPE_SUGGESTIONS
 
-        return DataTypeSuggestion(table=dict(SNOWFLAKE_DATA_TYPE_SUGGESTIONS))
+        entries = {}
+        for python_type, data_type in SNOWFLAKE_DATA_TYPE_SUGGESTIONS.items():
+            if data_type is None:
+                entries[python_type] = DataTypeEntry.refused(
+                    (TypeFallback.SUPPLY_DECLARATION,),
+                    "Snowflake suggests no declaration for this annotation; "
+                    "supply one with UseSqlType",
+                )
+            else:
+                entries[python_type] = DataTypeEntry.valued(data_type)
+        reports = type_property_reports(request.requested, request.requested)
+        return data_type_answer(entries, request, DataTypeSuggestion, reports)
 
 
 __all__ = ["SnowflakeDataTypeSuggestionMixin"]
-

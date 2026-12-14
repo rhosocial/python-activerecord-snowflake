@@ -41,18 +41,66 @@ count and does not measure statement bytes -- so only this declaration and its
 arithmetic are tested.
 """
 
-from rhosocial.activerecord.backend.suggestion import BatchLimitsSuggestion
+from rhosocial.activerecord.backend.suggestion import (
+    BatchLimitProperty,
+    BatchLimitStrategy,
+    BatchLimitsRequest,
+    BatchLimitsSuggestion,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+    suggestion_property_reports,
+)
 
 #: The documented one-megabyte recommendation, read as SQL characters.
 SNOWFLAKE_MAX_SQL_LENGTH = 1_000_000
+
+#: One immutable default: the request is frozen, so sharing it is safe.
+_DEFAULT_BATCH_LIMITS_REQUEST = BatchLimitsRequest()
 
 
 class SnowflakeBatchLimitsSuggestionMixin:
     """Answer the batch dimensions one Snowflake statement has."""
 
-    def suggest_batch_limits(self) -> BatchLimitsSuggestion:
+    def suggest_batch_limits(
+        self, request: BatchLimitsRequest = _DEFAULT_BATCH_LIMITS_REQUEST
+    ) -> BatchLimitsSuggestion:
         """State no parameter limit; the length dimension carries 1 MB."""
-        return BatchLimitsSuggestion(max_sql_length=SNOWFLAKE_MAX_SQL_LENGTH)
+        limit = SNOWFLAKE_MAX_SQL_LENGTH
+        requested = [property_.value for property_ in request.requested]
+        reasons = {
+            BatchLimitProperty.MAX_ROWS.value: ("Snowflake documents no static row-count limit"),
+            BatchLimitProperty.MAX_PARAMETERS.value: (
+                "Snowflake documents no static bind-parameter count"
+            ),
+            BatchLimitProperty.DEFAULT_ROWS.value: ("Snowflake suggests no default batch size"),
+        }
+        if request.sql_length is not None and request.sql_length > limit:
+            reason = (
+                f"a {request.sql_length}-character statement exceeds "
+                f"Snowflake's {limit}-character recommended query text size"
+            )
+            reasons[BatchLimitProperty.MAX_SQL_LENGTH.value] = reason
+            return BatchLimitsSuggestion(
+                status=SuggestionAnswerStatus.REFUSED,
+                state=SuggestionValueState.ABSENT,
+                alternatives=(BatchLimitStrategy.SMALLER_BATCH,),
+                reason=reason,
+                property_reports=suggestion_property_reports(requested, (), reasons),
+            )
+        honoured = [BatchLimitProperty.MAX_SQL_LENGTH.value]
+        if request.row_count is not None:
+            rows_per_statement = request.row_count
+            honoured.append(BatchLimitProperty.ROWS_PER_STATEMENT.value)
+        else:
+            rows_per_statement = None
+            reasons[BatchLimitProperty.ROWS_PER_STATEMENT.value] = (
+                "no planned row count was supplied"
+            )
+        return BatchLimitsSuggestion(
+            max_sql_length=limit,
+            rows_per_statement=rows_per_statement,
+            property_reports=suggestion_property_reports(requested, honoured, reasons),
+        )
 
 
 __all__ = ["SnowflakeBatchLimitsSuggestionMixin"]

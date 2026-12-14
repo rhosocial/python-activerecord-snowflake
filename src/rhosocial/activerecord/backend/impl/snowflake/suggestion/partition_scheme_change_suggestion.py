@@ -12,28 +12,28 @@ reason.
 
 A change between two partition declarations therefore has no DDL statement to
 suggest, automatic or otherwise. The ``AUTOMATIC`` capability must never be
-turned into a fabricated build/drop/alter chain: the explicit ``False`` state
-is returned, with the engine-managed reason recorded here.
+turned into a fabricated build/drop/alter chain: a real change is refused with
+the clustering route named, while an unchanged declaration is a plain
+``satisfied/absent`` answer -- no change is not a refusal.
 
 Evidence: https://docs.snowflake.com/en/user-guide/tables-clustering-micropartitions
 and the ``partition_capability()`` / ``supports_table_partitioning()`` probes
 in :mod:`..partition`.
 """
 
-from dataclasses import replace
-
 from rhosocial.activerecord.backend.suggestion.definitions import (
     ChangePointFallback,
+    PartitionSchemeChangeRequest,
     PartitionSchemeChangeSuggestion,
-    suggestion_property_reports,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
+    change_point_reports,
 )
 
-#: The point fields this answer reads to describe the refused request.
-_REQUESTED = (
-    "table_name",
-    "old_partition_declaration",
-    "new_partition_declaration",
-)
+#: One immutable default: the request is frozen, so sharing it is safe.
+_DEFAULT_PARTITION_SCHEME_CHANGE_REQUEST = PartitionSchemeChangeRequest()
 
 #: The mechanism kind of the route that remains; the wording stays in ``reason``.
 _ALTERNATIVES = (ChangePointFallback.OTHER_CLAUSE,)
@@ -50,22 +50,29 @@ class SnowflakePartitionSchemeChangeSuggestionMixin:
     """Answer the partition-scheme-change decision point as unsupported."""
 
     def suggest_partition_scheme_change(
-        self, point: PartitionSchemeChangeSuggestion
+        self,
+        request: PartitionSchemeChangeRequest = _DEFAULT_PARTITION_SCHEME_CHANGE_REQUEST,
     ) -> PartitionSchemeChangeSuggestion:
-        """Return ``point`` with ``operations=False`` (unaddressable).
-
-        The refusal names the engine-managed reason and the clustering route
-        that remains available, and reports the fields it read.
-        """
-        reports = suggestion_property_reports(
-            _REQUESTED, (), {name: _REASON for name in _REQUESTED}
+        """Refuse a real scheme change; answer an unchanged one as no change."""
+        unchanged = (
+            request.old_partition == request.new_partition
+            and request.old_partition_declaration == request.new_partition_declaration
         )
-        return replace(
-            point,
-            operations=False,
+        if unchanged:
+            return PartitionSchemeChangeSuggestion(
+                SuggestionAnswerStatus.SATISFIED,
+                SuggestionValueState.ABSENT,
+                reason="the partitioning scheme did not change",
+                property_reports=change_point_reports(request.requested, request.requested),
+            )
+        return PartitionSchemeChangeSuggestion(
+            SuggestionAnswerStatus.REFUSED,
+            SuggestionValueState.ABSENT,
             alternatives=_ALTERNATIVES,
             reason=_REASON,
-            property_reports=reports,
+            property_reports=change_point_reports(
+                request.requested, (), {item: _REASON for item in request.requested}
+            ),
         )
 
 

@@ -1,34 +1,32 @@
 # tests/rhosocial/activerecord_snowflake_test/feature/backend/types/test_type_suggestion_verdicts.py
-"""The published/unpublished verdict shared by the type-suggestion triads.
+"""The status/state verdict shared by the type-suggestion triads.
 
-A suggestion table is either published or refused as a whole.  The three
-answers must stay distinguishable when a key is absent: ``unlisted`` is a
-published table that has no entry, while ``unpublished`` says the table itself
-carries no answer and must not be read as a gap in the mapping.
+A suggestion table answers each key with an entry; ``verdict()`` projects that
+entry to the shared ``(status, state)`` pair. A key absent from the table is a
+``satisfied/absent`` answer -- the table simply has no entry -- never a private
+"unpublished" word.
 """
 
 import pytest
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    ColumnTypeEntry,
+    ColumnTypeRequest,
     ColumnTypeSuggestion,
+    DataAdapterEntry,
     DataAdapterSuggestion,
+    DataTypeEntry,
     DataTypeSuggestion,
-    SpecificColumnTypeSuggestion,
-    SpecificDataAdapterSuggestion,
-    SpecificDataTypeSuggestion,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.column_types import (
+    SpecificColumnTypeRequest,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.data_types import (
+    SpecificDataTypeRequest,
 )
 
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
-
-#: Every suggestion value that carries the ``published`` flag.
-CATALOGUES = [
-    (ColumnTypeSuggestion, lambda: {int: object()}),
-    (SpecificColumnTypeSuggestion, lambda: {int: object()}),
-    (DataTypeSuggestion, lambda: {int: object()}),
-    (SpecificDataTypeSuggestion, lambda: {int: object()}),
-    (DataAdapterSuggestion, lambda: {int: (object(), object())}),
-    (SpecificDataAdapterSuggestion, lambda: {int: (object(), object())}),
-]
-IDS = [catalogue.__name__ for catalogue, _ in CATALOGUES]
 
 
 class Unmodelled:
@@ -40,19 +38,50 @@ def dialect():
     return SnowflakeDialect(version=(8, 0, 0))
 
 
-@pytest.mark.parametrize("catalogue,table", CATALOGUES, ids=IDS)
-def test_an_unpublished_catalogue_answers_unpublished(catalogue, table):
-    """No key can be listed when the table itself is not published."""
-    answer = catalogue(table=table(), published=False)
-    assert answer.verdict(int) == "unpublished"
+def test_a_column_table_projects_each_entry_and_an_unlisted_key():
+    answer = ColumnTypeSuggestion.from_table(
+        {int: ColumnTypeEntry.valued(object)}, ColumnTypeRequest()
+    )
+    assert answer.verdict(int) == (
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.VALUED,
+    )
+    assert answer.verdict(Unmodelled) == (
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.ABSENT,
+    )
 
 
-@pytest.mark.parametrize("catalogue,table", CATALOGUES, ids=IDS)
-def test_a_published_catalogue_lists_present_keys_and_omits_absent_ones(catalogue, table):
-    answer = catalogue(table=table())
-    assert answer.published is True
-    assert answer.verdict(int) == "listed"
-    assert answer.verdict(Unmodelled) == "unlisted"
+def test_a_data_type_table_projects_each_entry_and_an_unlisted_key():
+    answer = DataTypeSuggestion(
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.VALUED,
+        {int: DataTypeEntry.valued(object)},
+    )
+    assert answer.verdict(int) == (
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.VALUED,
+    )
+    assert answer.verdict(Unmodelled) == (
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.ABSENT,
+    )
+
+
+def test_an_adapter_table_projects_each_entry_and_an_unlisted_key():
+    answer = DataAdapterSuggestion(
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.VALUED,
+        {int: DataAdapterEntry.valued(object(), str)},
+    )
+    assert answer.verdict(int) == (
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.VALUED,
+    )
+    assert answer.verdict(Unmodelled) == (
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.ABSENT,
+    )
 
 
 @pytest.mark.parametrize(
@@ -62,12 +91,17 @@ def test_a_published_catalogue_lists_present_keys_and_omits_absent_ones(catalogu
         "suggest_data_types",
     ],
 )
-def test_the_backend_publishes_its_type_tables(dialect, method):
-    """The real answers are published and answer both outcomes honestly."""
+def test_the_backend_answers_framework_keys_and_omits_unmodelled_ones(dialect, method):
+    """The real answers list int and answer an unmodelled family as absent."""
     answer = getattr(dialect, method)()
-    assert answer.published is True
-    assert answer.verdict(int) == "listed"
-    assert answer.verdict(Unmodelled) == "unlisted"
+    assert answer.verdict(int) == (
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.VALUED,
+    )
+    assert answer.verdict(Unmodelled) == (
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.ABSENT,
+    )
 
 
 @pytest.mark.parametrize(
@@ -77,8 +111,17 @@ def test_the_backend_publishes_its_type_tables(dialect, method):
         "suggest_specific_data_types",
     ],
 )
-def test_an_empty_specific_table_is_published_but_lists_nothing(dialect, method):
+def test_an_empty_specific_table_lists_nothing(dialect, method):
     answer = getattr(dialect, method)()
-    assert answer.published is True
     assert answer.table == {}
-    assert answer.verdict(int) == "unlisted"
+    assert answer.verdict(int) == (
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.ABSENT,
+    )
+
+
+def test_the_specific_tables_are_reached_through_their_own_requests(dialect):
+    assert (
+        dialect.suggest_specific_column_types(SpecificColumnTypeRequest()).table == {}
+    )
+    assert dialect.suggest_specific_data_types(SpecificDataTypeRequest()).table == {}

@@ -11,9 +11,9 @@ Hybrid tables are a different table kind that this backend does not model.
 Every index probe answers ``False`` (``supports_create_index``,
 ``supports_drop_index``, ``supports_indexes``, ``supports_alter_table_index_actions``,
 ...), the plain index statements and ALTER TABLE index actions refuse by name,
-and no hybrid-table node or formatter exists to reuse. A frozen old -> new
-index declaration therefore has no existing node that can perform it, so the
-explicit ``False`` state is returned.
+and no hybrid-table node or formatter exists to reuse. A changed request is
+therefore refused with the rebuild route named; an unchanged one is a plain
+``satisfied/absent`` answer, not a refusal.
 
 Evidence: https://docs.snowflake.com/en/sql-reference/sql/create-index,
 https://docs.snowflake.com/en/sql-reference/sql/drop-index and
@@ -22,16 +22,19 @@ https://docs.snowflake.com/en/sql-reference/sql/create-hybrid-table
 ``tests/.../feature/backend/ddl/test_snowflake_index_capabilities.py``.
 """
 
-from dataclasses import replace
-
 from rhosocial.activerecord.backend.suggestion.definitions import (
     ChangePointFallback,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+    TableIndexChangeRequest,
     TableIndexChangeSuggestion,
-    suggestion_property_reports,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
+    change_point_reports,
 )
 
-#: The point fields this answer reads to describe the refused request.
-_REQUESTED = ("table_name", "old_index_declarations", "new_index_declarations")
+#: One immutable default: the request is frozen, so sharing it is safe.
+_DEFAULT_TABLE_INDEX_CHANGE_REQUEST = TableIndexChangeRequest()
 
 #: The mechanism kind of the route that remains; the wording stays in ``reason``.
 _ALTERNATIVES = (ChangePointFallback.REBUILD,)
@@ -47,22 +50,31 @@ class SnowflakeTableIndexChangeSuggestionMixin:
     """Answer the table-index-change decision point as unsupported."""
 
     def suggest_table_index_change(
-        self, point: TableIndexChangeSuggestion
+        self,
+        request: TableIndexChangeRequest = _DEFAULT_TABLE_INDEX_CHANGE_REQUEST,
     ) -> TableIndexChangeSuggestion:
-        """Return ``point`` with ``operations=False`` (unaddressable).
-
-        The refusal reports the fields this answer read and the only route the
-        server does offer, instead of silently declining.
-        """
-        reports = suggestion_property_reports(
-            _REQUESTED, (), {name: _REASON for name in _REQUESTED}
+        """Refuse a real index change; answer an empty one as no change."""
+        unchanged = not (
+            request.old_indexes
+            or request.new_indexes
+            or request.old_index_declarations
+            or request.new_index_declarations
         )
-        return replace(
-            point,
-            operations=False,
+        if unchanged:
+            return TableIndexChangeSuggestion(
+                SuggestionAnswerStatus.SATISFIED,
+                SuggestionValueState.ABSENT,
+                reason="the table's indexes did not change",
+                property_reports=change_point_reports(request.requested, request.requested),
+            )
+        return TableIndexChangeSuggestion(
+            SuggestionAnswerStatus.REFUSED,
+            SuggestionValueState.ABSENT,
             alternatives=_ALTERNATIVES,
             reason=_REASON,
-            property_reports=reports,
+            property_reports=change_point_reports(
+                request.requested, (), {item: _REASON for item in request.requested}
+            ),
         )
 
 

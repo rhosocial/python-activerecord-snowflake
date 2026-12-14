@@ -32,7 +32,7 @@ class _NamedSequenceDialect(SnowflakeDialect):
     """A Snowflake variant whose generated key names its sequence object."""
 
     def suggest_generated_key(self, request) -> GeneratedKeySuggestion:
-        return GeneratedKeySuggestion(
+        return GeneratedKeySuggestion.valued(
             mechanism=GeneratedMechanism.SEQUENCE,
             origin=GeneratedKeyOrigin.NATIVE,
             action=GeneratedKeyAction.NO_ACTION,

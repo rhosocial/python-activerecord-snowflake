@@ -104,7 +104,6 @@ from rhosocial.activerecord.backend.dialect.protocols import (
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.suggestion.protocols import (
     ColumnTypeSuggestionSupport,
-    FunctionSuggestionSupport,
 )
 
 
@@ -175,9 +174,9 @@ SNOWFLAKE_PROTOCOLS = [
     # Column classes: which operations a value carries, where DataTypeSupport
     # answers how it is stored. SnowflakeColumnTypeMixin supplies the table.
     ColumnTypeSuggestionSupport,
-    # The function catalogue is a suggestion (a value), not a support switch;
-    # Snowflake answers with an empty mapping so gated tests skip.
-    FunctionSuggestionSupport,
+    # The function catalogue is a suggestion (a value), not a support switch.
+    # This backend publishes no catalogue, so the decision point is a
+    # structural skip rather than an empty supported set.
     CommentSupport,
     DataTypeSupport,
     ExplainSupport,

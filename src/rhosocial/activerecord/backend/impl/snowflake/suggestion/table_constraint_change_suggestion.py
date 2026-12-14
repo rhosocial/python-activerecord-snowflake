@@ -64,7 +64,6 @@ https://docs.snowflake.com/en/sql-reference/sql/create-table-constraint
 :mod:`..constraint`, and the IF EXISTS / IF NOT EXISTS answers in :mod:`..ddl`.
 """
 
-from dataclasses import replace
 from enum import Enum
 from typing import Any, Tuple
 
@@ -84,16 +83,17 @@ from rhosocial.activerecord.backend.expression.statements import (
 )
 from rhosocial.activerecord.backend.suggestion.definitions import (
     ChangePointFallback,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+    TableConstraintChangeRequest,
     TableConstraintChangeSuggestion,
-    suggestion_property_reports,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
+    change_point_reports,
 )
 
-#: The point fields this answer reads when it refuses a transition.
-_REQUESTED = (
-    "table_name",
-    "old_constraint_declarations",
-    "new_constraint_declarations",
-)
+#: One immutable default: the request is frozen, so sharing it is safe.
+_DEFAULT_TABLE_CONSTRAINT_CHANGE_REQUEST = TableConstraintChangeRequest()
 
 #: The branches whose drop Snowflake can spell by kind plus column list.
 _KEY_BRANCHES = (
@@ -103,23 +103,38 @@ _KEY_BRANCHES = (
 )
 
 
+def _reports(request: TableConstraintChangeRequest, honoured=(), reason: str = ""):
+    """One report per requested property; unhonoured ones carry the reason."""
+    reasons = {item: reason for item in request.requested} if reason else None
+    return change_point_reports(request.requested, honoured, reasons)
+
+
+def _absent(request: TableConstraintChangeRequest, reason: str) -> TableConstraintChangeSuggestion:
+    """A satisfied answer with nothing to append."""
+    return TableConstraintChangeSuggestion(
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.ABSENT,
+        reason=reason,
+        property_reports=_reports(request, request.requested),
+    )
+
+
 def _refusal(
-    point: TableConstraintChangeSuggestion,
+    request: TableConstraintChangeRequest,
     reason: str,
     alternatives: Tuple[ChangePointFallback, ...],
 ) -> TableConstraintChangeSuggestion:
-    """Return ``point`` refused, with the route the caller can take instead.
+    """A refusal that names the mechanism kind of each remaining route.
 
-    ``alternatives`` names the mechanism kind of each route from core's closed
-    vocabulary; the words describing the route stay in ``reason``.
+    ``alternatives`` comes from core's closed vocabulary; the words describing
+    the route stay in ``reason``.
     """
-    reports = suggestion_property_reports(_REQUESTED, (), {name: reason for name in _REQUESTED})
-    return replace(
-        point,
-        operations=False,
+    return TableConstraintChangeSuggestion(
+        SuggestionAnswerStatus.REFUSED,
+        SuggestionValueState.ABSENT,
         alternatives=alternatives,
         reason=reason,
-        property_reports=reports,
+        property_reports=_reports(request, (), reason),
     )
 
 
@@ -196,36 +211,35 @@ class SnowflakeTableConstraintChangeSuggestionMixin:
     """Answer the table-constraint-change decision point with a real chain."""
 
     def suggest_table_constraint_change(
-        self, point: TableConstraintChangeSuggestion
+        self,
+        request: TableConstraintChangeRequest = _DEFAULT_TABLE_CONSTRAINT_CHANGE_REQUEST,
     ) -> TableConstraintChangeSuggestion:
-        """Return ``point`` with the ADD / DROP chain, or explicit ``False``.
+        """Answer with the ADD / DROP chain, a no-change answer, or a refusal.
 
-        The chain is built only from the live declarations the point carries.
-        Drops precede adds; a same-name redefinition is both.  A transition
-        whose every step is not expressible is answered ``False`` as a whole,
-        never as a partial chain.
+        The chain is built only from the live declarations the request carries.
+        Drops precede adds; a same-name redefinition is both. A transition whose
+        every step is not expressible is refused as a whole, never as a partial
+        chain.
         """
-        old = tuple(point.old_constraint_declarations)
-        new = tuple(point.new_constraint_declarations)
+        old = tuple(request.old_constraint_declarations)
+        new = tuple(request.new_constraint_declarations)
 
         if any(not isinstance(declaration, TableConstraint) for declaration in old + new):
             return _refusal(
-                point,
+                request,
                 "the old/new constraint entries are not live TableConstraint declarations; "
                 "supply TableConstraint declarations",
                 (ChangePointFallback.SUPPLY_DECLARATION,),
             )
 
         if not old and not new:
-            # No declarations means there is nothing to rebuild.  When the
-            # frozen projections claim a change anyway, the point is missing
-            # the context this answer needs, which is unaddressable rather than
-            # "nothing to do".
-            no_action = not (point.old_constraints or point.new_constraints)
-            if no_action:
-                return replace(point, operations=None)
+            # No declarations means there is nothing to rebuild. When the
+            # frozen projections claim a change anyway, the request is missing
+            # the context this answer needs.
+            if not (request.old_constraints or request.new_constraints):
+                return _absent(request, "the old and new constraint sets are both empty")
             return _refusal(
-                point,
+                request,
                 "the frozen projections cannot rebuild ADD/DROP actions "
                 "without the live declarations; supply "
                 "old_constraint_declarations and new_constraint_declarations",
@@ -248,7 +262,7 @@ class SnowflakeTableConstraintChangeSuggestionMixin:
                 continue
             if not self._can_drop_constraint(old_declaration):
                 return _refusal(
-                    point,
+                    request,
                     "this old constraint has no form Snowflake's DROP grammar can "
                     "address; rebuild the table, or drop the constraint by name "
                     "after naming it",
@@ -260,7 +274,7 @@ class SnowflakeTableConstraintChangeSuggestionMixin:
             drops.append(
                 AlterTableStatement(
                     self,
-                    Table(self, point.table_name),
+                    Table(self, request.table_name),
                     self._drop_constraint_action(old_declaration),
                 )
             )
@@ -271,7 +285,7 @@ class SnowflakeTableConstraintChangeSuggestionMixin:
                 continue
             if not self._can_add_constraint(new_declaration):
                 return _refusal(
-                    point,
+                    request,
                     "this new constraint cannot be added by Snowflake's ALTER "
                     "TABLE as declared; rebuild the table",
                     (ChangePointFallback.REBUILD,),
@@ -279,15 +293,23 @@ class SnowflakeTableConstraintChangeSuggestionMixin:
             adds.append(
                 AlterTableStatement(
                     self,
-                    Table(self, point.table_name),
+                    Table(self, request.table_name),
                     AddTableConstraintAction(self, new_declaration),
                 )
             )
 
         chain = tuple(drops + adds)
         if not chain:
-            return replace(point, operations=None)
-        return replace(point, operations=chain)
+            return _absent(
+                request,
+                "the old and new constraint declarations are equivalent",
+            )
+        return TableConstraintChangeSuggestion(
+            SuggestionAnswerStatus.SATISFIED,
+            SuggestionValueState.VALUED,
+            operations=chain,
+            property_reports=_reports(request, request.requested),
+        )
 
     def _can_drop_constraint(self, declaration: TableConstraint) -> bool:
         """Whether this old declaration has an address Snowflake can spell."""

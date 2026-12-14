@@ -5,8 +5,6 @@ from typing import Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
-from ..suggestion.function_suggestion import SnowflakeFunctionSuggestionMixin
-
 if TYPE_CHECKING:
     from ..expression.statements.ddl.routine import (
         SnowflakeCreateFunctionStatement,
@@ -15,11 +13,13 @@ if TYPE_CHECKING:
     )
 
 
-class SnowflakeRoutineMixin(SnowflakeFunctionSuggestionMixin):
+class SnowflakeRoutineMixin:
     """Mixin for Snowflake stored procedure / UDF support.
 
-    The function-catalogue answer is inherited from the suggestion package;
-    what stays here is the capability gate and the three routine formatters.
+    This backend publishes no SQL-function catalogue, so the mixin answers no
+    function suggestion at all -- the resolution layer reports that structural
+    skip. What lives here is the capability gate and the three routine
+    formatters.
     """
     __capability_group__ = "routines"
     __capability_gate__ = True

@@ -10,12 +10,11 @@ Snowflake's ``ALTER TABLE`` grammar has no column-position clause:
   keyword.
 
 Reordering columns therefore requires rebuilding the table and copying its
-rows. The frozen decision point cannot describe that chain: it carries column
-*names* (``old_order`` / ``new_order`` / ``reordered_columns``) but no column
-types, so even a ``CREATE TABLE`` node cannot be built from it. Core has no
-reorder expression node to put in an action chain, and inventing one would be
-inventing SQL. The explicit ``False`` state is returned instead of ``None`` so
-a caller can report the gap as "unsupported" rather than "nothing to do".
+rows. The request carries column names (``old_order`` / ``new_order`` /
+``reordered_columns``) and the live declarations, but core has no reorder
+expression node to put in an action chain, and inventing one would be inventing
+SQL. A changed request is therefore refused with the rebuild route named; an
+unchanged one is a plain ``satisfied/absent`` answer, not a refusal.
 
 Evidence: the ``tableColumnAction`` production of ``ALTER TABLE``,
 https://docs.snowflake.com/en/sql-reference/sql/alter-table (read 2026-11-25).
@@ -24,16 +23,19 @@ action among them; the formatter emits one action per statement for every
 dialect, so a reorder cannot ride along with other changes.
 """
 
-from dataclasses import replace
-
 from rhosocial.activerecord.backend.suggestion.definitions import (
     ChangePointFallback,
+    ColumnReorderRequest,
     ColumnReorderSuggestion,
-    suggestion_property_reports,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
+    change_point_reports,
 )
 
-#: The point fields this answer reads to describe the refused request.
-_REQUESTED = ("table_name", "old_fields", "new_fields")
+#: One immutable default: the request is frozen, so sharing it is safe.
+_DEFAULT_COLUMN_REORDER_REQUEST = ColumnReorderRequest()
 
 #: The mechanism kind of the route that remains; the wording stays in ``reason``.
 _ALTERNATIVES = (ChangePointFallback.REBUILD,)
@@ -45,31 +47,34 @@ _REASON = (
 )
 
 
-def _refusal(point: ColumnReorderSuggestion, reason: str) -> ColumnReorderSuggestion:
-    """Return ``point`` refused, explaining why and what remains possible."""
-    reports = suggestion_property_reports(_REQUESTED, (), {name: reason for name in _REQUESTED})
-    return replace(
-        point,
-        operations=False,
-        alternatives=_ALTERNATIVES,
-        reason=reason,
-        property_reports=reports,
-    )
-
-
 class SnowflakeColumnReorderSuggestionMixin:
     """Answer the column-reorder decision point as explicitly unsupported."""
 
-    def suggest_column_reorder(self, point: ColumnReorderSuggestion) -> ColumnReorderSuggestion:
-        """Return ``point`` with ``operations=False`` (unaddressable).
-
-        ``dataclasses.replace`` keeps the table name and the two column orders
-        on the answer, so the caller sees exactly which request was refused.
-        The refusal names the alternative route and reports every point field
-        this answer read. No expression instances are constructed and no SQL
-        is rendered.
-        """
-        return _refusal(point, _REASON)
+    def suggest_column_reorder(
+        self, request: ColumnReorderRequest = _DEFAULT_COLUMN_REORDER_REQUEST
+    ) -> ColumnReorderSuggestion:
+        """Refuse a real reorder; answer an empty one as no change."""
+        unchanged = (
+            request.old_order == request.new_order
+            and not request.reordered_columns
+            and request.old_fields == request.new_fields
+        )
+        if unchanged:
+            return ColumnReorderSuggestion(
+                SuggestionAnswerStatus.SATISFIED,
+                SuggestionValueState.ABSENT,
+                reason="the column order did not change",
+                property_reports=change_point_reports(request.requested, request.requested),
+            )
+        return ColumnReorderSuggestion(
+            SuggestionAnswerStatus.REFUSED,
+            SuggestionValueState.ABSENT,
+            alternatives=_ALTERNATIVES,
+            reason=_REASON,
+            property_reports=change_point_reports(
+                request.requested, (), {item: _REASON for item in request.requested}
+            ),
+        )
 
 
 __all__ = ["SnowflakeColumnReorderSuggestionMixin"]

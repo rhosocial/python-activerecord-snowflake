@@ -26,7 +26,6 @@ from .data_adapter_suggestion import SnowflakeDataAdapterSuggestionMixin
 from .data_type_suggestion import SnowflakeDataTypeSuggestionMixin
 from .dml_returning_suggestion import SnowflakeDMLReturningSuggestionMixin
 from .drop_table_suggestion import SnowflakeDropTableSuggestionMixin
-from .function_suggestion import SnowflakeFunctionSuggestionMixin
 from .generated_key_suggestion import SnowflakeGeneratedKeySuggestionMixin
 from .partition_add_suggestion import SnowflakePartitionAddSuggestionMixin
 from .partition_build_suggestion import SnowflakePartitionBuildSuggestionMixin
@@ -60,7 +59,6 @@ __all__ = [
     "SnowflakeDataAdapterSuggestionMixin",
     "SnowflakeDataTypeSuggestionMixin",
     "SnowflakeDMLReturningSuggestionMixin",
-    "SnowflakeFunctionSuggestionMixin",
     "SnowflakeGeneratedKeySuggestionMixin",
     "SnowflakePartitionAddSuggestionMixin",
     "SnowflakePartitionBuildSuggestionMixin",

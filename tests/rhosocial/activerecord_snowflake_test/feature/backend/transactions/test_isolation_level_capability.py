@@ -115,7 +115,7 @@ class TestManagerAppliesTheVerdict:
             manager.isolation_level = IsolationLevel.SNAPSHOT
 
         assert info.value.isolation_level == "SNAPSHOT"
-        assert info.value.backend == "Snowflake"
+        assert info.value.backend == SnowflakeDialect.__name__
         assert manager.isolation_level is IsolationLevel.READ_COMMITTED
 
     @pytest.mark.parametrize("level", UNSUPPORTED_LEVELS, ids=lambda level: level.name)

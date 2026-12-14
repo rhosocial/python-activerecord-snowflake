@@ -39,19 +39,9 @@ def registry() -> object:
     return module.SNOWFLAKE_EXPRESSION_REGISTRY
 
 
-SUGGESTION_BASELINE = {
-    "SUG-01": frozenset(
-        {
-            "create_table_layout_suggestion.py::state=actions",
-            "function_suggestion.py::state=no-protocol",
-        }
-    ),
-    "SUG-02": frozenset(
-        {
-            "suggestion/function_suggestion.py::no-protocol",
-        }
-    ),
-}
+#: Every pinned violation has been fixed: the suggestion tree now reports only
+#: the canonical value states, and no structural skip is spelled inside a value.
+SUGGESTION_BASELINE = {}
 
 
 @pytest.fixture

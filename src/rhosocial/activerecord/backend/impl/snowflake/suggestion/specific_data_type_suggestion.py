@@ -10,16 +10,24 @@ The empty table is a decision, not an omission.
 from __future__ import annotations
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    SpecificDataTypeRequest,
     SpecificDataTypeSuggestion,
+    data_type_answer,
 )
+
+#: One immutable default: the request is frozen, so sharing it is safe.
+_DEFAULT_SPECIFIC_DATA_TYPE_REQUEST = SpecificDataTypeRequest()
 
 
 class SnowflakeSpecificDataTypeSuggestionMixin:
     """Answer the extra (backend-owned) data-type table."""
 
-    def suggest_specific_data_types(self) -> SpecificDataTypeSuggestion:
+    def suggest_specific_data_types(
+        self,
+        request: SpecificDataTypeRequest = _DEFAULT_SPECIFIC_DATA_TYPE_REQUEST,
+    ) -> SpecificDataTypeSuggestion:
         """No backend-owned specific data types."""
-        return SpecificDataTypeSuggestion(table={})
+        return data_type_answer({}, request, SpecificDataTypeSuggestion)
 
 
 __all__ = ["SnowflakeSpecificDataTypeSuggestionMixin"]

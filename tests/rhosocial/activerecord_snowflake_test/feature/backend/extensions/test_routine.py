@@ -34,19 +34,21 @@ class TestSnowflakeRoutineProtocol:
     def test_supports_routines(self, dialect):
         assert dialect.supports_routines() is True
 
-    def test_suggest_functions_keeps_the_catalogue_empty(self, dialect):
-        """The function catalogue is a value read through ``.functions``.
+    def test_the_function_catalogue_is_a_structural_skip(self, dialect):
+        """No catalogue is published, so the resolution says so.
 
-        Snowflake ships a large built-in function library, so the catalogue is
-        deliberately empty: gated tests skip rather than assume availability.
+        Snowflake ships a large built-in function library, but this backend
+        declares none of it: an empty catalogue would read as "renders no
+        functions", so the decision point is a structural skip instead.
         """
-        from rhosocial.activerecord.backend.suggestion.definitions import (
-            FunctionSuggestion,
+        from rhosocial.activerecord.backend.suggestion import (
+            FunctionRequest,
+            resolve_functions,
         )
 
-        suggestion = dialect.suggest_functions()
-        assert isinstance(suggestion, FunctionSuggestion)
-        assert suggestion.functions == frozenset()
+        resolution = resolve_functions(dialect, FunctionRequest())
+        assert resolution.implemented is False
+        assert resolution.answer is None
 
 
 class TestSnowflakeCreateProcedure:

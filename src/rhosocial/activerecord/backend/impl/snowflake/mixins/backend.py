@@ -457,7 +457,9 @@ class SnowflakeBackendMixin(
         """
         adapters = list(self.adapter_registry.get_all_adapters().values())
         adapters.extend(
-            suggestion[0] for suggestion in self.suggest_data_adapters().table.values()
+            entry.value[0]
+            for entry in self.suggest_data_adapters().table.values()
+            if entry.value is not None
         )
         unique: Dict[Tuple[str, str], SQLTypeAdapter] = {}
         for adapter in adapters:

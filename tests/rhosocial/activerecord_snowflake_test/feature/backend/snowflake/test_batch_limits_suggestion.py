@@ -14,7 +14,13 @@ be exercised.
 
 import pytest
 
-from rhosocial.activerecord.backend.suggestion import BatchLimitsSuggestion
+from rhosocial.activerecord.backend.suggestion import (
+    BatchLimitStrategy,
+    BatchLimitsRequest,
+    BatchLimitsSuggestion,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
+)
 from rhosocial.activerecord.backend.suggestion.protocols import (
     BatchLimitsSuggestionSupport,
 )
@@ -83,3 +89,26 @@ def test_the_callers_default_batch_size_stands(dialect):
 
 def test_the_answer_is_deterministic(dialect):
     assert dialect.suggest_batch_limits() == dialect.suggest_batch_limits()
+
+
+def test_an_oversized_statement_is_refused_with_a_smaller_batch(dialect):
+    """The documented length is a recommendation, but a caller over it is told."""
+    answer = dialect.suggest_batch_limits(
+        BatchLimitsRequest(sql_length=1_000_001)
+    )
+    assert answer.status is SuggestionAnswerStatus.REFUSED
+    assert answer.state is SuggestionValueState.ABSENT
+    assert answer.alternatives == (BatchLimitStrategy.SMALLER_BATCH,)
+    assert answer.reason
+    assert answer.max_sql_length is None
+    assert answer.rows_per_statement is None
+
+
+def test_a_planned_row_count_is_reported_as_the_statement_size(dialect):
+    """No count dimension exists, so the caller's row count stands unchanged."""
+    answer = dialect.suggest_batch_limits(
+        BatchLimitsRequest(parameters_per_row=3, row_count=4)
+    )
+    assert answer.status is SuggestionAnswerStatus.SATISFIED
+    assert answer.rows_per_statement == 4
+    assert answer.rows_per_batch(3) is None
