@@ -17,6 +17,7 @@ from ....expression.objects import Sequence, Table
 from ....expression.statements import DropSequenceStatement, DropTableStatement
 from ....suggestion import (
     ChangePointFallback,
+    DropTableRequest,
     DropTableSuggestion,
     PartitionProperty,
     SuggestionAnswerStatus,
@@ -24,15 +25,14 @@ from ....suggestion import (
     TableStepRole,
     chain_advisories,
     dependent_constraint_statements,
-    drop_table_steps,
     dialect_transactional_ddl,
+    drop_table_steps,
     failure_policy,
     has_plan_facts,
     partition_property_reports,
     sequence_dispositions,
     supplied_properties,
 )
-from ....suggestion.definitions import DropTableRequest
 
 __all__ = ["SnowflakeDropTableSuggestionMixin"]
 
@@ -40,7 +40,7 @@ __all__ = ["SnowflakeDropTableSuggestionMixin"]
 class SnowflakeDropTableSuggestionMixin:
     """Render the supplied table reference as a DROP TABLE plan."""
 
-    def suggest_drop_table(self, request) -> DropTableSuggestion:
+    def suggest_drop_table(self, request: DropTableRequest) -> DropTableSuggestion:
         # The partition table-drop adapter reuses this method with a
         # PartitionTableDropRequest, so the DROP TABLE options are read off the
         # request type that declares them.
