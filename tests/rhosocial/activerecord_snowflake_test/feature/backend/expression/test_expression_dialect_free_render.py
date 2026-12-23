@@ -10,14 +10,14 @@ so a probe or a refusal the formatter performs cannot govern it.
 The statements, clauses and DDL nodes in ``impl.snowflake.expression`` used to
 render themselves. This file pins the shape they were converted to: a
 declaration on the class, and a node built without a dialect -- which is what a
-declaration-time tree is -- rendering through ``to_sql(dialect)``.
+declaration-time tree is -- rendering under a render-time dialect binding.
 """
 
 import importlib
 import inspect
 import pkgutil
 
-from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression, RenderDialect
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
 from rhosocial.activerecord.backend.impl.snowflake.expression.introspection.show import (
     SnowflakeShowObjectType,
@@ -77,19 +77,21 @@ EXPECTED_SHOW = "SHOW TABLES LIKE 'raw%' IN SCHEMA \"PUBLIC\" LIMIT 5"
 
 
 def test_a_dialect_free_show_statement_renders_through_to_sql():
-    """A node built without a backend renders when ``to_sql`` supplies one."""
+    """A node built without a backend renders under a render-time dialect."""
     statement = SnowflakeShowStatement(None, **_show())
 
-    assert statement.to_sql(SnowflakeDialect()) == (EXPECTED_SHOW, ())
+    with RenderDialect(SnowflakeDialect()):
+        assert statement.to_sql() == (EXPECTED_SHOW, ())
 
 
 def test_the_supplied_dialect_and_a_construction_time_binding_agree():
-    """``to_sql(dialect)`` does not change what a bound node renders."""
+    """A render-time dialect does not change what a bound node renders."""
     dialect = SnowflakeDialect()
     unbound = SnowflakeShowStatement(None, **_show())
     bound = SnowflakeShowStatement(dialect, **_show())
 
-    assert unbound.to_sql(dialect) == bound.to_sql()
+    with RenderDialect(dialect):
+        assert unbound.to_sql() == bound.to_sql()
 
 
 def test_the_show_statement_declares_a_formatter_and_owns_no_to_sql():
