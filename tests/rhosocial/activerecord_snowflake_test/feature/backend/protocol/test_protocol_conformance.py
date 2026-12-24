@@ -375,6 +375,9 @@ class TestSnowflakeDialectProtocolConformance:
 # ever satisfies one by accident, the negative test fails and forces a conscious
 # decision (move to SNOWFLAKE_PROTOCOLS or revert).
 SNOWFLAKE_NOT_IMPLEMENTED = [
+    # Snowflake has no INSERT OR IGNORE/REPLACE spelling; the core node
+    # refuses the modifier instead of rendering a plain INSERT.
+    dialect_protocols.InsertOrClauseSupport,
     # UUID value expressions (generation / nil-max constants / cast) are not
     # implemented yet on this dialect. Listed here so the omission is a
     # recorded decision rather than a gap; move it to the implemented list
