@@ -2,11 +2,11 @@
 """Snowflake rendering of the dialect-free column-attribute channel."""
 
 from rhosocial.activerecord.backend.expression.statements import (
+    CollationClause,
     ColumnDefinition,
     IdentityClause,
 )
 from rhosocial.activerecord.backend.expression.types import IntegerType
-from rhosocial.activerecord.base import CollationAttribute
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
 
 
@@ -40,5 +40,5 @@ def test_identity_defaults_to_start_step_one():
 
 def test_collation_is_quoted():
     dialect = SnowflakeDialect((8, 0, 0))
-    col = _column(dialect, [CollationAttribute(name="en-ci")])
+    col = _column(dialect, [CollationClause(dialect, "en-ci")])
     assert col.to_sql()[0] == '"id" INTEGER COLLATE \'en-ci\''

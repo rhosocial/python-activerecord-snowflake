@@ -6,6 +6,7 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.functions import CollateFunction
+    from rhosocial.activerecord.backend.expression.statements import CollationClause
 
 
 class SnowflakeCollationMixin:
@@ -36,15 +37,17 @@ class SnowflakeCollationMixin:
         spec = validate_snowflake_collation_name(expr.collation_name, self.version_or_none)
         return f"'{self.escape_sql_string(spec)}'"
 
-    def format_column_attribute(self, expr) -> Tuple[str, tuple]:
-        """Snowflake requires a quoted collation specification on a column."""
-        from rhosocial.activerecord.base import CollationAttribute
+    def format_collation_clause(self, expr: "CollationClause") -> Tuple[str, tuple]:
+        """Snowflake requires a quoted collation specification on a column.
+
+        The deriver hands over an expression-layer ``CollationClause``; the
+        spec is validated against this dialect's catalogue and spelled as a
+        quoted string literal, the only form Snowflake accepts.
+        """
         from ..collation import validate_snowflake_collation_name
 
-        if isinstance(expr, CollationAttribute):
-            spec = validate_snowflake_collation_name(expr.name, self.version_or_none)
-            return f" COLLATE '{self.escape_sql_string(spec)}'", ()
-        return super().format_column_attribute(expr)
+        spec = validate_snowflake_collation_name(expr.name, self.version_or_none)
+        return f" COLLATE '{self.escape_sql_string(spec)}'", ()
 
 
 __all__ = ['SnowflakeCollationMixin']
