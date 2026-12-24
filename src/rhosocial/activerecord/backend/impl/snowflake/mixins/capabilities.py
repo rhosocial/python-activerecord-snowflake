@@ -62,11 +62,23 @@ class SnowflakeCapabilityMixin:
         return True
 
     # Snowflake's grammar is ``EXPLAIN [ USING { TABULAR | JSON | TEXT } ]
-    # <statement>``. The shared formatter spells formats the PostgreSQL way
-    # (``FORMAT <NAME>``) and appends tails Snowflake does not accept, so this
-    # dialect supplies its own ``format_explain_statement`` below. The option
-    # switches answer False; the format switches answer for the ``USING``
-    # spellings that exist.
+    # <statement>``. **TABULAR is the default**: a bare ``EXPLAIN`` returns the
+    # structured plan -- columns ``step, id, parentOperators, operation,
+    # objects, alias, expressions, partitionsTotal, partitionsAssigned,
+    # bytesAssigned`` -- and neither TEXT nor JSON is what the server does when
+    # asked for nothing. ``USING TEXT`` and ``USING JSON`` each return a single
+    # ``content`` column instead; ``USING TABULAR`` asks for the default shape
+    # explicitly, which is why a bare ``EXPLAIN`` and ``USING TABULAR`` are
+    # interchangeable.
+    #
+    # The shared formatter spells formats the PostgreSQL way (``FORMAT <NAME>``)
+    # and appends tails Snowflake does not accept, so this dialect supplies its
+    # own ``format_explain_statement`` below. There is no ``supports_*`` probe
+    # for the default shape: core's ``ExplainFormat`` vocabulary has no member
+    # for it (a caller asking for nothing gets it), so only TEXT and JSON have
+    # format switches, and both must be rendered with their ``USING`` clause --
+    # TEXT is not the spelling of the default. The option switches answer False;
+    # the format switches answer for the ``USING`` spellings that exist.
     #
     # https://docs.snowflake.com/en/sql-reference/sql/explain
     def supports_explain_analyze(self) -> bool:
@@ -98,11 +110,16 @@ class SnowflakeCapabilityMixin:
         return False
 
     def supports_explain_format_text(self) -> bool:
-        """Snowflake writes ``USING TEXT``; text is also the default."""
+        """Snowflake writes ``EXPLAIN USING TEXT``.
+
+        The switch answers whether the *spelling exists*, not whether it is what
+        a bare ``EXPLAIN`` does. Snowflake's default is TABULAR, so a TEXT
+        request must carry its ``USING`` clause; the formatter below renders it.
+        """
         return True
 
     def supports_explain_format_json(self) -> bool:
-        """Snowflake writes ``USING JSON``."""
+        """Snowflake writes ``EXPLAIN USING JSON``."""
         return True
 
     def supports_explain_format_xml(self) -> bool:
@@ -124,8 +141,12 @@ class SnowflakeCapabilityMixin:
     def format_explain_statement(self, expr) -> tuple:
         """Render ``EXPLAIN [USING TEXT|JSON] <statement>`` for Snowflake.
 
-        Text is the default and carries no ``USING`` clause. Every option
-        Snowflake's grammar lacks is refused by name rather than dropped.
+        A bare ``EXPLAIN`` is the default shape -- TABULAR -- and the one the
+        result type reads as ``SnowflakeExplainFormat.TABULAR``. ``TEXT`` and
+        ``JSON`` are *not* the default and each needs its own ``USING`` clause:
+        rendering either one bare would return the tabular plan under a name
+        that says otherwise. Every option Snowflake's grammar lacks is refused
+        by name rather than dropped.
         """
         from rhosocial.activerecord.backend.dialect.exceptions import (
             UnsupportedFeatureError,
@@ -158,7 +179,9 @@ class SnowflakeCapabilityMixin:
         fmt = options.format
         if fmt is ExplainFormat.JSON:
             return f"EXPLAIN USING JSON {statement_sql}", statement_params
-        if fmt is not None and fmt is not ExplainFormat.TEXT:
+        if fmt is ExplainFormat.TEXT:
+            return f"EXPLAIN USING TEXT {statement_sql}", statement_params
+        if fmt is not None:
             raise UnsupportedFeatureError(
                 self.name, f"EXPLAIN FORMAT {fmt.value}"
             )

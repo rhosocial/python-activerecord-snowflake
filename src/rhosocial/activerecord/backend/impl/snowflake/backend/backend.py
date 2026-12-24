@@ -17,6 +17,7 @@ from rhosocial.activerecord.backend.errors import (
 from rhosocial.activerecord.backend.introspection.backend_mixin import IntrospectorBackendMixin
 from ..config import SnowflakeConnectionConfig
 from ..dialect import SnowflakeDialect
+from ..explain import SnowflakeExplainBackendMixin
 from ..mixins import SnowflakeBackendMixin, SnowflakeConcurrencyMixin
 from ..transaction import SnowflakeTransactionManager
 
@@ -27,6 +28,7 @@ _SERVER_VERSION_SQL = "SELECT CURRENT_VERSION()"
 
 
 class SnowflakeBackend(
+    SnowflakeExplainBackendMixin,
     IntrospectorBackendMixin,
     SnowflakeBackendMixin,
     SnowflakeConcurrencyMixin,
@@ -35,6 +37,14 @@ class SnowflakeBackend(
     """Snowflake-specific backend implementation (synchronous).
 
     Uses snowflake-connector-python for database connectivity.
+
+    EXPLAIN:
+        ``explain()`` comes from :class:`SnowflakeExplainBackendMixin` and
+        returns a :class:`SnowflakeExplainResult`. Snowflake's bare ``EXPLAIN``
+        returns the TABULAR plan (the default); ``USING TEXT`` / ``USING JSON``
+        return one ``content`` cell. The result implements no
+        ``analyze_index_usage``: the engine has no secondary indexes to report
+        on. See the result type for what the pruning fields do say.
 
     Execution notes:
         ``execute``/``execute_many`` come from the core execution pipeline and

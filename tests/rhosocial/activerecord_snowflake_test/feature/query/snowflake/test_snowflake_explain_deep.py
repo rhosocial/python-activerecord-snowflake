@@ -151,12 +151,12 @@ class TestSnowflakeExplainRendering:
         with pytest.raises(UnsupportedFeatureError):
             ExplainStatement(dialect, _select(dialect), ExplainOptions(analyze=True)).to_sql()
 
-    def test_text_format_renders_the_default_plan(self, dialect):
-        """``TEXT`` names the default output and adds no clause."""
+    def test_text_format_uses_the_using_clause(self, dialect):
+        """``TEXT`` is not the default; it needs its ``USING TEXT`` spelling."""
         sql, _ = ExplainStatement(
             dialect, _select(dialect), ExplainOptions(format=ExplainFormat.TEXT)
         ).to_sql()
-        assert sql == 'EXPLAIN SELECT "id" FROM "users"'
+        assert sql == 'EXPLAIN USING TEXT SELECT "id" FROM "users"'
 
     def test_json_format_uses_the_using_clause(self, dialect):
         """JSON is Snowflake's ``EXPLAIN USING JSON``."""

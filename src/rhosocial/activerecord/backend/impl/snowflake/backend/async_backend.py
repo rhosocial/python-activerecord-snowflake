@@ -41,11 +41,13 @@ from rhosocial.activerecord.backend.errors import (
 from rhosocial.activerecord.backend.introspection.backend_mixin import IntrospectorBackendMixin
 from ..config import SnowflakeConnectionConfig
 from ..dialect import SnowflakeDialect
+from ..explain import AsyncSnowflakeExplainBackendMixin
 from ..mixins import SnowflakeBackendMixin, AsyncSnowflakeConcurrencyMixin
 from ..async_transaction import AsyncSnowflakeTransactionManager
 
 
 class AsyncSnowflakeBackend(
+    AsyncSnowflakeExplainBackendMixin,
     IntrospectorBackendMixin,
     SnowflakeBackendMixin,
     AsyncSnowflakeConcurrencyMixin,
@@ -56,6 +58,13 @@ class AsyncSnowflakeBackend(
     Uses asyncio thread pool to wrap the synchronous snowflake-connector-python
     driver for async compatibility. This follows the project's sync/async parity
     principle, providing the same API surface with async/await syntax.
+
+    EXPLAIN:
+        ``explain()`` comes from :class:`AsyncSnowflakeExplainBackendMixin` --
+        the correlating asynchronous class, which awaits this backend's own
+        ``fetch_all()`` rather than delegating to the synchronous backend. It
+        returns the same :class:`SnowflakeExplainResult` the synchronous track
+        returns.
 
     Execution notes:
         ``execute``/``execute_many`` come from the core execution pipeline and

@@ -158,7 +158,11 @@ def pytest_collection_modifyitems(config, items):
             is_real_integration = "integration" in path and "query_integration" not in path
             if is_real_integration:
                 item.add_marker(skip_integration)
-            if "_async" in item.nodeid:
+            if "_async" in item.nodeid and "test_explain_protocol_conformance.py" not in path:
+                # That one module drives the async backend with an instance-level
+                # ``fetch_all`` replacement: no cursor is touched and no account is
+                # needed, so the emulator's synchronous cursor is not a reason to
+                # skip it.
                 item.add_marker(skip_emulator_async)
             if any(name in item.nodeid for name in composite_returning_tests):
                 item.add_marker(skip_emulator_composite_returning)
