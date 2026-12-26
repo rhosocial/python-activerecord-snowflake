@@ -17,7 +17,7 @@ Official Documentation:
 - ALTER TABLE ... ALTER COLUMN: https://docs.snowflake.com/en/sql-reference/sql/alter-table-column
 """
 
-from typing import TYPE_CHECKING, Mapping, Sequence
+from typing import TYPE_CHECKING, Mapping, Optional, Sequence, Tuple
 
 from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 from rhosocial.activerecord.backend.expression.objects import Table
@@ -37,7 +37,7 @@ __all__ = [
 ]
 
 
-def _coerce_tag_pairs(tags: Mapping[str, str]) -> tuple[tuple[str, str], ...]:
+def _coerce_tag_pairs(tags: Mapping[str, str]) -> Tuple[Tuple[str, str], ...]:
     """Validate and freeze tag name/value pairs."""
     if not tags:
         raise ValueError("tags must contain at least one tag name/value pair")
@@ -51,7 +51,7 @@ def _coerce_tag_pairs(tags: Mapping[str, str]) -> tuple[tuple[str, str], ...]:
     return tuple(pairs)
 
 
-def _coerce_name_list(names: Sequence[str], *, field: str) -> tuple[str, ...]:
+def _coerce_name_list(names: Sequence[str], *, field: str) -> Tuple[str, ...]:
     """Validate and freeze a non-empty sequence of names."""
     if not names:
         raise ValueError(f"{field} must contain at least one name")
@@ -121,7 +121,7 @@ class SnowflakeSetMaskingPolicyStatement(BaseExpression):
         column_name: str,
         policy_name: str,
         *,
-        using_columns: Sequence[str] | None = None,
+        using_columns: Optional[Sequence[str]] = None,
         force: bool = False,
     ) -> None:
         super().__init__(dialect)
