@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 class SnowflakePolicyTagSupport(Protocol):
     """Snowflake column/tag and row access policy ALTER TABLE support."""
 
-    def supports_policy_tag_ddl(self) -> bool:
+    def supports_policy_tag(self) -> bool:
         """Whether policy/tag governance ALTER TABLE statements are supported."""
         ...
 

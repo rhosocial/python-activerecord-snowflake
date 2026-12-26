@@ -1,4 +1,4 @@
-﻿# tests/rhosocial/activerecord_snowflake_test/feature/backend/extensions/test_policy_tag_ddl.py
+# tests/rhosocial/activerecord_snowflake_test/feature/backend/extensions/test_policy_tag_ddl.py
 """Tests for Snowflake governance policy/tag DDL statements.
 
 Pure construction/formatting tests - no real Snowflake instance required.
@@ -36,8 +36,8 @@ class TestSnowflakePolicyTagProtocol:
     def test_dialect_is_policy_tag_support(self, dialect):
         assert isinstance(dialect, SnowflakePolicyTagSupport)
 
-    def test_supports_policy_tag_ddl(self, dialect):
-        assert dialect.supports_policy_tag_ddl() is True
+    def test_supports_policy_tag(self, dialect):
+        assert dialect.supports_policy_tag() is True
 
 
 class TestSnowflakeColumnTagDDL:
