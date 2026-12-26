@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/snowflake/expression/ddl.py
+# src/rhosocial/activerecord/backend/impl/snowflake/expression/ddl.py
 """Snowflake migration-facing DDL surface.
 
 Re-exports base DDL statements/actions and Snowflake-specific DDL statements.
@@ -43,6 +43,11 @@ from rhosocial.activerecord.backend.expression.statements.ddl_database import (
     DropDatabaseStatement,
     AlterDatabaseStatement,
 )
+from rhosocial.activerecord.backend.expression.statements.ddl_type import (
+    CreateTypeStatement,
+    AlterTypeStatement,
+    DropTypeStatement,
+)
 from rhosocial.activerecord.backend.expression.statements.ddl_truncate import (
     TruncateStatement,
 )
@@ -76,6 +81,17 @@ from .statements.ddl.pipe import (
     SnowflakeAlterPipeStatement,
     SnowflakeDropPipeStatement,
 )
+from .statements.ddl.table_swap import SnowflakeSwapTableStatement
+from .statements.ddl.type import (
+    SnowflakeTypeField,
+    SnowflakeScalarTypeDefinition,
+    SnowflakeObjectTypeDefinition,
+    SnowflakeSetTypeCommentAction,
+    SnowflakeUnsetTypeCommentAction,
+    SnowflakeCreateTypeExpression,
+    SnowflakeAlterTypeExpression,
+    SnowflakeDropTypeExpression,
+)
 
 __all__ = [
     "CreateTableStatement",
@@ -104,6 +120,9 @@ __all__ = [
     "CreateDatabaseStatement",
     "DropDatabaseStatement",
     "AlterDatabaseStatement",
+    "CreateTypeStatement",
+    "AlterTypeStatement",
+    "DropTypeStatement",
     "SnowflakeCreateDatabaseExpression",
     "SnowflakeCreateTableOptions",
     "SnowflakeAlterTableClusteringStatement",
@@ -121,4 +140,13 @@ __all__ = [
     "SnowflakeCreatePipeStatement",
     "SnowflakeAlterPipeStatement",
     "SnowflakeDropPipeStatement",
+    "SnowflakeSwapTableStatement",
+    "SnowflakeTypeField",
+    "SnowflakeScalarTypeDefinition",
+    "SnowflakeObjectTypeDefinition",
+    "SnowflakeSetTypeCommentAction",
+    "SnowflakeUnsetTypeCommentAction",
+    "SnowflakeCreateTypeExpression",
+    "SnowflakeAlterTypeExpression",
+    "SnowflakeDropTypeExpression",
 ]
