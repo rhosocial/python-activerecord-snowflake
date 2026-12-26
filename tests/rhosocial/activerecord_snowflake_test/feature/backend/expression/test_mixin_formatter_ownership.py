@@ -48,6 +48,13 @@ ALLOWED_SHARED_HELPERS = {
         "caller's own node. The two numeric type formatters pass their own numbers "
         "in; no type kind or clause grammar is selected here."
     ),
+    "policy_tag.py:SnowflakePolicyTagMixin._format_table_and_column": (
+        "Pure primitive utility: it renders the quoted table and column name "
+        "tokens from the caller's own node. SET TAG, UNSET TAG, SET MASKING "
+        "POLICY and UNSET MASKING POLICY each place those same tokens in their "
+        "own ALTER TABLE ... MODIFY COLUMN skeleton; no policy kind or clause "
+        "grammar is selected here."
+    ),
 }
 
 
