@@ -86,6 +86,7 @@ from .mixins import (
     SnowflakeStageMixin,
     SnowflakeStreamMixin,
     SnowflakeTableModifierMixin,
+    SnowflakePolicyTagMixin,
     SnowflakeTaskMixin,
     SnowflakeTimeTravelMixin,
     SnowflakeTransactionMixin,
@@ -336,6 +337,7 @@ class SnowflakeDialect(
     SchemaMixin,
     IndexMixin,
     SnowflakeTableModifierMixin,  # Before TableMixin to override create-table capability flags
+    SnowflakePolicyTagMixin,
     TableMixin,
     ConstraintMixin,
     CommentMixin,

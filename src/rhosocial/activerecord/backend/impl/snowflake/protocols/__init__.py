@@ -26,6 +26,7 @@ from .pivot import SnowflakePivotSupport
 from .dml import SnowflakeDMLSupport
 from .show import SnowflakeShowSupport
 from .type import SnowflakeTypeSupport
+from .policy_tag import SnowflakePolicyTagSupport
 
 __all__ = [
     "SnowflakeTimeTravelSupport",
@@ -48,4 +49,5 @@ __all__ = [
     "SnowflakeDMLSupport",
     "SnowflakeShowSupport",
     "SnowflakeTypeSupport",
+    "SnowflakePolicyTagSupport",
 ]

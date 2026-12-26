@@ -44,6 +44,7 @@ from .show import SnowflakeShowMixin
 from .stage import SnowflakeStageMixin
 from .stream import SnowflakeStreamMixin
 from .ddl_table_modifier import SnowflakeTableModifierMixin
+from .policy_tag import SnowflakePolicyTagMixin
 from .task import SnowflakeTaskMixin
 from .time_travel import SnowflakeTimeTravelMixin
 from .transaction import (
@@ -114,6 +115,7 @@ __all__ = [
     "SnowflakeStageMixin",
     "SnowflakeStreamMixin",
     "SnowflakeTableModifierMixin",
+    "SnowflakePolicyTagMixin",
     "SnowflakeTaskMixin",
     "SnowflakeTimeTravelMixin",
     "SnowflakeTransactionMixin",

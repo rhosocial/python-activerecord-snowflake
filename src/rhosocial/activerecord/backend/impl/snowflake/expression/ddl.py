@@ -1,9 +1,12 @@
 # src/rhosocial/activerecord/backend/impl/snowflake/expression/ddl.py
-"""Snowflake migration-facing DDL surface.
+"""Snowflake migration/recovery-facing DDL surface.
 
 Re-exports base DDL statements/actions and Snowflake-specific DDL statements.
 Import migration DDL from this module so migrations stay bound to the Snowflake
 backend's own expression namespace.
+
+Includes recovery DDL (UNDROP) because restoring dropped objects is a common
+migration/recovery operation within Snowflake's time-travel retention window.
 """
 
 from rhosocial.activerecord.backend.expression.statements.ddl_table import (
@@ -82,6 +85,19 @@ from .statements.ddl.pipe import (
     SnowflakeDropPipeStatement,
 )
 from .statements.ddl.table_swap import SnowflakeSwapTableStatement
+from .statements.ddl.undrop import (
+    SnowflakeUndropObjectType,
+    SnowflakeUndropStatement,
+)
+from .statements.ddl.policy import (
+    SnowflakeSetColumnTagStatement,
+    SnowflakeUnsetColumnTagStatement,
+    SnowflakeSetMaskingPolicyStatement,
+    SnowflakeUnsetMaskingPolicyStatement,
+    SnowflakeAddRowAccessPolicyStatement,
+    SnowflakeDropRowAccessPolicyStatement,
+    SnowflakeDropAllRowAccessPoliciesStatement,
+)
 from .statements.ddl.type import (
     SnowflakeTypeField,
     SnowflakeScalarTypeDefinition,
@@ -141,6 +157,15 @@ __all__ = [
     "SnowflakeAlterPipeStatement",
     "SnowflakeDropPipeStatement",
     "SnowflakeSwapTableStatement",
+    "SnowflakeUndropObjectType",
+    "SnowflakeUndropStatement",
+    "SnowflakeSetColumnTagStatement",
+    "SnowflakeUnsetColumnTagStatement",
+    "SnowflakeSetMaskingPolicyStatement",
+    "SnowflakeUnsetMaskingPolicyStatement",
+    "SnowflakeAddRowAccessPolicyStatement",
+    "SnowflakeDropRowAccessPolicyStatement",
+    "SnowflakeDropAllRowAccessPoliciesStatement",
     "SnowflakeTypeField",
     "SnowflakeScalarTypeDefinition",
     "SnowflakeObjectTypeDefinition",
