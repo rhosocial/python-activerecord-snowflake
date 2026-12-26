@@ -186,3 +186,6 @@ __all__ = [
     "SnowflakeAlterTypeExpression",
     "SnowflakeDropTypeExpression",
 ]
+
+from . import ddl  # migration-facing DDL surface
+
