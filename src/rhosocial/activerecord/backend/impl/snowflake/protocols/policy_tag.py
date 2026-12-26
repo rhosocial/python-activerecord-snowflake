@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/snowflake/protocols/policy_tag.py
+# src/rhosocial/activerecord/backend/impl/snowflake/protocols/policy_tag.py
 """Snowflake governance policy/tag DDL protocol.
 
 Feature Source: Snowflake native (not SQL standard)

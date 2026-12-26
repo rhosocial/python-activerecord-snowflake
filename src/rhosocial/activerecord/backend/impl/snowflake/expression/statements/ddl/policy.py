@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/snowflake/expression/statements/ddl/policy.py
+# src/rhosocial/activerecord/backend/impl/snowflake/expression/statements/ddl/policy.py
 """Snowflake governance policy/tag DDL expressions.
 
 Covers typed ALTER TABLE statements for column/tag and row access policy

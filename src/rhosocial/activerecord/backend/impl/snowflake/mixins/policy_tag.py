@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/snowflake/mixins/policy_tag.py
+# src/rhosocial/activerecord/backend/impl/snowflake/mixins/policy_tag.py
 """Snowflake governance policy/tag DDL formatting mixin.
 
 Feature Source: Snowflake native (not SQL standard)
