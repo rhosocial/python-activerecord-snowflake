@@ -215,6 +215,8 @@ SNOWFLAKE_PROTOCOLS = [
     PartitionSelectionDeleteSupport,
     PartitionSelectionMergeSupport,
     SetOperationSupport,
+    dialect_protocols.NamedArgumentSupport,
+    dialect_protocols.OperatorPredicateSupport,
     TransactionControlSupport,
     TruncateSupport,
     UpsertSupport,
