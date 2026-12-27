@@ -53,9 +53,6 @@ class SnowflakeCapabilityMixin:
         """Snowflake supports upsert via MERGE."""
         return True
 
-    def supports_lateral_join(self) -> bool:
-        """Snowflake supports LATERAL joins."""
-        return True
 
     def supports_explain(self) -> bool:
         """Snowflake supports EXPLAIN."""

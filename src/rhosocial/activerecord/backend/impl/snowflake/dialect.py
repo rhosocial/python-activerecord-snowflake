@@ -115,6 +115,7 @@ from .mixins import (
     SnowflakeDateTimeMixin,
     SnowflakeCollationMixin,
     SnowflakeSetOperationMixin,
+    SnowflakeLateralJoinMixin,
     SnowflakeDQLMixin,
     SnowflakeCapabilityMixin,
     SnowflakeConstraintMixin,
@@ -257,6 +258,7 @@ class SnowflakeDialect(
     SnowflakeDateTimeMixin,
     SnowflakeCollationMixin,
     SnowflakeSetOperationMixin,
+    SnowflakeLateralJoinMixin,
     SnowflakeDQLMixin,
     SnowflakeCapabilityMixin,
     # Constraint capabilities: every answer core's constraint probes and
