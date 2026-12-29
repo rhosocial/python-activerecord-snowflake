@@ -154,6 +154,7 @@ from .suggestion import (
     SnowflakeTableConstraintChangeSuggestionMixin,
     SnowflakeTableIndexChangeSuggestionMixin,
     SnowflakeTableReshapeSuggestionMixin,
+    SnowflakeUpsertSuggestionMixin,
 )
 
 
@@ -166,6 +167,9 @@ class SnowflakeDialect(
     # below.
     SnowflakeCreateTableLayoutSuggestionMixin,
     SnowflakeGeneratedKeySuggestionMixin,
+    # The INSERT-conflict policy: Snowflake has no ON CONFLICT clause, so the
+    # upsert intent is refused and routed to a separate MERGE statement.
+    SnowflakeUpsertSuggestionMixin,
     # How many rows one statement may carry. Snowflake documents a statement
     # size, not a parameter count, so this answer is all-``None``; it is still
     # listed because a caller must be able to ask the question.

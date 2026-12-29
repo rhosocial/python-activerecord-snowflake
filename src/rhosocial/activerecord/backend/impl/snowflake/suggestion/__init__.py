@@ -50,6 +50,7 @@ from .table_constraint_change_suggestion import (
 )
 from .table_index_change_suggestion import SnowflakeTableIndexChangeSuggestionMixin
 from .table_reshape_suggestion import SnowflakeTableReshapeSuggestionMixin
+from .upsert_suggestion import SnowflakeUpsertSuggestionMixin
 
 __all__ = [
     "SnowflakeBatchLimitsSuggestionMixin",
@@ -84,4 +85,5 @@ __all__ = [
     "SnowflakeTableConstraintChangeSuggestionMixin",
     "SnowflakeTableIndexChangeSuggestionMixin",
     "SnowflakeTableReshapeSuggestionMixin",
+    "SnowflakeUpsertSuggestionMixin",
 ]
