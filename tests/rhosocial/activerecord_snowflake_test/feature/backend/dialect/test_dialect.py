@@ -99,6 +99,12 @@ class TestSnowflakeDialectCapabilities:
 
     def test_supports_upsert(self, dialect):
         assert dialect.supports_upsert() is True
+        # MERGE is a separate statement, not an INSERT conflict clause.
+        assert dialect.supports_on_conflict_clause() is False
+        assert dialect.supports_on_conflict_target() is False
+        assert dialect.supports_on_conflict_do_nothing() is False
+        assert dialect.supports_on_conflict_do_update() is False
+        assert dialect.supports_on_conflict_update_where() is False
 
     def test_supports_lateral_join(self, dialect):
         assert dialect.supports_lateral_join() is True
