@@ -190,8 +190,9 @@ class SnowflakeSequenceMixin:
                     "SEQUENCE OWNED BY",
                     suggestion="Snowflake sequences are not owned by a table column.",
                 )
-            if expr.owned_by:
-                parts.append(f"OWNED BY {expr.owned_by}")
+            owner_table_sql, _ = expr.owned_by.table.to_sql()
+            owner_column = self.format_identifier(expr.owned_by.column)
+            parts.append(f"OWNED BY {owner_table_sql}.{owner_column}")
 
         return " ".join(parts), ()
 
@@ -359,15 +360,17 @@ class SnowflakeSequenceMixin:
                     "ALTER SEQUENCE CACHE",
                     suggestion="Snowflake has no CACHE clause on sequences.",
                 )
-        if expr.owned_by is not None:
+        if expr.owned_by is not None or expr.owned_by_none:
             if not self.supports_sequence_owned_by():
                 raise UnsupportedFeatureError(
                     self.name,
                     "ALTER SEQUENCE OWNED BY",
                     suggestion="Snowflake sequences are not owned by a table column.",
                 )
-            if expr.owned_by:
-                parts.append(f"OWNED BY {expr.owned_by}")
+            if expr.owned_by is not None:
+                owner_table_sql, _ = expr.owned_by.table.to_sql()
+                owner_column = self.format_identifier(expr.owned_by.column)
+                parts.append(f"OWNED BY {owner_table_sql}.{owner_column}")
             else:
                 parts.append("OWNED BY NONE")
 
