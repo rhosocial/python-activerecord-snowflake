@@ -126,6 +126,7 @@ from .mixins import (
     SnowflakeTruncateMixin,
     SnowflakeWildcardMixin,
     SnowflakeLiteralValueMixin,
+    SnowflakeMergeMixin,
 )
 
 from .suggestion import (
@@ -330,6 +331,7 @@ class SnowflakeDialect(
     SnowflakeArrayMixin,  # Before ArrayMixin
     ArrayMixin,
     ExplainMixin,
+    SnowflakeMergeMixin,  # Before MergeMixin to enable its own MERGE probe
     MergeMixin,
 
     UpsertMixin,

@@ -80,6 +80,7 @@ from .schema import SnowflakeSchemaMixin
 from .ddl_database import SnowflakeDatabaseMixin
 from .sequence import SnowflakeSequenceMixin
 from .lateral_join import SnowflakeLateralJoinMixin
+from .merge import SnowflakeMergeMixin
 
 __all__ = [
     'SnowflakeCreateTableLayoutSuggestionMixin',
@@ -149,4 +150,5 @@ __all__ = [
     "SnowflakeDatabaseMixin",
     "SnowflakeSequenceMixin",
     "SnowflakeLateralJoinMixin",
+    "SnowflakeMergeMixin",
 ]
