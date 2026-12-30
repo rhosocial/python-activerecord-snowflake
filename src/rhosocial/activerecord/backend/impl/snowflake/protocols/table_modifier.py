@@ -12,7 +12,13 @@ Official Documentation:
 - https://docs.snowflake.com/en/sql-reference/sql/create-table
 - https://docs.snowflake.com/en/sql-reference/sql/alter-table
 """
-from typing import Protocol, Tuple, runtime_checkable
+from typing import Protocol, Tuple, runtime_checkable, TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ..expression.query_parts.partition import (
+        SnowflakeAlterTableClusteringStatement,
+        SnowflakeClusterByClause,
+    )
 
 
 @runtime_checkable
@@ -23,11 +29,15 @@ class SnowflakeTableModifierSupport(Protocol):
         """Whether CREATE OR REPLACE TABLE is supported."""
         ...
 
-    def format_cluster_by_clause(self, expr) -> Tuple[str, tuple]:
+    def format_cluster_by_clause(
+        self, expr: "SnowflakeClusterByClause"
+    ) -> Tuple[str, tuple]:
         """Format ``CLUSTER BY ( <expr> [, ...] )`` clustering keys."""
         ...
 
-    def format_alter_table_clustering_statement(self, expr) -> Tuple[str, tuple]:
+    def format_alter_table_clustering_statement(
+        self, expr: "SnowflakeAlterTableClusteringStatement"
+    ) -> Tuple[str, tuple]:
         """Format ``ALTER TABLE ... CLUSTER BY (...)`` / ``DROP CLUSTERING KEY``."""
         ...
 

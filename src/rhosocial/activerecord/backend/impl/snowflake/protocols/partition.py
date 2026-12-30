@@ -6,7 +6,10 @@ tables use automatic micro-partitioning with optional ``CLUSTER BY``.
 External tables support ``PARTITION BY ( <col> [, ...] )``.
 """
 
-from typing import Tuple, Protocol, runtime_checkable
+from typing import Tuple, Protocol, runtime_checkable, TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ..expression.query_parts.partition import SnowflakeExternalPartitionClause
 
 
 @runtime_checkable
@@ -21,6 +24,8 @@ class SnowflakePartitionSupport(Protocol):
         """Whether external-table ``PARTITION BY (cols)`` is supported."""
         ...
 
-    def format_external_partition_clause(self, expr) -> Tuple[str, tuple]:
+    def format_external_partition_clause(
+        self, expr: "SnowflakeExternalPartitionClause"
+    ) -> Tuple[str, tuple]:
         """Format ``PARTITION BY ( <col> [, ...] )`` for external tables."""
         ...

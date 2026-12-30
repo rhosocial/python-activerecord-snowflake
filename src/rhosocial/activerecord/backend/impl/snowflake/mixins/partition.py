@@ -27,6 +27,8 @@ from rhosocial.activerecord.backend.dialect.mixins.partition_maintenance import 
 )
 
 if TYPE_CHECKING:
+    from rhosocial.activerecord.backend.expression.statements import PartitionClause
+
     from ..expression.query_parts.partition import SnowflakeExternalPartitionClause
 
 
@@ -109,7 +111,7 @@ class SnowflakePartitionMixin(PartitionMixin, PartitionMaintenanceMixin):
         """Snowflake external tables support ``PARTITION BY (cols)``."""
         return True
 
-    def format_partition_clause(self, expr) -> Tuple[str, tuple]:
+    def format_partition_clause(self, expr: "PartitionClause") -> Tuple[str, tuple]:
         """Reject the generic declarative ``PartitionClause`` on Snowflake.
 
         Snowflake has no RANGE/LIST/HASH declarative partitioning; use

@@ -60,6 +60,7 @@ if TYPE_CHECKING:
         IndexInfoQueryStatement,
         JoinCoverageQueryStatement,
         TableListQueryStatement,
+        TriggerInfoQueryStatement,
         TriggerListQueryStatement,
         ViewInfoQueryStatement,
         ViewListQueryStatement,
@@ -980,7 +981,7 @@ class SnowflakeIntrospectionMixin:
             ),
         ).to_sql()
 
-    def format_trigger_info_query_statement(self, expr) -> Tuple[str, tuple]:
+    def format_trigger_info_query_statement(self, expr: "TriggerInfoQueryStatement") -> Tuple[str, tuple]:
         """Snowflake does not support triggers; return empty result."""
         return self.format_trigger_list_query_statement(expr)
 

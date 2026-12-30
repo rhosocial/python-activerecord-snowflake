@@ -1,9 +1,15 @@
 # src/rhosocial/activerecord/backend/impl/snowflake/mixins/generated_column.py
 """Snowflake generated column support mixin."""
 
-from typing import Tuple
+from typing import TYPE_CHECKING, Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.statements import (
+        ColumnDefinition,
+        IdentityClause,
+    )
 
 
 class SnowflakeGeneratedColumnMixin:
@@ -11,7 +17,7 @@ class SnowflakeGeneratedColumnMixin:
     # Ungated: each member names its own independent probe (or is only a spelling).
     __capability_gate__ = False
 
-    def format_identity_clause(self, expr) -> Tuple[str, tuple]:
+    def format_identity_clause(self, expr: "IdentityClause") -> Tuple[str, tuple]:
         """Render Snowflake's ``IDENTITY(seed, step)`` column property.
 
         The reference grammar spells the property ``{ AUTOINCREMENT | IDENTITY }
@@ -156,7 +162,7 @@ class SnowflakeGeneratedColumnMixin:
         """Snowflake exposes generated columns as virtual columns."""
         return True
 
-    def format_column_definition(self, expr) -> Tuple[str, tuple]:
+    def format_column_definition(self, expr: "ColumnDefinition") -> Tuple[str, tuple]:
         """Render one column, placing an auto-increment key as ``IDENTITY``.
 
         Core renders a primary-key branch's ``is_auto_increment`` only where

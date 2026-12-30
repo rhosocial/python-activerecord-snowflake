@@ -1,6 +1,12 @@
 # src/rhosocial/activerecord/backend/impl/snowflake/mixins/capabilities.py
 """Snowflake capability detection mixin."""
-from typing import Tuple
+from typing import TYPE_CHECKING, Tuple
+
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.statements import (
+        ExplainStatement,
+        ModifyColumnAction,
+    )
 
 
 class SnowflakeCapabilityMixin:
@@ -151,7 +157,7 @@ class SnowflakeCapabilityMixin:
         """Snowflake has no TRADITIONAL explain format."""
         return False
 
-    def format_explain_statement(self, expr) -> tuple:
+    def format_explain_statement(self, expr: "ExplainStatement") -> Tuple[str, tuple]:
         """Render ``EXPLAIN [USING TEXT|JSON] <statement>`` for Snowflake.
 
         A bare ``EXPLAIN`` is the default shape -- TABULAR -- and the one the
@@ -517,7 +523,7 @@ class SnowflakeCapabilityMixin:
 
         return ModifyColumnAction(self, column=new_col)
 
-    def format_modify_column_action(self, expr) -> Tuple[str, tuple]:
+    def format_modify_column_action(self, expr: "ModifyColumnAction") -> Tuple[str, tuple]:
         """Render Snowflake ALTER TABLE ... MODIFY COLUMN <col> <type>.
 
         The MODIFY path re-spells the column's inline constraint list, which

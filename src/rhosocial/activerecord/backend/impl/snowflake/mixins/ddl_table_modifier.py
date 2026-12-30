@@ -16,11 +16,15 @@ from typing import Tuple, TYPE_CHECKING, Union
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.expression.statements import (
         CreateTableOptions,
+        CreateTableStatement,
     )
 
     from ..expression.query_parts.partition import (
         SnowflakeAlterTableClusteringStatement,
         SnowflakeClusterByClause,
+    )
+    from ..expression.statements.ddl.table_swap import (
+        SnowflakeSwapTableStatement,
     )
     from ..expression.statements.table_options import SnowflakeCreateTableOptions
 
@@ -52,7 +56,7 @@ class SnowflakeTableModifierMixin:
         """
         return True
 
-    def format_create_table_statement(self, expr) -> Tuple[str, tuple]:
+    def format_create_table_statement(self, expr: "CreateTableStatement") -> Tuple[str, tuple]:
         """Refuse ``CREATE OR REPLACE TABLE IF NOT EXISTS`` by name.
 
         Snowflake accepts either header qualifier alone and never both; see
@@ -128,7 +132,7 @@ class SnowflakeTableModifierMixin:
         params.extend(clause_params)
         return f"ALTER TABLE {table_sql}{clause_sql}", tuple(params)
 
-    def format_swap_table_statement(self, expr) -> Tuple[str, tuple]:
+    def format_swap_table_statement(self, expr: "SnowflakeSwapTableStatement") -> Tuple[str, tuple]:
         """Format ``ALTER TABLE <name> SWAP WITH <target_table_name>``.
 
         Snowflake swaps the two table names in a single transaction.  The
