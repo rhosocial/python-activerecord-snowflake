@@ -18,11 +18,11 @@ class SnowflakeGeneratedColumnMixin:
     __capability_gate__ = False
 
     def format_identity_clause(self, expr: "IdentityClause") -> Tuple[str, tuple]:
-        """Render Snowflake's ``IDENTITY(seed, step)`` column property.
+        """Format Snowflake's ``IDENTITY(seed, step)`` column property.
 
         The reference grammar spells the property ``{ AUTOINCREMENT | IDENTITY }
         [ ( start_num , step_num ) | START <num> INCREMENT <num> ]
-        [ { ORDER | NOORDER } ]``; this dialect renders the parenthesised
+        [ { ORDER | NOORDER } ]``; this dialect formats the parenthesised
         ``IDENTITY`` spelling, which is the same shape SQL Server uses. Both
         values default to ``1``, the reference's own default.
 
@@ -33,7 +33,7 @@ class SnowflakeGeneratedColumnMixin:
 
         Each two-spelling option carries one parameter per spelling --
         ``cycle`` / ``no_cycle``, ``cache`` / ``no_cache``, ``order`` /
-        ``no_order``. An unset pair renders nothing; a requested spelling whose
+        ``no_order``. An unset pair formats nothing; a requested spelling whose
         probe answers ``False`` is refused by name, and the two negative
         parameters are checked exactly like the positive ones, so
         ``no_cycle=True`` / ``no_cache=True`` / ``no_order=True`` are never
@@ -46,7 +46,7 @@ class SnowflakeGeneratedColumnMixin:
         * :meth:`supports_identity_column` gates the clause as a whole;
         * :meth:`supports_identity_generation_always` gates ``ALWAYS``. This
           dialect answers ``False``: Snowflake has no ``GENERATED ALWAYS``
-          form, and rendering ``IDENTITY`` for an ``ALWAYS`` request would
+          form, and formatting ``IDENTITY`` for an ``ALWAYS`` request would
           downgrade its meaning (``ALWAYS`` rejects user-supplied values,
           ``IDENTITY`` accepts them), so the request is refused;
         * :meth:`supports_identity_start` / ``_increment`` gate the two
@@ -60,7 +60,7 @@ class SnowflakeGeneratedColumnMixin:
             UnsupportedFeatureError: The dialect cannot express the clause, the
                 requested generation mode, or one of the requested options.
         """
-        # A malformed two-spelling option is judged here, at render time, by
+        # A malformed two-spelling option is judged here, at format time, by
         # core's public validation rather than in the constructor.
         expr.validate()
         if not self.supports_identity_column():
@@ -163,20 +163,20 @@ class SnowflakeGeneratedColumnMixin:
         return True
 
     def format_column_definition(self, expr: "ColumnDefinition") -> Tuple[str, tuple]:
-        """Render one column, placing an auto-increment key as ``IDENTITY``.
+        """Format one column, placing an auto-increment key as ``IDENTITY``.
 
-        Core renders a primary-key branch's ``is_auto_increment`` only where
+        Core formats a primary-key branch's ``is_auto_increment`` only where
         that dialect's grammar carries the marker *inside* the constraint
         (SQLite's ``PRIMARY KEY AUTOINCREMENT``).  Snowflake's ``IDENTITY`` is
         a column property instead: the reference grammar puts
         ``{ AUTOINCREMENT | IDENTITY } [ ( <start_num> , <step_num> ) ]``
         after the data type and *before* the inline constraints, so appending
-        it to the rendered ``PRIMARY KEY`` would be the wrong grammar.
+        it to the formatted ``PRIMARY KEY`` would be the wrong grammar.
 
         The values are the reference's own defaults, ``IDENTITY(1, 1)``, and
         the generic flag carries no start or step to preserve.  Every other
         part of the column -- attributes, constraints, generated expression,
-        comment -- is rendered in the shared order, so only the position of
+        comment -- is formatted in the shared order, so only the position of
         the identity property differs.
 
         https://docs.snowflake.com/en/sql-reference/sql/create-table

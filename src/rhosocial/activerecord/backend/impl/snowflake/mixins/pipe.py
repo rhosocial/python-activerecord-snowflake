@@ -24,7 +24,7 @@ class SnowflakePipeMixin:
         return True
 
     def validate_pipes_gate(self) -> bool:
-        """One check: this dialect renders the feature. Returns True or raises."""
+        """One check: this dialect formats the feature. Returns True or raises."""
         if not self.supports_pipes():
             raise UnsupportedFeatureError(self.name, 'PIPE')
         return True

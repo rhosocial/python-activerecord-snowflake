@@ -66,6 +66,6 @@ class SnowflakeWarehouseOptionsExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders these options."""
+        """The dialect formatting method that formats these options."""
         return "format_warehouse_options_expression"
 

@@ -10,7 +10,7 @@ this module the backend declared **three** constraint switches in total
 (:meth:`supports_constraints`, :meth:`supports_drop_constraint_if_exists` and
 :meth:`supports_column_comment`), so every other answer below was whatever core
 happened to say -- and for three of them (the two enforcement probes and the
-deferral probe) core's default licensed a render this backend never measured.
+deferral probe) core's default licensed a format this backend never measured.
 Every such answer is now a local declaration, stated here rather than inherited.
 
 Evidence level: not server-verified (文档（待云端验证）)
@@ -23,10 +23,10 @@ reference pages were transcribed on 2026-10-12 and are named at
 :data:`OFFICIAL_GRAMMAR_URL` and :data:`ALTER_TABLE_GRAMMAR_URL`; a ``待云端验证``
 marker means "a real Snowflake run must confirm this before a caller relies on
 it".  The contract tests assert the *declaration*, never the server's agreement
-with it, and every test for this file is render-only -- a rendering assertion
+with it, and every test for this file is format-only -- a formatting assertion
 here is **not** a measurement and must never be read as one.
 
-Modifier policy: the grammar has the tokens; this dialect does not render them
+Modifier policy: the grammar has the tokens; this dialect does not format them
 ---------------------------------------------------------------------------
 ``supports_constraint_enforced``, ``supports_alter_constraint_enforced`` and
 ``supports_deferrable_constraint`` are declared **explicitly ``False``** even
@@ -36,12 +36,12 @@ and ``[ [ NOT ] DEFERRABLE ]``.  Three reasons, in order of weight:
 * **Not verified.**  No Snowflake instance is reachable, so a ``True`` here would
   license SQL nobody has seen the server accept.  The project's rule for the
   clauses it cannot measure is to fail closed, and the two probes core's
-  renderers consult are exactly where a guess would turn into emitted SQL.
+  formatters consult are exactly where a guess would turn into emitted SQL.
 * **``ENFORCED`` is worse than a syntax error on this server.**  The reference
   states that for a standard table a PRIMARY KEY, UNIQUE or FOREIGN KEY is not
   enforced *regardless of the property*, and that specifying the non-default
   ``ENABLE`` / ``VALIDATE`` when creating one means *"the constraint isn't
-  created"* -- silently, with no error.  Rendering the marker would therefore
+  created"* -- silently, with no error.  Formatting the marker would therefore
   hand a caller a success that enforces nothing.
 * **Precedent in this repository.**  ``supports_alter_constraint_enforced`` was
   already declared ``False`` before this file existed, and the clause-pair guard
@@ -56,7 +56,7 @@ checked against.  The two families are kept apart deliberately and each
 docstring says which one it is.
 
 Two corrections to the inherited answers are unusually load-bearing, because they
-turn a refusal of real grammar into a render:
+turn a refusal of real grammar into a format:
 
 * :meth:`supports_fk_match` moves **``False`` -> ``True``**.  Core reaches
   ``False`` by accident of MRO -- ``DDLColumnMixin`` declares the probe with a
@@ -72,7 +72,7 @@ turn a refusal of real grammar into a render:
   set.
 * :meth:`supports_constraint_enforced` and
   :meth:`supports_deferrable_constraint` likewise stay **``False``** as explicit
-  declarations where the core default used to license a render: before P1,
+  declarations where the core default used to license a format: before P1,
   ``ConstraintMixin`` answered ``True`` for both, so Snowflake emitted
   ``ENFORCED`` / ``DEFERRABLE`` it had never measured.  See the modifier-policy
   section above for why the declaration outweighs the grammar reading.
@@ -167,7 +167,7 @@ Five properties that invert the SQL standard
 --------------------------------------------
 
 The reference states each default in its own right.  Four of them are the
-**opposite** of what every other backend in this group does, and the renderer
+**opposite** of what every other backend in this group does, and the formatter
 must never supply one implicitly:
 
 ======================  =========================  =================
@@ -189,7 +189,7 @@ Plus two that are kind-dependent rather than global:
 * ``{ RELY | NORELY }`` -- ``NORELY``.
 
 **Practical consequence, stated as a hard constraint on this module: core must
-not render ``ENFORCED``, ``INITIALLY``, ``MATCH`` or ``ENABLE`` for Snowflake
+not format ``ENFORCED``, ``INITIALLY``, ``MATCH`` or ``ENABLE`` for Snowflake
 unless a caller asked for it explicitly.**  Writing any of them changes the
 backend's meaning, not merely its spelling.  The four switches below that answer
 "may this dialect spell it?" are all ``True``; that says the *clause* is
@@ -232,7 +232,7 @@ Four shapes no other backend in this group has
    ``VALIDATE | NOVALIDATE`` and ``RELY | NORELY``.  **Deferral is ADD-only.**
    An ALTER path that could set ``DEFERRABLE`` would be writing a clause
    Snowflake's parser does not accept in that position.  The asymmetry is
-   restated as a comment on the constraint render path in
+   restated as a comment on the constraint format path in
    :mod:`rhosocial.activerecord.backend.impl.snowflake.mixins.ddl`, which is
    where someone reaching for it will be.
 
@@ -244,7 +244,7 @@ Documented restriction on hybrid tables, verbatim::
 
 That is a property of the *table kind*, not of the dialect, so it is recorded
 here rather than encoded in a switch: a boolean cannot say "CHECK is addable
-except on hybrid tables", and the render path has no way to know the table kind
+except on hybrid tables", and the format path has no way to know the table kind
 today.
 
 Two places the two official pages disagree with each other
@@ -256,7 +256,7 @@ must not pick a winner and call it a measurement.
   ``outoflineUniquePK`` / ``outoflineFK`` productions make it mandatory --
   ``{ UNIQUE | PRIMARY KEY } ( <col_name> [ , <col_name> , ... ] )`` -- while
   the ALTER TABLE page's ``outoflineConstraint`` brackets it:
-  ``UNIQUE [ ( <col_name> [ , <col_name> , ... ] ) ]``.  Core always renders
+  ``UNIQUE [ ( <col_name> [ , <col_name> , ... ] ) ]``.  Core always formats
   the list, so it happens to satisfy the stricter reading; noted so no one
   "simplifies" it away.  (This corrects
   ``.claude/plan/2026-10-11/snowflake-constraint-coverage.md`` item 4, which
@@ -270,7 +270,7 @@ must not pick a winner and call it a measurement.
 
 Known gaps a switch cannot close (recorded, not worked around)
 --------------------------------------------------------------
-These are **render-path** problems.  The values below are right; the generic core
+These are **format-path** problems.  The values below are right; the generic core
 formatters do not act on all of them, and teaching them to is a formatter change
 that is out of this module's scope.  Each is named here so the next reader does
 not mistake the pins for working behaviour:
@@ -278,13 +278,13 @@ not mistake the pins for working behaviour:
 * **The enforcement marker is unreachable on a column-level primary key.**
   ``inlineUniquePK`` has ``[ [ NOT ] ENFORCED ]``, and
   :meth:`supports_column_enforced_primary_key_constraint` is ``True`` -- but
-  core's ``format_constraint_traits`` renders a trait only after the flat
+  core's ``format_constraint_traits`` formats a trait only after the flat
   :meth:`supports_constraint_enforced` agrees, and that flat probe is ``False``
   here (see the modifier-policy section above).  So the per-kind ``True`` records
-  the grammar while the render path refuses the spelling, and the refusal is a
+  the grammar while the format path refuses the spelling, and the refusal is a
   decision (fail closed without a server) rather than an accident of core's
   internals.  The same applies to ``UNIQUE``.
-* **``NOT ENFORCED`` is not rendered at all, and that is a decision.**  This is
+* **``NOT ENFORCED`` is not formatted at all, and that is a decision.**  This is
   the more awkward half of the same problem on Snowflake than on any other
   backend, because ``NOT ENFORCED`` **is** the Snowflake default: a caller who
   omits it already gets ``NOT ENFORCED`` semantics from the server.  Not
@@ -294,7 +294,7 @@ not mistake the pins for working behaviour:
   on a standard table they are worse than a syntax error.**  The reference is
   explicit: *"for PRIMARY KEY, UNIQUE, and FOREIGN KEY constraints, if you
   specify ENABLE or VALIDATE (the non-default values for these properties) when
-  creating a new constraint, the constraint isn't created."*  A renderer that
+  creating a new constraint, the constraint isn't created."*  A formatter that
   honoured a caller who asked for them would emit SQL that **silently succeeds
   while creating no constraint at all** -- which is why the flat
   ``supports_constraint_enforced`` answers ``False`` rather than leaving the
@@ -335,11 +335,11 @@ They are the names from
 ``.claude/plan/2026-10-11/snowflake-constraint-coverage.md`` and they are
 declared here so the grammar answer is written down in one place next to its
 evidence, **on the understanding that core S3 may rename or absorb them**.  The
-flat switches are the ones core's renderers actually consult today; the two
+flat switches are the ones core's formatters actually consult today; the two
 groups are kept apart deliberately, and every docstring says which it is.
 ``supports_drop_constraint_by_kind`` is no longer in that group: core's
 ``ConstraintSupport`` declares it, ``DropTableConstraintAction`` carries the
-declaration, and :mod:`..ddl` renders the by-kind spelling.
+declaration, and :mod:`..ddl` formats the by-kind spelling.
 """
 
 #: The page the inline/out-of-line constraint productions and every property
@@ -363,7 +363,7 @@ class SnowflakeConstraintMixin:
     and the repository has no emulator, so nothing here could have been checked
     against a server.  Read each value as "this is what the grammar says", not
     as "this is what a server was seen to do"; see the module docstring for the
-    evidence level, the five inverted defaults and the known render-path gaps.
+    evidence level, the five inverted defaults and the known format-path gaps.
     """
     # Ungated: each member names its own independent probe (or is only a spelling).
     __capability_gate__ = False
@@ -586,7 +586,7 @@ class SnowflakeConstraintMixin:
 
         The column list is mandatory on this page's production.  The ALTER TABLE
         page brackets it instead; see the module docstring for that conflict.
-        Either way core always renders it, so the stricter reading holds.
+        Either way core always formats it, so the stricter reading holds.
 
         文档（待云端验证）: grammar-only, not server-verified.
         """
@@ -768,11 +768,11 @@ class SnowflakeConstraintMixin:
         cannot set ``NOT ENFORCED`` on a hybrid ``PRIMARY KEY`` at all).
 
         Reachability, so the ``True`` is not over-read: it records the grammar
-        only.  Core's render path consults the flat
+        only.  Core's format path consults the flat
         :meth:`supports_constraint_enforced`, which is ``False`` here, so the
         marker is refused for a primary key (and for every other kind) rather
         than emitted.  See the modifier-policy section of the module docstring
-        for why the grammar answer and the render answer differ.
+        for why the grammar answer and the format answer differ.
 
         Name note: no core probe is per-level or per-kind for enforcement yet.
 
@@ -787,7 +787,7 @@ class SnowflakeConstraintMixin:
         ``[ [ NOT ] ENFORCED ]`` -- one production covers both kinds, so this is
         the same fact as :meth:`supports_column_enforced_primary_key_constraint`
         and inherits every caveat in its docstring, including the note that the
-        flat render gate is ``False`` here (``UNIQUE`` is refused by it).
+        flat format gate is ``False`` here (``UNIQUE`` is refused by it).
 
         文档（待云端验证）: grammar-only, not server-verified.
         """
@@ -809,7 +809,7 @@ class SnowflakeConstraintMixin:
 
         ``Default: NOT ENFORCED``, the SQL-standard inverse.  Like every other
         kind, the flat :meth:`supports_constraint_enforced` is ``False`` here, so
-        the render path refuses the spelling; this ``True`` is the grammar record
+        the format path refuses the spelling; this ``True`` is the grammar record
         and nothing more.
 
         文档（待云端验证）: grammar-only, not server-verified.
@@ -1095,7 +1095,7 @@ class SnowflakeConstraintMixin:
         switch named for the property must not be read as the capability to
         issue ``ALTER TABLE ... ENABLE CONSTRAINT``.
 
-        The hazard worth knowing before rendering it: *"For CHECK constraints,
+        The hazard worth knowing before formatting it: *"For CHECK constraints,
         ENABLE is the default and is required.  If you specify DISABLE, then the
         CHECK constraint isn't created."*
 
@@ -1237,8 +1237,8 @@ class SnowflakeConstraintMixin:
         ``Default: MATCH FULL`` where SQL says ``SIMPLE``.  So a caller who omits
         ``MATCH`` already has ``FULL`` semantics on Snowflake -- and a caller who
         omits it on any other backend in this group would have ``SIMPLE``.  That
-        is a behavioural difference, not a rendering one, and it is why the
-        renderer must not add ``MATCH`` on its own.
+        is a behavioural difference, not a formatting one, and it is why the
+        formatter must not add ``MATCH`` on its own.
 
         Snowflake is one of the few backends here where ``MATCH`` is genuinely
         supported; the 2026-10-11 live measurement found PostgreSQL supports it
@@ -1280,7 +1280,7 @@ class SnowflakeConstraintMixin:
         shape: **one ``ON`` governs both the ``UPDATE`` and the ``DELETE``
         keyword**, so a caller wanting only ``ON DELETE CASCADE`` writes
         ``ON DELETE CASCADE`` -- a single ``ON`` with one following keyword --
-        where the SQL-standard spelling uses two ``ON`` keywords.  The render
+        where the SQL-standard spelling uses two ``ON`` keywords.  The format
         path's separator is load-bearing on this point.
 
         Worth noting alongside Oracle 21c, which the 2026-10-11 live
@@ -1308,7 +1308,7 @@ class SnowflakeConstraintMixin:
         return True
 
     # ------------------------------------------------------------------
-    # Flat kind switches -- the probes core's renderers actually consult
+    # Flat kind switches -- the probes core's formatters actually consult
     # today.
     #
     # Read this section next to the two above.  Those describe the grammar's
@@ -1316,7 +1316,7 @@ class SnowflakeConstraintMixin:
     # could be read as disagreeing, the entry that differs says so -- most
     # importantly :meth:`supports_constraint_enforced` versus
     # :meth:`supports_column_enforced_check_constraint`: the flat probe is
-    # ``False`` (the render decision; see the module docstring) while the
+    # ``False`` (the format decision; see the module docstring) while the
     # per-kind grammar record is ``True`` for the key kinds and ``False`` for
     # CHECK.
     # ------------------------------------------------------------------
@@ -1344,7 +1344,7 @@ class SnowflakeConstraintMixin:
         are by-name verbs).
 
         This is the flat probe core's ``format_column_constraint`` /
-        ``format_table_constraint`` consult before rendering the prefix, so the
+        ``format_table_constraint`` consult before formatting the prefix, so the
         declaration is load-bearing.  The per-level, per-kind
         :meth:`supports_column_naming_*` / :meth:`supports_table_naming_*` probes
         below record the same fact kind by kind; both families are declared so a
@@ -1430,7 +1430,7 @@ class SnowflakeConstraintMixin:
 
         The kind exists at both levels, so ``True``.  Two limitations that are
         properties of the clause rather than of the kind, and are recorded
-        because they bound what a rendered CHECK can mean:
+        because they bound what a formatted CHECK can mean:
 
         * *"An inline CHECK constraint can reference only the column it's defined
           on.  To enforce a condition that spans multiple columns, define the
@@ -1481,7 +1481,7 @@ class SnowflakeConstraintMixin:
 
         Declared locally because this switch is one of the few *table*-level
         probes core's ``format_table_constraint`` actually gates on -- the only
-        kind there whose absence refuses by name rather than rendering.  So the
+        kind there whose absence refuses by name rather than formatting.  So the
         ``False`` is load-bearing in a way the neighbouring kind switches are
         not, and it must not be left to an inherited default.
 
@@ -1507,7 +1507,7 @@ class SnowflakeConstraintMixin:
                  [ DELETE { CASCADE | SET NULL | SET DEFAULT | RESTRICT | NO ACTION } ] ]
 
         All five actions, ``Default: DELETE NO ACTION``.  One spelling note that
-        affects rendering: a single ``ON`` covers both ``UPDATE`` and ``DELETE``,
+        affects formatting: a single ``ON`` covers both ``UPDATE`` and ``DELETE``,
         so ``ON DELETE CASCADE`` and ``ON UPDATE ... ON DELETE ...`` are not the
         same shape.
 
@@ -1574,7 +1574,7 @@ class SnowflakeConstraintMixin:
         return True
 
     def supports_deferrable_constraint(self) -> bool:
-        """**False** -- the render decision, not the grammar answer.
+        """**False** -- the format decision, not the grammar answer.
 
         Official grammar: ``[ [ NOT ] DEFERRABLE ] [ INITIALLY { DEFERRED |
         IMMEDIATE } ]`` appear in ``inlineUniquePK``, ``inlineFK``,
@@ -1587,7 +1587,7 @@ class SnowflakeConstraintMixin:
         because this backend has no live server to confirm that Snowflake
         honours the clause: *"For standard tables, NOT NULL and CHECK are the
         only types of constraints that are enforced by Snowflake"*, so a
-        rendered ``DEFERRABLE`` would be a promise nobody has seen kept.  Core's
+        formatted ``DEFERRABLE`` would be a promise nobody has seen kept.  Core's
         P1 flipped the shared default to ``False``; this declaration pins the
         answer locally so a core change cannot move it.  See the
         modifier-policy section of the module docstring.
@@ -1606,7 +1606,7 @@ class SnowflakeConstraintMixin:
         return False
 
     def supports_constraint_enforced(self) -> bool:
-        """**False** -- the render decision, taken deliberately.
+        """**False** -- the format decision, taken deliberately.
 
         Official grammar, in the two branches that have the token::
 
@@ -1661,7 +1661,7 @@ class SnowflakeConstraintMixin:
 
         ``[ [ NOT ] ENFORCED ]`` is the **first** of the three properties this
         branch can set, so the grammar answer is "the token is there".  This
-        declaration is the *render* answer and it is ``False``, for the same
+        declaration is the *format* answer and it is ``False``, for the same
         reason as :meth:`supports_constraint_enforced`: no Snowflake instance is
         reachable, so ``ALTER CONSTRAINT ... [NOT] ENFORCED`` cannot be emitted
         on anyone's word; core's ``format_alter_constraint_action`` refuses it by
@@ -1677,7 +1677,7 @@ class SnowflakeConstraintMixin:
         :meth:`supports_table_alter_constraint` records: Snowflake's ALTER
         surface is **strictly smaller** than its ADD surface, and the properties
         it does have are exactly the three in the production above.  Deferral is
-        ADD-only -- see the module docstring, and the comment on the render path
+        ADD-only -- see the module docstring, and the comment on the format path
         in
         :mod:`~rhosocial.activerecord.backend.impl.snowflake.mixins.ddl`.
 
@@ -1803,7 +1803,7 @@ class SnowflakeConstraintMixin:
             CONSTRAINT statement.
 
         A boolean cannot express "addable, unless the table is hybrid", and the
-        render path has no way to know the table kind today, so the honest
+        format path has no way to know the table kind today, so the honest
         dialect-level answer is ``True`` and the condition is recorded here.  A
         caller targeting a hybrid table must not rely on it.
 
@@ -1890,7 +1890,7 @@ class SnowflakeConstraintMixin:
         name, because the grammar gives it no kind alternative.
 
         The probe is declared here and on ``ConstraintSupport``; it gates the
-        render path the same way ``supports_drop_constraint`` does.
+        format path the same way ``supports_drop_constraint`` does.
 
         文档（待云端验证）: grammar-only, not server-verified.
         """
@@ -2001,7 +2001,7 @@ class SnowflakeConstraintMixin:
         VALIDATE`` -- not a verb of its own.
 
         That distinction decides this switch, because its one consumer in core,
-        ``format_validate_constraint_action``, renders a standalone
+        ``format_validate_constraint_action``, formats a standalone
         ``VALIDATE CONSTRAINT <name>``:
 
             return f"VALIDATE CONSTRAINT {self.format_identifier(action.constraint_name)}", ()
@@ -2049,8 +2049,8 @@ class SnowflakeConstraintMixin:
 
         All five actions.  Note the single-``ON`` spelling: Snowflake writes one
         ``ON`` covering both the optional ``UPDATE`` and the optional ``DELETE``
-        keyword, where the SQL standard uses two.  A renderer that joins two
-        separately-rendered clauses with ``" ON "`` twice will produce SQL
+        keyword, where the SQL standard uses two.  A formatter that joins two
+        separately-formatted clauses with ``" ON "`` twice will produce SQL
         Snowflake does not accept.
 
         文档（待云端验证）: grammar-only, not server-verified.
@@ -2079,7 +2079,7 @@ class SnowflakeConstraintMixin:
     # It is a column-attribute question (``COLLATE '<spec>'`` in the column
     # definition), not a constraint answer, and ``SnowflakeCollationMixin`` --
     # which precedes this class in the dialect's MRO -- already declares it
-    # ``True`` next to the ``format_column_attribute`` that renders the quotes.
+    # ``True`` next to the ``format_column_attribute`` that formats the quotes.
     # A second copy here would be dead code that the MRO never reaches, and two
     # owners for one switch is the thing the local-declaration rule exists to
     # prevent.  The draft that became this module carried such a copy; it was

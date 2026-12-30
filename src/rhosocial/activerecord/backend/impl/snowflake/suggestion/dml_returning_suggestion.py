@@ -25,7 +25,7 @@ it captured the row the delete removes.
 An INSERT whose only key is database-generated, and that gets neither a caller
 key nor a natural key, is writable but has no way to hand the new row back.
 
-This module states the policy only and never renders SQL or queries the database.
+This module states the policy only and never formats SQL or queries the database.
 """
 
 from __future__ import annotations
@@ -155,7 +155,7 @@ def _follow_up_plan(
     *,
     timing: FollowUpTiming,
 ) -> DMLReturningSuggestion:
-    """Build a single-row follow-up that shares the write's transaction.
+    """Create a single-row follow-up that shares the write's transaction.
 
     Snowflake does not let another session see an uncommitted write, so the
     read has to join the same explicit transaction.  The write holds its row

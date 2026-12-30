@@ -80,7 +80,7 @@ class SnowflakeDateTimeMixin:
         but ``DATEDIFF`` in milliseconds counts whole millisecond boundaries,
         so the fraction below one millisecond is truncated before the
         division. Up to 0.001 seconds can therefore be lost, and a difference
-        smaller than a millisecond can render as ``0.0``; a duration the
+        smaller than a millisecond can format as ``0.0``; a duration the
         caller needs to that precision must be written as an explicit
         timestamp difference elsewhere.
 

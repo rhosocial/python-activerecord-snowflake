@@ -21,7 +21,7 @@ class SnowflakeVariantMixin:
         return True
 
     def validate_variant_type_gate(self) -> bool:
-        """One check: this dialect renders the feature. Returns True or raises."""
+        """One check: this dialect formats the feature. Returns True or raises."""
         if not self.supports_variant_type():
             raise UnsupportedFeatureError(self.name, 'VARIANT')
         return True

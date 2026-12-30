@@ -67,9 +67,9 @@ class SnowflakeAlterColumnModifierMixin:
         """Whether inline ``COMMENT 'text'`` in a column definition is
         supported.
 
-        Snowflake renders column comments natively (the column-level
+        Snowflake formats column comments natively (the column-level
         ``COMMENT 'text'`` form), so the capability advertises True and the
-        inline path is the rendering path. Declared on this mixin, which is
+        inline path is the formatting path. Declared on this mixin, which is
         composed before the generic ``DDLColumnMixin`` in the MRO.
         """
         return True
@@ -124,7 +124,7 @@ class SnowflakeAlterColumnModifierMixin:
     )
 
     def format_alter_column_action(self, expr: AlterColumnAction) -> Tuple[str, tuple]:
-        """Render (or refuse) Snowflake's ``ALTER COLUMN`` action.
+        """Format (or refuse) Snowflake's ``ALTER COLUMN`` action.
 
         The reference grammar is::
 
@@ -145,7 +145,7 @@ class SnowflakeAlterColumnModifierMixin:
         an ``ALTER COLUMN`` action at all -- it needs the full column
         re-specification ``MODIFY COLUMN <col> <type> DEFAULT <value>``, which
         carries the column type this action does not -- so that request is
-        refused by name rather than rendered as SQL the server rejects.
+        refused by name rather than formatted as SQL the server rejects.
 
         A raw operation word this action does not carry -- a masking or
         projection policy clause, a tag clause, or a word the grammar does not
@@ -203,7 +203,7 @@ class SnowflakeAlterColumnModifierMixin:
     def format_drop_table_constraint_action(
         self, expr: DropTableConstraintAction
     ) -> Tuple[str, tuple]:
-        """Render Snowflake's ``DROP`` constraint action, by name or by kind.
+        """Format Snowflake's ``DROP`` constraint action, by name or by kind.
 
         The grammar has one production with two addressable forms::
 
@@ -237,7 +237,7 @@ class SnowflakeAlterColumnModifierMixin:
         The ``[ CASCADE | RESTRICT ]`` tail is one switch on this node, so only
         ``CASCADE`` is renderable; it stays appended exactly as before.  No
         branch carries ``IF EXISTS`` -- ``supports_drop_constraint_if_exists``
-        answers ``False`` -- so that request is refused before rendering.
+        answers ``False`` -- so that request is refused before formatting.
 
         Args:
             expr: The action carrying the name or the declaration, and the
@@ -276,10 +276,10 @@ class SnowflakeAlterColumnModifierMixin:
         return result, ()
 
     def _format_drop_constraint_by_kind(self, declaration) -> str:
-        """Render the by-kind ``DROP`` branch, or refuse it by name.
+        """Format the by-kind ``DROP`` branch, or refuse it by name.
 
         Called only after core's resolver answered ``"kind"``, so this method
-        holds no addressing rule of its own -- only the kind rendering and the
+        holds no addressing rule of its own -- only the kind formatting and the
         validation of what the kind branch requires.
         """
         if not isinstance(declaration, TableConstraint):
@@ -290,7 +290,7 @@ class SnowflakeAlterColumnModifierMixin:
         branch = declaration.branch
         if isinstance(branch, TablePrimaryKeyConstraint):
             # One primary key per table: the grammar's branch names the kind
-            # alone, so no column list is rendered.
+            # alone, so no column list is formatted.
             return "DROP PRIMARY KEY"
         if isinstance(branch, TableUniqueConstraint):
             return f"DROP UNIQUE ({self._format_drop_constraint_columns(branch, 'UNIQUE')})"

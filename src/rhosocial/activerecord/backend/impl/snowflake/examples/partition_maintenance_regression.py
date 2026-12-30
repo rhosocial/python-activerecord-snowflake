@@ -9,7 +9,7 @@ account.  The same answers are what a connected backend returns.
 
 The table-lifecycle section prints, for one CREATE and one DROP:
 
-* every step's role, target and rendered SQL, in execution order;
+* every step's role, target and formatted SQL, in execution order;
 * the failure policy and the non-blocking advisories;
 * the generated-key answer and its prelude step, when the key plan names a
   sequence object;
@@ -58,7 +58,7 @@ from rhosocial.activerecord.backend.suggestion import (
 
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
 
-#: The table every offline plan is built for.
+#: The table every offline plan is created for.
 TABLE = "events"
 
 
@@ -71,7 +71,7 @@ def _table(dialect) -> Table:
 
 
 def _sql(statement) -> str:
-    """Render one expression and show its parameters only when it has any."""
+    """Format one expression and show its parameters only when it has any."""
     text, params = statement.to_sql()
     return text if not params else f"{text}  -- params={tuple(params)}"
 

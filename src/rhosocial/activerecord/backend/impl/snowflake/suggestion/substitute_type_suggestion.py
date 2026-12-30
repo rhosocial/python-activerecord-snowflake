@@ -37,7 +37,7 @@ class SnowflakeSubstituteTypeSuggestionMixin:
         """Core types Snowflake stores some other way.
 
         Snowflake's numeric, string, binary, boolean, date/time and
-        semi-structured concepts all have renderers of their own, so what is
+        semi-structured concepts all have formatters of their own, so what is
         listed here is only what the dialect **genuinely has no type for** — and
         for each one, what it stores instead.  Silence would leave a caller who
         asks for one of these told "unsupported" and nothing more.
@@ -77,9 +77,9 @@ class SnowflakeSubstituteTypeSuggestionMixin:
             release adds support for the UUID data type. The UUID data type
             stores universally unique identifiers (UUIDs)."
             https://docs.snowflake.com/en/release-notes/2026/10_2 — so from
-            10.2 on, the substitute is :class:`SnowflakeUuidType`, which renders
+            10.2 on, the substitute is :class:`SnowflakeUuidType`, which formats
             the real ``UUID``.  The concept stays *substituted* rather than
-            rendered on both sides of that line, because the core ``uuid`` name
+            formatted on both sides of that line, because the core ``uuid`` name
             itself is not a Snowflake word on either side of it; what changes is
             which storage the substitution names.
 

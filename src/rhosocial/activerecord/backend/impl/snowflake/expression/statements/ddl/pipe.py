@@ -41,7 +41,7 @@ class SnowflakeAlterPipeMode(str, Enum):
     """
     #: A member *is* the word it carries: ``str()`` and f-string
     #: interpolation must yield the value, not ``ClassName.MEMBER``, or the
-    #: rendered SQL and the artifact would carry the Python spelling.
+    #: formatted SQL and the artifact would carry the Python spelling.
     #: ``(str, Enum)`` alone does not give that -- ``Enum.__str__`` wins --
     #: so it is stated here once.
     __str__ = str.__str__
@@ -94,7 +94,7 @@ class SnowflakeCreatePipeStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_pipe_statement"
 
 
@@ -137,7 +137,7 @@ class SnowflakeAlterPipeStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_alter_pipe_statement"
 
 
@@ -162,5 +162,5 @@ class SnowflakeDropPipeStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_drop_pipe_statement"

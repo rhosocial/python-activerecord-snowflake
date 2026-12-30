@@ -58,7 +58,7 @@ class SnowflakePivotExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_pivot_expression"
 
 
@@ -107,5 +107,5 @@ class SnowflakeUnpivotExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_unpivot_expression"

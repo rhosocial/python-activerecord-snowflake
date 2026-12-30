@@ -24,7 +24,7 @@ class SnowflakeTruncateMixin:
     __capability_gate__ = True
 
     def supports_truncate(self) -> bool:
-        """Snowflake renders ``TRUNCATE [ TABLE ] [ IF EXISTS ] <name>``.
+        """Snowflake formats ``TRUNCATE [ TABLE ] [ IF EXISTS ] <name>``.
 
         The statement itself is in the reference synopsis; the options are
         what this dialect declines (see the refusals below).
@@ -33,7 +33,7 @@ class SnowflakeTruncateMixin:
         return True
 
     def validate_truncate_gate(self) -> bool:
-        """One check: this dialect renders the feature. Returns True or raises."""
+        """One check: this dialect formats the feature. Returns True or raises."""
         if not self.supports_truncate():
             raise UnsupportedFeatureError(self.name, 'TRUNCATE')
         return True
@@ -43,7 +43,7 @@ class SnowflakeTruncateMixin:
 
         Raises:
             TypeError: ``expr.table`` is not a Table. Any other object kind would
-                have rendered its own name after TRUNCATE, which reads as valid
+                have formatted its own name after TRUNCATE, which reads as valid
                 SQL and silently deletes from -- or names -- the wrong thing.
             UnsupportedFeatureError: If TRUNCATE itself is declined (the probe
                 answers ``True``; the guard is the fail-closed shape every

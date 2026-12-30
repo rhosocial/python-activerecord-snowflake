@@ -25,7 +25,7 @@ class SnowflakeTaskMixin:
         return True
 
     def validate_tasks_gate(self) -> bool:
-        """One check: this dialect renders the feature. Returns True or raises."""
+        """One check: this dialect formats the feature. Returns True or raises."""
         if not self.supports_tasks():
             raise UnsupportedFeatureError(self.name, 'TASK')
         return True

@@ -16,7 +16,7 @@ An ordinary Snowflake table has no index DDL at all; data layout is controlled
 by ``CLUSTER BY`` clustering keys (a separate feature this backend models
 through ``SnowflakeClusterByClause``), not by indexes.
 
-Two structural facts keep core's plain-index expressions from rendering here:
+Two structural facts keep core's plain-index expressions from formatting here:
 
 * core's ``CreateIndexStatement`` spells ``CREATE [UNIQUE] INDEX <index>
   ON <table> (...)`` against an ordinary table, and a ``UNIQUE`` qualifier is
@@ -95,7 +95,7 @@ class SnowflakeIndexMixin:
         """Whether ``CREATE INDEX IF NOT EXISTS`` is supported.
 
         ``False``: the clause exists in the hybrid-table ``CREATE INDEX``
-        grammar, but this backend renders no statement of that family, so there
+        grammar, but this backend formats no statement of that family, so there
         is no index on which the qualifier would be accepted. The answer is
         fail-closed about the modelled statements, not a claim that the word is
         absent from Snowflake's grammar.
@@ -133,7 +133,7 @@ class SnowflakeIndexMixin:
         """Whether ``CREATE INDEX ... INCLUDE (...)`` is supported.
 
         ``False``: the clause exists in the hybrid-table grammar, but this
-        backend renders no hybrid-table index statement, so it has no position
+        backend formats no hybrid-table index statement, so it has no position
         to emit it into. The answer is fail-closed about the modelled
         statements, not a denial that the clause exists.
 
@@ -154,7 +154,7 @@ class SnowflakeIndexMixin:
         """Whether ``CREATE INDEX CONCURRENTLY`` is supported.
 
         ``False``: ``CONCURRENTLY`` is a PostgreSQL keyword. Snowflake's
-        hybrid-table index build is online by default and has no such word.
+        hybrid-table index create is online by default and has no such word.
         """
         return False
 
@@ -176,7 +176,7 @@ class SnowflakeIndexMixin:
         """Whether ``DROP INDEX IF EXISTS`` is supported.
 
         ``False``: the qualifier exists in the hybrid-table ``DROP INDEX``
-        grammar, but this backend renders no statement of that family, so there
+        grammar, but this backend formats no statement of that family, so there
         is nothing to decorate. The answer is fail-closed about the modelled
         statements, not a claim that the word is absent.
 

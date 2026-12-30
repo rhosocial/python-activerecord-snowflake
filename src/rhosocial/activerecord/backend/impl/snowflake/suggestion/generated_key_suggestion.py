@@ -13,7 +13,7 @@ sequence is a separate object and the caller wires its next value into the
 column default. A ``SEQUENCE`` preference therefore answers ``no-action`` with
 that recipe, and only when both the sequence master switch and
 ``CREATE SEQUENCE`` are available. The other two preferences -- the bare
-``AUTO_INCREMENT`` marker core's dedicated clause renders, and PostgreSQL's
+``AUTO_INCREMENT`` marker core's dedicated clause formats, and PostgreSQL's
 ``SERIAL`` type -- have no Snowflake spelling, so they are refused with the
 mechanisms this dialect does offer rather than silently replaced.
 """
@@ -132,7 +132,7 @@ class SnowflakeGeneratedKeySuggestionMixin:
         plan = GeneratedKeySequencePlan(
             create=True,
             schema=request.namespace,
-            # Only a dialect that renders OWNED BY may plan it.
+            # Only a dialect that formats OWNED BY may plan it.
             owned_by=request.owner if self.supports_sequence_owned_by() else None,
             options=options,
         )

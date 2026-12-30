@@ -31,7 +31,7 @@ from rhosocial.activerecord.backend.introspection.types import TableType
 #: so they read as ``BASE_TABLE`` beside their own spelling in ``extra``.
 #: ``DYNAMIC TABLE`` is deliberately not ``MATERIALIZED_VIEW``: Snowflake's
 #: catalogue distinguishes the two, and reporting a dynamic table as a
-#: materialized view would make a listing built with ``include_views=False``
+#: materialized view would make a listing created with ``include_views=False``
 #: return a row whose member says it is a view.
 #:
 #: https://docs.snowflake.com/en/sql-reference/info-schema/tables

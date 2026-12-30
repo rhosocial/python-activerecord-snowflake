@@ -17,11 +17,11 @@ core's introspection expressions do not model:
   exists.
 
 They are expressions, which is the point: each one is a *statement node* whose
-``to_sql()`` renders through
+``to_sql()`` formats through
 :class:`~...mixins.introspection.SnowflakeIntrospectionMixin` like every other
 node in the tree, so the SQL is assembled from ``Column`` /
 ``ComparisonPredicate`` / ``Parameter`` / ``QueryStatement`` objects by the
-dialect rather than written out as text in a builder function. What a query asks
+dialect rather than written out as text in a creator function. What a query asks
 is therefore a structure the rest of the framework can inspect, and the one
 place that knows how Snowflake spells it is the dialect.
 
@@ -34,13 +34,13 @@ warehouse (no engine-neutral meaning: not every dialect has compute objects),
 and none for the per-table storage breakdown, which is a Snowflake-specific
 billing model rather than a catalog concept. Extending core to carry both would
 put one backend's account model into every backend's surface, so the statements
-are declared here and rendered by this backend's mixin -- the same arrangement
+are declared here and formatted by this backend's mixin -- the same arrangement
 the ``SHOW`` and time-travel expressions use.
 
 Documentation. **None of these statements was executed against a Snowflake
 account** -- this repository has none, and no test here pretends otherwise. The
 column lists and value domains were written from the pages linked on each class
-and in the mixin's formatters; the tests pin the rendered statement text and the
+and in the mixin's formatters; the tests pin the formatted statement text and the
 row parsing, never an account's answer.
 """
 
@@ -84,10 +84,10 @@ class SnowflakeDatabaseListQueryStatement(IntrospectionExpression):
     is not: that one answers "which database am I connected to".
 
     Args:
-        dialect: The dialect that renders this statement.
+        dialect: The dialect that formats this statement.
         schema: Unused -- the view is account-level and takes no schema
             filter. Present because every introspection expression carries one,
-            and a caller building these generically passes a schema without
+            and a caller constructing these generically passes a schema without
             knowing which statements read it.
 
     Example:
@@ -97,7 +97,7 @@ class SnowflakeDatabaseListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_database_list_query_statement"
 
 
@@ -112,11 +112,11 @@ class SnowflakeSchemaListQueryStatement(IntrospectionExpression):
     "the database this session is in" rather than a missing argument.
 
     Args:
-        dialect: The dialect that renders this statement.
+        dialect: The dialect that formats this statement.
         schema: Unused, as on the other list statement; the database is the
             container being enumerated here.
         database: The database whose schemas to list, or ``None`` for the
-            session's current one. Rendered as an identifier -- it is part of
+            session's current one. Formatted as an identifier -- it is part of
             the view's name, not a value compared to a column -- and quoted, so
             a database created with a case-sensitive name is reachable.
 
@@ -136,7 +136,7 @@ class SnowflakeSchemaListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_schema_list_query_statement"
 
 
@@ -149,7 +149,7 @@ class SnowflakeWarehouseListQueryStatement(IntrospectionExpression):
     lists no ``WAREHOUSES`` view (the direct
     ``/sql-reference/info-schema/warehouses`` URL answers 404), so the ``SHOW``
     command is the documented route, and the existing
-    :class:`~...expression.introspection.show.SnowflakeShowStatement` renders it.
+    :class:`~...expression.introspection.show.SnowflakeShowStatement` formats it.
 
     Two more facts from that page shape what the parser can expect, and both
     are reasons to read the rows as they are documented rather than as
@@ -165,7 +165,7 @@ class SnowflakeWarehouseListQueryStatement(IntrospectionExpression):
       warehouses therefore works in a session that has none.
 
     Args:
-        dialect: The dialect that renders this statement.
+        dialect: The dialect that formats this statement.
         schema: Unused -- warehouses are account-level, not schema objects.
 
     Example:
@@ -175,7 +175,7 @@ class SnowflakeWarehouseListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_warehouse_list_query_statement"
 
 
@@ -201,7 +201,7 @@ class SnowflakeTableStorageMetricsQueryStatement(IntrospectionExpression):
     catalog's own spelling.
 
     Args:
-        dialect: The dialect that renders this statement.
+        dialect: The dialect that formats this statement.
         table_name: The table to measure.
         schema: Schema to filter by, or ``None`` to ask for any schema. There
             is no ``database`` parameter because the view has none: it belongs
@@ -227,7 +227,7 @@ class SnowflakeTableStorageMetricsQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_storage_metrics_query_statement"
 
 
@@ -244,7 +244,7 @@ class SnowflakeFunctionListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_function_list_query_statement"
 
 
@@ -261,7 +261,7 @@ class SnowflakeProcedureListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_procedure_list_query_statement"
 
 
@@ -277,7 +277,7 @@ class SnowflakeSequenceListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_sequence_list_query_statement"
 
 
@@ -292,7 +292,7 @@ class SnowflakeStageListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_stage_list_query_statement"
 
 
@@ -307,7 +307,7 @@ class SnowflakeFileFormatListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_file_format_list_query_statement"
 
 
@@ -323,7 +323,7 @@ class SnowflakePipeListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_pipe_list_query_statement"
 
 
@@ -333,7 +333,7 @@ class SnowflakeTaskListQueryStatement(IntrospectionExpression):
     Documentation: https://docs.snowflake.com/en/sql-reference/sql/show-tasks
 
     The Information Schema view index lists no ``TASKS`` view, so the
-    documented route is the ``SHOW`` command, rendered by
+    documented route is the ``SHOW`` command, formatted by
     :class:`~...expression.introspection.show.SnowflakeShowStatement`. When a schema is
     given the statement is scoped to it with ``IN SCHEMA``; without one it
     keeps Snowflake's own default (the current database).
@@ -341,7 +341,7 @@ class SnowflakeTaskListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_task_list_query_statement"
 
 
@@ -357,7 +357,7 @@ class SnowflakeStreamListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_stream_list_query_statement"
 
 
@@ -393,7 +393,7 @@ class SnowflakeTableStateQueryStatement(IntrospectionExpression):
     kind.
 
     Args:
-        dialect: The dialect that renders this statement.
+        dialect: The dialect that formats this statement.
         table_name: The table to read. A bind value, compared to ``TABLE_NAME``.
         schema: Schema to filter by, or ``None`` for any schema.
 
@@ -413,7 +413,7 @@ class SnowflakeTableStateQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_table_state_query_statement"
 
 
@@ -428,13 +428,13 @@ class SnowflakeObjectExistsQueryStatement(IntrospectionExpression):
     The kinds this backend can answer are named by the dialect formatter
     (``format_object_exists_query_statement``), together with the view and
     column each one is read from. A kind with no Snowflake catalogue there is
-    refused at render time with the same protocol error the manager's own
-    refusal raises, so an unanswerable kind cannot render a query that claims
+    refused at format time with the same protocol error the manager's own
+    refusal raises, so an unanswerable kind cannot format a query that claims
     to answer it. ``ItemKind.SCHEMA`` is account-structure rather than a
     schema object, so it reads ``SCHEMATA`` and takes no schema filter.
 
     Args:
-        dialect: The dialect that renders this statement.
+        dialect: The dialect that formats this statement.
         kind: The core :class:`ItemKind` to ask about, or the word it carries.
             Stored as that word rather than as the member: this backend's own
             enums define ``__str__ = str.__str__`` so an artifact carries their
@@ -465,5 +465,5 @@ class SnowflakeObjectExistsQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_object_exists_query_statement"

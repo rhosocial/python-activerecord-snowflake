@@ -14,9 +14,9 @@ if TYPE_CHECKING:
 
 
 def _format_ff_value(value: Any, escape: callable) -> str:
-    """Render a single format option value.
+    """Format a single format option value.
 
-    Strings are quoted, booleans uppercased, lists/tuples rendered as
+    Strings are quoted, booleans uppercased, lists/tuples formatted as
     parenthesized lists and numbers left verbatim.
     """
     if isinstance(value, bool):
@@ -39,7 +39,7 @@ class SnowflakeFileFormatMixin:
         return True
 
     def validate_file_formats_gate(self) -> bool:
-        """One check: this dialect renders the feature. Returns True or raises."""
+        """One check: this dialect formats the feature. Returns True or raises."""
         if not self.supports_file_formats():
             raise UnsupportedFeatureError(self.name, 'FILE FORMAT')
         return True

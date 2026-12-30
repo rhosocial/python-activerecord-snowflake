@@ -106,7 +106,7 @@ class SnowflakeSchemaMixin:
 
     def format_create_schema_statement(self, expr: CreateSchemaStatement) -> Tuple[str, tuple]:
         # The object kind is checked here rather than in the constructor: an
-        # object renders itself through its own ``format_method``, so a Table
+        # object formats itself through its own ``format_method``, so a Table
         # handed here would produce a well-formed ``CREATE SCHEMA "users"``.
         if not isinstance(expr.schema, Schema):
             raise TypeError(

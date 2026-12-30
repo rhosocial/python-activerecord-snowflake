@@ -3,7 +3,7 @@
 
 Snowflake has real sequence objects, but its sequence grammar is not the
 SQL-standard shape core's
-:class:`~rhosocial.activerecord.backend.dialect.mixins.SequenceMixin` renders.
+:class:`~rhosocial.activerecord.backend.dialect.mixins.SequenceMixin` formats.
 Three differences force this dialect to state its own formatters:
 
 * Snowflake accepts ``START``, ``INCREMENT``, ``ORDER`` / ``NOORDER``,
@@ -17,8 +17,8 @@ Three differences force this dialect to state its own formatters:
   notes say the first value cannot be changed after the sequence is created,
   and the command has neither a ``START`` nor a ``RESTART`` clause. An
   ``AlterSequenceStatement`` asking for either is refused rather than
-  rendered.
-* The order spelling is ``NOORDER``, one word, where core's shared renderer
+  formatted.
+* The order spelling is ``NOORDER``, one word, where core's shared formatter
   writes ``NO ORDER``.
 
 ``COMMENT`` is a Snowflake-only option that core's ``CreateSequenceStatement``
@@ -51,14 +51,14 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class SnowflakeSequenceMixin:
-    """Snowflake's own ``CREATE`` / ``ALTER`` / ``DROP SEQUENCE`` renderers."""
+    """Snowflake's own ``CREATE`` / ``ALTER`` / ``DROP SEQUENCE`` formatters."""
     # Container: a statement / type aggregation, not one capability question.
     __capability_kind__ = "container"
 
     def format_create_sequence_statement(
         self, expr: "CreateSequenceStatement"
     ) -> Tuple[str, tuple]:
-        """Render ``CREATE SEQUENCE`` in Snowflake's grammar.
+        """Format ``CREATE SEQUENCE`` in Snowflake's grammar.
 
         Syntax (Snowflake SQL reference)::
 
@@ -86,14 +86,14 @@ class SnowflakeSequenceMixin:
         (``cycle`` / ``no_cycle``, ``cache`` / ``no_cache``, ``order`` /
         ``no_order``). The parameter selects the spelling; the probe answers
         whether the dialect can express the option at all. An unset pair
-        renders nothing, and an explicit spelling whose probe answers ``False``
+        formats nothing, and an explicit spelling whose probe answers ``False``
         raises -- ``no_cycle=True`` and ``no_cache=True`` are refused by name
         exactly like their positive counterparts, never dropped.
 
         Raises:
             TypeError: ``expr.sequence`` is not a
                 :class:`~rhosocial.activerecord.backend.expression.objects.Sequence`.
-                A table would render its own name, producing a well-formed
+                A table would format its own name, producing a well-formed
                 ``CREATE SEQUENCE`` over that table's name.
             UnsupportedFeatureError: an option the dialect cannot express was
                 requested -- any of ``start``, ``increment``, ``minvalue``,
@@ -110,7 +110,7 @@ class SnowflakeSequenceMixin:
                 f"got {type(expr.sequence).__name__}"
             )
 
-        # A malformed two-spelling option is judged here, at render time, by
+        # A malformed two-spelling option is judged here, at format time, by
         # core's public validation rather than in the constructor.
         expr.validate()
 
@@ -198,7 +198,7 @@ class SnowflakeSequenceMixin:
     def format_drop_sequence_statement(
         self, expr: "DropSequenceStatement"
     ) -> Tuple[str, tuple]:
-        """Render ``DROP SEQUENCE`` in Snowflake's grammar.
+        """Format ``DROP SEQUENCE`` in Snowflake's grammar.
 
         Syntax (Snowflake SQL reference)::
 
@@ -211,7 +211,7 @@ class SnowflakeSequenceMixin:
         Raises:
             TypeError: ``expr.sequence`` is not a
                 :class:`~rhosocial.activerecord.backend.expression.objects.Sequence`.
-                A table would render its own name, producing a well-formed
+                A table would format its own name, producing a well-formed
                 ``DROP SEQUENCE`` over that table's name.
         """
         from rhosocial.activerecord.backend.expression.objects import Sequence
@@ -231,7 +231,7 @@ class SnowflakeSequenceMixin:
     def format_alter_sequence_statement(
         self, expr: "AlterSequenceStatement"
     ) -> Tuple[str, tuple]:
-        """Render ``ALTER SEQUENCE`` in Snowflake's grammar.
+        """Format ``ALTER SEQUENCE`` in Snowflake's grammar.
 
         Syntax (Snowflake SQL reference)::
 
@@ -253,7 +253,7 @@ class SnowflakeSequenceMixin:
         ``ALTER SEQUENCE`` cannot change the initial value: the reference's
         usage notes say the first value cannot be changed after creation, and
         the command has no ``START`` or ``RESTART`` clause. An expression asking
-        for either is refused rather than rendered. The ``start`` refusal is
+        for either is refused rather than formatted. The ``start`` refusal is
         answered by :meth:`supports_alter_sequence_start` -- the ALTER-side
         question, kept apart from the CREATE-side
         :meth:`supports_sequence_start` -- so the decision lives with the
@@ -263,20 +263,20 @@ class SnowflakeSequenceMixin:
         ``increment`` by :meth:`supports_sequence_increment`, ``order`` by
         :meth:`supports_sequence_order`, and ``minvalue``, ``maxvalue``,
         ``cycle``, ``cache`` and ``owned_by`` by the probes named after them,
-        each deciding whether the option is refused or rendered.
+        each deciding whether the option is refused or formatted.
 
         The two-spelling options carry one parameter per spelling (``cycle`` /
         ``no_cycle``, ``cache`` / ``no_cache``, ``order`` / ``no_order``); an
-        unset pair renders nothing, and an explicit spelling whose probe
+        unset pair formats nothing, and an explicit spelling whose probe
         answers ``False`` is refused by name. Snowflake has no ``CYCLE`` and no
         ``NO CYCLE`` and no ``CACHE`` and no ``NO CACHE``, so every spelling of
         those two pairs raises; ``ORDER`` and ``NOORDER`` are both accepted by
-        the reference grammar and are rendered as written.
+        the reference grammar and are formatted as written.
 
         Raises:
             TypeError: ``expr.sequence`` is not a
                 :class:`~rhosocial.activerecord.backend.expression.objects.Sequence`.
-                A table would render its own name, producing a well-formed
+                A table would format its own name, producing a well-formed
                 ``ALTER SEQUENCE`` over that table's name.
             UnsupportedFeatureError: ``restart`` was requested -- Snowflake
                 cannot change the initial value -- or ``start`` was requested
@@ -294,7 +294,7 @@ class SnowflakeSequenceMixin:
                 f"got {type(expr.sequence).__name__}"
             )
 
-        # A malformed two-spelling option is judged here, at render time, by
+        # A malformed two-spelling option is judged here, at format time, by
         # core's public validation rather than in the constructor.
         expr.validate()
 
@@ -394,7 +394,7 @@ class SnowflakeSequenceMixin:
     def format_snowflake_nextval_expression(
         self, expr: "SnowflakeNextvalExpression"
     ) -> Tuple[str, tuple]:
-        """Render ``<sequence>.NEXTVAL [AS <alias>]``.
+        """Format ``<sequence>.NEXTVAL [AS <alias>]``.
 
         Snowflake reads a sequence's next value as a *pseudo-column* on the
         sequence (``seq.nextval``), not through the SQL-standard

@@ -3,7 +3,7 @@
 
 Snowflake adds the ``TRANSIENT`` header modifier to ``CREATE TABLE``, which
 has no generic equivalent. It lives on ``SnowflakeCreateTableOptions``
-(deriving the generic ``CreateTableOptions``) and is rendered by the Snowflake
+(deriving the generic ``CreateTableOptions``) and is formatted by the Snowflake
 ``format_create_table_options`` override.
 """
 

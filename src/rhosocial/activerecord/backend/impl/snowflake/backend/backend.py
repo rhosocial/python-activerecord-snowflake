@@ -400,7 +400,7 @@ class SnowflakeBackend(
         Snowflake stores unquoted identifiers as UPPERCASE, and
         ``cursor.description`` returns them as such.  Python model
         field names are lowercase by convention, so we normalise
-        column names to lowercase before building row dicts so that
+        column names to lowercase before constructing row dicts so that
         ``_map_columns_to_fields()`` and ``remap_row_columns()`` can
         match them correctly.
         """

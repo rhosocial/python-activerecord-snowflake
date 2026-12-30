@@ -17,7 +17,7 @@ have them, both documented on the ``COUNT`` reference page:
 * ``* ILIKE '<pattern>'`` / ``* EXCLUDE <col> | ( <col>, ... )`` -- a filter on
   the expansion, valid only in a SELECT list or GROUP BY on this server.  The
   page states the two keywords *can't be combined in a single call*, so the node
-  refuses a request that carries both instead of rendering SQL the parser will
+  refuses a request that carries both instead of formatting SQL the parser will
   reject.
 
 **Evidence level: not server-verified.**  There is no Snowflake instance
@@ -27,13 +27,13 @@ reachable from this repository.  Every claim above is transcribed from
 
 (the ``*`` argument's own text, including its worked ``COUNT(n.*)`` example),
 and both ``SELECT``-list spellings are named there as valid "only in a SELECT
-list or GROUP BY clause".  Nothing here was measured; a rendering assertion is
+list or GROUP BY clause".  Nothing here was measured; a formatting assertion is
 not a measurement.
 
 **Known core gap, recorded rather than worked around.**  Core's shared
 ``format_function_call`` answers a ``RowCountWildcard`` argument with the bare
 asterisk *before* any formatter is consulted, so
-``FunctionCall(dialect, "COUNT", SnowflakeRowCountWildcard(...))`` renders
+``FunctionCall(dialect, "COUNT", SnowflakeRowCountWildcard(...))`` formats
 ``COUNT(*)`` even though the node carries a relation.  The qualified spelling is
 therefore reachable through the node's own ``to_sql()`` (and through a clause
 that dispatches to it), not through the aggregate's factory -- the same gap
@@ -62,7 +62,7 @@ def _validate_filter(
     """Refuse a filter combination or shape Snowflake's grammar does not take.
 
     Called from both nodes' constructors, so a malformed filter is refused where
-    it is written rather than at render time -- the same reason the branch nodes
+    it is written rather than at format time -- the same reason the branch nodes
     validate in ``__init__``.
 
     Raises:
@@ -112,16 +112,16 @@ class SnowflakeAllColumnsWildcard(AllColumnsWildcard):
     this node adds is the Snowflake-only filter, which is a second thing to say
     about the same expansion rather than a different expansion -- so it extends
     the core node instead of replacing it, and core's ``format_all_columns_wildcard``
-    still renders the asterisk itself.
+    still formats the asterisk itself.
 
     Args:
-        dialect: The dialect that renders the node.
+        dialect: The dialect that formats the node.
         relation: The relation whose columns the expansion spans, or ``None`` for
-            the bare ``*``.  Rendered as the query's own spelling for it, which is
+            the bare ``*``.  Formatted as the query's own spelling for it, which is
             core's rule and not restated here.
-        ilike: A single pattern; renders ``* ILIKE '<pattern>'``.
-        exclude: One column name or a sequence of them; renders
-            ``* EXCLUDE (<c1>, <c2>)``.  A single name renders bare, without
+        ilike: A single pattern; formats ``* ILIKE '<pattern>'``.
+        exclude: One column name or a sequence of them; formats
+            ``* EXCLUDE (<c1>, <c2>)``.  A single name formats bare, without
             parentheses, because the reference shows both spellings.
 
     Raises:
@@ -152,13 +152,13 @@ class SnowflakeRowCountWildcard(RowCountWildcard):
     don't contain any NULL values" -- so it is a derived node here, not a flag on
     core's.
 
-    With no relation this renders ``*`` and is the plain ``COUNT(*)``; the
+    With no relation this formats ``*`` and is the plain ``COUNT(*)``; the
     relation is what makes the qualified form possible at all.
 
     Args:
-        dialect: The dialect that renders the node.
+        dialect: The dialect that formats the node.
         relation: The relation whose rows are counted, or ``None`` for ``*``.
-        ilike: A single pattern; renders ``... ILIKE '<pattern>'``.
+        ilike: A single pattern; formats ``... ILIKE '<pattern>'``.
         exclude: One column name or a sequence of them.
 
     Raises:

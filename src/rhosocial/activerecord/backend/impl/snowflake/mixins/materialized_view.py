@@ -29,7 +29,7 @@ class SnowflakeMaterializedViewMixin:
         return True
 
     def validate_materialized_view_gate(self) -> bool:
-        """One check: this dialect renders the feature. Returns True or raises."""
+        """One check: this dialect formats the feature. Returns True or raises."""
         if not self.supports_materialized_view():
             raise UnsupportedFeatureError(self.name, 'MATERIALIZED VIEW')
         return True
@@ -76,14 +76,14 @@ class SnowflakeMaterializedViewMixin:
 
         Raises:
             TypeError: ``expr.view`` is not a MaterializedView. Any other object
-                kind would have rendered its own name as the view's.
+                kind would have formatted its own name as the view's.
             ValueError: when no defining query is supplied.
             UnsupportedFeatureError: for TABLESPACE / storage parameters and for
                 ``WITH DATA`` / ``WITH NO DATA``, none of which Snowflake has.
         """
         # Snowflake's own expression coerces a bare name into a MaterializedView
         # at construction, so both it and the core expression arrive here holding
-        # the right kind. The check stays because the object renders itself:
+        # the right kind. The check stays because the object formats itself:
         # without it a View would produce ``CREATE MATERIALIZED VIEW "v"``.
         self.validate_materialized_view_gate()
         if not isinstance(expr.view, MaterializedView):
@@ -125,7 +125,7 @@ class SnowflakeMaterializedViewMixin:
         parts.append("MATERIALIZED VIEW")
         if isinstance(expr, SnowflakeCreateMaterializedViewStatement) and expr.if_not_exists:
             parts.append("IF NOT EXISTS")
-        # The statement already holds the named view, so it renders itself
+        # The statement already holds the named view, so it formats itself
         # through its own format_materialized_view_object rather than through
         # a name assembled here.
         view_sql, _view_params = expr.view.to_sql()

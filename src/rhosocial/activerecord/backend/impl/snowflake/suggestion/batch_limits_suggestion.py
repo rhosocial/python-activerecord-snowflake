@@ -20,12 +20,12 @@ truncates them to 1 MB in the metadata store. No static ``max_parameters`` or
 ``max_rows`` can be derived from it, and declaring one would silently truncate
 a batch of wide values while permitting an equally long batch of narrow ones.
 
-The rendered-length dimension is where that figure *is* answerable, because the
+The formatted-length dimension is where that figure *is* answerable, because the
 advisory warns rather than refuses -- which is exactly the strength of a
 recommendation. ``max_sql_length`` is the documented 1 MB read as one million
 characters of SQL text: deliberately the conservative share of a byte budget
 that also covers the bound values, and stated as a character count because
-this layer sees the rendered text and never the encoded bytes. A caller who
+this layer sees the formatted text and never the encoded bytes. A caller who
 writes a statement above it gets a warning, not a refusal.
 
 The bind-variable rules add no count either. Array binds constrain the *shape*

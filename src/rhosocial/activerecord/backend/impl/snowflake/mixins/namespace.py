@@ -2,10 +2,10 @@
 """SnowflakeNamespaceMixin — the namespace levels a Snowflake name may carry.
 
 This is the one place in the backend that answers a *naming* question. Snowflake
-has three name parts, ``database.schema.object``, and both levels are rendered,
+has three name parts, ``database.schema.object``, and both levels are formatted,
 so the shared objects package's two slots are filled: ``catalog_name`` is the
 database and ``schema_name`` the schema. Nothing here invents a fourth level or
-a dialect-specific subclass -- the shared renderer emits ``"DB"."SCHEMA"."TABLE"``
+a dialect-specific subclass -- the shared formatter emits ``"DB"."SCHEMA"."TABLE"``
 from the slots it was handed.
 
 Why the whole naming side lives in one mixin
@@ -33,7 +33,7 @@ than by accident.
 Snowflake is the dialect where the two levels are genuinely separable
 ===================================================================
 
-A database exists and is rendered, but never on its own: Snowflake resolves
+A database exists and is formatted, but never on its own: Snowflake resolves
 ``db.object`` nowhere, because a database contains only schemas. That single
 rule is this mixin's real contribution and it lives in
 :meth:`validate_catalog_name`, since it is about whether the levels the caller
@@ -45,7 +45,7 @@ already emits exactly ``[database, schema, name]`` joined by
 :attr:`~...schema_namespace.NamespaceMixin.separator`, which is Snowflake's own
 answer. Restating it would put the same statement in two files, and the two
 could drift: the mixin would promise a level the inherited method stopped
-emitting, and nothing would notice until a name rendered one level short. So
+emitting, and nothing would notice until a name formatted one level short. So
 the dialect states what is *unlike* the default, and the shared method supplies
 the part that is not.
 """
@@ -64,7 +64,7 @@ class SnowflakeNamespaceMixin:
     Every statement that names a catalogue object goes through the shared
     ``format_*_object`` methods, which call
     :meth:`~...schema_namespace.NamespaceMixin.validate_namespace` -- the check
-    below -- and then ask the shared renderer for the text.
+    below -- and then ask the shared formatter for the text.
     """
     # Ungated: each member names its own independent probe (or is only a spelling).
     __capability_gate__ = False
@@ -74,7 +74,7 @@ class SnowflakeNamespaceMixin:
         return True
 
     def supports_catalog_qualification(self) -> bool:
-        """Snowflake renders the database when a name carries one.
+        """Snowflake formats the database when a name carries one.
 
         ``db.schema.table`` is the normal spelling in Snowflake, not an escape
         hatch, so this is ``True`` where PostgreSQL's is ``False``.
@@ -82,7 +82,7 @@ class SnowflakeNamespaceMixin:
         return True
 
     def supports_schema_qualification(self) -> bool:
-        """Snowflake renders the schema when a name carries one.
+        """Snowflake formats the schema when a name carries one.
 
         ``schema.table`` is how Snowflake names a relation inside its default
         database, so qualification here is ordinary rather than an escape
@@ -97,15 +97,15 @@ class SnowflakeNamespaceMixin:
         Every object this dialect names is a *schema-level* object: Snowflake
         resolves ``db.object`` nowhere, ``db`` only ever contains schemas. So
         a catalog with no schema cannot become valid SQL and is rejected here
-        rather than rendered as a name the server would refuse.
+        rather than formatted as a name the server would refuse.
 
-        The check runs while rendering, not while constructing, because only
+        The check runs while formatting, not while constructing, because only
         then is the dialect -- and therefore what this dialect can express --
         known. That is the same rule the expression constructors used to
         apply, now stated once by the dialect instead of by each caller.
 
         Args:
-            expr: The schema object being rendered.
+            expr: The schema object being formatted.
 
         Raises:
             ValueError: *expr* carries a database but no schema.

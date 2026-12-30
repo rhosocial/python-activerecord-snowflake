@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/snowflake/suggestion/_common.py
-"""Shared value builders for Snowflake's partition suggestion mixins.
+"""Shared value creators for Snowflake's partition suggestion mixins.
 
 Snowflake's standard tables are micro-partitioned by the engine, so every
 partition-maintenance operation is either refused or -- for the whole-table
@@ -29,7 +29,7 @@ def _valued(
     honoured: Any = (),
     reasons: Any = None,
 ) -> Any:
-    """Build one operation's satisfied, valued answer."""
+    """Create one operation's satisfied, valued answer."""
     return suggestion_class(
         status=SuggestionAnswerStatus.SATISFIED,
         state=SuggestionValueState.VALUED,
@@ -44,7 +44,7 @@ def _no_action(
     honoured: Any = (),
     reasons: Any = None,
 ) -> Any:
-    """Build a satisfied answer for which no statement is necessary."""
+    """Create a satisfied answer for which no statement is necessary."""
     return suggestion_class(
         status=SuggestionAnswerStatus.SATISFIED,
         state=SuggestionValueState.ABSENT,
@@ -59,7 +59,7 @@ def _refused(
     honoured: Any = (),
     reasons: Any = None,
 ) -> Any:
-    """Build an absent refusal whose alternatives are partition operations.
+    """Create an absent refusal whose alternatives are partition operations.
 
     Omitting ``alternatives`` means "ask for this operation again with the
     missing or corrected input". A mixin passes an explicit tuple when

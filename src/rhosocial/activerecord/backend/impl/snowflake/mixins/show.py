@@ -17,7 +17,7 @@ class SnowflakeShowMixin:
         return True
 
     def validate_show_gate(self) -> bool:
-        """One check: this dialect renders the feature. Returns True or raises."""
+        """One check: this dialect formats the feature. Returns True or raises."""
         if not self.supports_show():
             raise UnsupportedFeatureError(self.name, 'SHOW')
         return True

@@ -75,16 +75,16 @@ here as prose rather than as code:
 * the JSON path operations ``json_path`` / ``json_value`` -- served by
   ``GET_PATH`` and its ``:`` shorthand, which the reference defines for "An
   expression that evaluates to a VARIANT, OBJECT, or ARRAY column" and which
-  this dialect already renders (``format_json_function_expression`` always
+  this dialect already formats (``format_json_function_expression`` always
   emits ``GET_PATH``).
   文档（待云端验证）<https://docs.snowflake.com/en/sql-reference/functions/get_path>
 
 **One probe was left open rather than answered, and stays open.** Core's
-``ArrayColumn`` offers ``array_length`` and ``unnest``, which render
+``ArrayColumn`` offers ``array_length`` and ``unnest``, which format
 ``ARRAY_LENGTH(col, dim)`` and ``UNNEST(col)``. Snowflake's documented
 spellings are ``ARRAY_SIZE`` and the ``FLATTEN`` *table* function, and neither
 core name appears in the reference's function index. Absence from an index is
-not proof of absence, so this is recorded as a **待云端验证** probe: render
+not proof of absence, so this is recorded as a **待云端验证** probe: format
 ``ARRAY_LENGTH`` against a live instance, and if it is rejected, the array
 surface is unavailable before 议题 B is settled and the explicit
 ``UseColumnType(ArrayColumn)`` escape hatch goes with it.
@@ -168,7 +168,7 @@ SNOWFLAKE_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
     # difference belongs to the DDL layer's ``DataType``. ``FLOAT``/
     # ``FLOAT4``/``FLOAT8`` and ``DOUBLE``/``DOUBLE PRECISION``/``REAL``
     # being one 64-bit storage type is likewise a DDL-side collapse (the
-    # DataType layer renders the requested spelling) and does not make a
+    # DataType layer formats the requested spelling) and does not make a
     # float behave differently here.
     # 文档（待云端验证）<https://docs.snowflake.com/en/sql-reference/data-types-numeric>
     int: IntegerColumn,
@@ -231,7 +231,7 @@ SNOWFLAKE_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
     # an array's elements are always ``VARIANT`` ("Snowflake doesn't
     # support arrays of elements of a specific non-VARIANT type"), which is
     # why the document route is the honest default here while core's array
-    # operations render ``ARRAY_LENGTH``/``UNNEST``, which this server
+    # operations format ``ARRAY_LENGTH``/``UNNEST``, which this server
     # spells ``ARRAY_SIZE``/``FLATTEN`` (see the module docstring's open
     # probe). ``tuple`` rides along because Snowflake's other structured
     # container, ``ARRAY(<element type>)``, is not modelled by this backend

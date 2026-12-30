@@ -90,7 +90,7 @@ class SnowflakeTypeSupportMixin(
 ):
     """Snowflake DataType formatting and parsing.
 
-    Implements ``DataTypeSupport`` so the dialect can render ``DataType``
+    Implements ``DataTypeSupport`` so the dialect can format ``DataType``
     expressions to SQL strings and parse raw SQL type strings back into
     ``DataType`` instances. The substitute-type answer is inherited from the
     suggestion package; everything else here is the formatting side.
@@ -98,7 +98,7 @@ class SnowflakeTypeSupportMixin(
     Formatting dispatches by the type instance's ``name`` through the
     naming-convention ``format_data_type_<name>`` methods (see
     ``DataTypeMixin``). Snowflake-specific types carry ``snowflake_``-prefixed
-    names; core types render their real Snowflake SQL.
+    names; core types format their real Snowflake SQL.
     """
     # Container: a statement / type aggregation, not one capability question.
     __capability_kind__ = "container"
@@ -112,7 +112,7 @@ class SnowflakeTypeSupportMixin(
     #: https://docs.snowflake.com/en/sql-reference/data-types-numeric
     _SNOW_NUMBER_SCALE_MAX = 37
     #: "By default, precision is 38, and scale is 0; that is, NUMBER(38, 0)."
-    #: The manual's own words, and ``DESC TABLE`` renders a bare ``NUMBER`` and an
+    #: The manual's own words, and ``DESC TABLE`` formats a bare ``NUMBER`` and an
     #: explicit ``NUMBER(38, 0)`` identically -- so on Snowflake the two spellings
     #: are one column, not two.  https://docs.snowflake.com/en/sql-reference/data-types-numeric
     _SNOW_NUMBER_DEFAULT_PRECISION = 38
@@ -169,7 +169,7 @@ class SnowflakeTypeSupportMixin(
         return True
 
     def supports_data_type_tinyint(self) -> bool:
-        # Rendered, not substituted: TINYINT is one of Snowflake's own integer
+        # Formatted, not substituted: TINYINT is one of Snowflake's own integer
         # names.  It stores NUMBER(38, 0) like every other one — see
         # SnowflakeTypeSupportMixin.format_data_type_tinyint.
         return True
@@ -185,7 +185,7 @@ class SnowflakeTypeSupportMixin(
 
     def supports_data_type_real(self) -> bool:
         # Snowflake's REAL is its 64-bit FLOAT; the word exists, the 4-byte
-        # width does not.  Rendered so the requested spelling stays visible.
+        # width does not.  Formatted so the requested spelling stays visible.
         return True
 
     def supports_data_type_double(self) -> bool:
@@ -225,7 +225,7 @@ class SnowflakeTypeSupportMixin(
         return True
 
     def supports_data_type_timetz(self) -> bool:
-        # Snowflake has no TIME WITH TIME ZONE, so this renders TIME — but the
+        # Snowflake has no TIME WITH TIME ZONE, so this formats TIME — but the
         # concept is accepted rather than refused because the zone is the only
         # part that has no storage, and the time of day does.
         return True
@@ -234,7 +234,7 @@ class SnowflakeTypeSupportMixin(
         return True
 
     def supports_data_type_timestamptz(self) -> bool:
-        # Rendered as TIMESTAMP_TZ, which stores the offset with the value.
+        # Formatted as TIMESTAMP_TZ, which stores the offset with the value.
         return True
 
     def supports_data_type_json(self) -> bool:
@@ -302,7 +302,7 @@ class SnowflakeTypeSupportMixin(
         precision: Optional[int],
         scale: Optional[int],
     ) -> Tuple[str, tuple]:
-        """Render ``NUMBER``, honouring both halves of ``NUMBER(p, s)``.
+        """Format ``NUMBER``, honouring both halves of ``NUMBER(p, s)``.
 
         One implementation for the core ``decimal`` concept and this dialect's own
         ``snowflake_number`` type, because the manual makes them one type:
@@ -326,7 +326,7 @@ class SnowflakeTypeSupportMixin(
         grammar puts the scale *inside* the parenthesis as the optional second
         argument — ``NUMBER( precision [, scale] )``, and the default precision
         (38) belongs to a bare ``NUMBER`` or a ``NUMBER(p)``, not to a scale on
-        its own.  So ``SnowflakeNumberType(scale=2)`` used to render a bare
+        its own.  So ``SnowflakeNumberType(scale=2)`` used to format a bare
         ``NUMBER`` and report success: a column that keeps zero fractional digits,
         for a declaration that asked for two, on a type whose equality had just
         said the two are different columns.  That is the silent-drop this
@@ -439,7 +439,7 @@ class SnowflakeTypeSupportMixin(
         it — so a non-boolean reaches here instead of being rejected at
         construction.  A truth test cannot see it: ``unsigned=0``,
         ``unsigned=""`` and ``unsigned=None`` are all falsy, so they would sail
-        past the test below, render a signed column and report success, which is
+        past the test below, format a signed column and report success, which is
         the same silent loss this method exists to prevent.  Naming the shape is
         what a truth test cannot do.
         """
@@ -541,7 +541,7 @@ class SnowflakeTypeSupportMixin(
         reaches the formatter unjudged (the constructors collect ``unsigned``
         without validating it), and a falsy one — ``0``, ``""``, ``None``, an
         empty container — is invisible to the truth test that follows, so it
-        would render a signed ``NUMBER`` / ``FLOAT`` / ``DOUBLE`` and report
+        would format a signed ``NUMBER`` / ``FLOAT`` / ``DOUBLE`` and report
         success whether it arrived through ``DecimalType`` or through
         :class:`~...expression.types.types.SnowflakeNumberType`.
         """
@@ -571,7 +571,7 @@ class SnowflakeTypeSupportMixin(
 
     def format_data_type_integer(self, expr: IntegerType) -> Tuple[str, tuple]:
         """``INT`` and ``INTEGER`` are both Snowflake's words for the same
-        ``NUMBER(38, 0)``, so both are accepted and the concept is rendered
+        ``NUMBER(38, 0)``, so both are accepted and the concept is formatted
         under Snowflake's canonical spelling rather than the one requested.
 
         ``unsigned`` is refused rather than ignored; see
@@ -660,7 +660,7 @@ class SnowflakeTypeSupportMixin(
     def format_data_type_double(self, expr: DoubleType) -> Tuple[str, tuple]:
         """Both spellings are accepted.  Snowflake stores the 64-bit value either
         way; ``DOUBLE`` is the shorter of its two words and what this dialect
-        has always rendered.
+        has always formatted.
 
         ``unsigned`` is refused rather than ignored, **before** the spelling
         check; see :meth:`_refuse_unsigned_numeric`."""
@@ -670,11 +670,11 @@ class SnowflakeTypeSupportMixin(
 
     def format_data_type_decimal(self, expr: DecimalType) -> Tuple[str, tuple]:
         """``DECIMAL``, ``DEC`` and ``NUMERIC`` are documented as synonymous
-        with ``NUMBER``, so all three are accepted and the column is rendered
+        with ``NUMBER``, so all three are accepted and the column is formatted
         as ``NUMBER`` with Snowflake's 38-digit / 37-scale limits applied.
 
         The precision and scale are handed to :meth:`_format_number`, which owns
-        both halves of the ``NUMBER(p, s)`` syntax: it renders a declared scale,
+        both halves of the ``NUMBER(p, s)`` syntax: it formats a declared scale,
         and refuses one declared without a precision.
 
         ``unsigned`` is refused rather than ignored, **before** ``_check_spelling``
@@ -687,12 +687,12 @@ class SnowflakeTypeSupportMixin(
 
     def format_data_type_boolean(self, expr: BooleanType) -> Tuple[str, tuple]:
         """``BOOL`` is a Snowflake-accepted spelling of ``BOOLEAN``, so both
-        render as ``BOOLEAN``."""
+        format as ``BOOLEAN``."""
         self._check_spelling(expr, BooleanType)
         return "BOOLEAN", ()
 
     def format_data_type_varchar(self, expr: VarCharType) -> Tuple[str, tuple]:
-        """Both spellings render ``VARCHAR``; a declared width is written out.
+        """Both spellings format ``VARCHAR``; a declared width is written out.
 
         ``CHARACTER VARYING`` is SQL's own long form and not one of the words
         the Snowflake manual lists (it lists ``STRING``, ``TEXT``,
@@ -716,7 +716,7 @@ class SnowflakeTypeSupportMixin(
 
     def format_data_type_char(self, expr: CharType) -> Tuple[str, tuple]:
         """``CHARACTER`` is documented by Snowflake as a synonym of ``CHAR``, so
-        both are accepted; the rendered length is Snowflake's own default of
+        both are accepted; the formatted length is Snowflake's own default of
         ``CHAR(1)`` when none was declared.
 
         The formatter substitutes that default because core no longer resolves
@@ -727,7 +727,7 @@ class SnowflakeTypeSupportMixin(
         return (f"CHAR({expr.length})" if expr.length is not None else "CHAR(1)"), ()
 
     def format_data_type_text(self, expr: TextType) -> Tuple[str, tuple]:
-        """Both spellings render ``VARCHAR(16777216)``.
+        """Both spellings format ``VARCHAR(16777216)``.
 
         ``TEXT`` is a documented Snowflake synonym of ``VARCHAR`` and 16,777,216
         is Snowflake's default maximum length, so unbounded text is exactly a
@@ -739,7 +739,7 @@ class SnowflakeTypeSupportMixin(
         return "VARCHAR(16777216)", ()
 
     def format_data_type_blob(self, expr: BlobType) -> Tuple[str, tuple]:
-        """Both spellings render ``BINARY``.
+        """Both spellings format ``BINARY``.
 
         ``BINARY`` is Snowflake's own name for byte storage and ``VARBINARY``
         is documented as synonymous with it; ``BYTEA`` is PostgreSQL's word for
@@ -769,7 +769,7 @@ class SnowflakeTypeSupportMixin(
         """Snowflake has no ``TIME WITH TIME ZONE``.
 
         Its ``TIME`` is the standard's zone-less time of day, so the only thing
-        this can honestly render is a ``TIME`` — and the fraction is written out
+        this can honestly format is a ``TIME`` — and the fraction is written out
         at Snowflake's maximum of 9 digits when the caller asked for none,
         because ``TIME``'s own default is 0 and dropping the caller's requested
         precision is the one loss that cannot be recovered.  The zone itself has
@@ -783,7 +783,7 @@ class SnowflakeTypeSupportMixin(
 
     def format_data_type_timestamp(self, expr: TimestampType) -> Tuple[str, tuple]:
         """Snowflake's zone-less timestamp is ``TIMESTAMP_NTZ``.  A ``precision``
-        is validated but not rendered: Snowflake always keeps 9 fractional-second
+        is validated but not formatted: Snowflake always keeps 9 fractional-second
         digits and writes ``TIMESTAMP_NTZ(9)`` itself, so echoing a smaller one
         would be a claim the server does not honour."""
         if expr.precision is not None:
@@ -793,7 +793,7 @@ class SnowflakeTypeSupportMixin(
     def format_data_type_timestamptz(self, expr: TimestampTzType) -> Tuple[str, tuple]:
         """``TIMESTAMP_TZ`` is the Snowflake type that keeps the UTC offset with
         the value, which is what "timestamp with time zone" means here; it is
-        also what :class:`SnowflakeTimestampTzType` renders, so the core concept
+        also what :class:`SnowflakeTimestampTzType` formats, so the core concept
         and the backend's own type reach the same column.  ``precision`` is
         validated but not written, for the reason given on
         :meth:`format_data_type_timestamp`."""
@@ -815,7 +815,7 @@ class SnowflakeTypeSupportMixin(
         safe to emit: ``CustomType`` runs the raw string through
         ``validate_type_name`` at construction, so what arrives here is an
         identifier-shaped name and never a fragment of SQL.  A type used often
-        enough to deserve a class should be one — then it is rendered through
+        enough to deserve a class should be one — then it is formatted through
         the dialect and cannot be wrong.
         """
         return expr.raw, ()
@@ -823,7 +823,7 @@ class SnowflakeTypeSupportMixin(
     # --- Snowflake-specific type formatters (dispatch key = type name) ---
 
     def format_data_type_snowflake_varchar(self, expr: SnowflakeVarcharType) -> Tuple[str, tuple]:
-        """Same SQL as the core ``varchar`` renderer — the backend-named type is
+        """Same SQL as the core ``varchar`` formatter — the backend-named type is
         the same concept reached through this dialect's own entry point.  The
         spelling gate is here too rather than only on the core formatter, so
         neither route can be handed a spelling Snowflake does not write.
@@ -841,7 +841,7 @@ class SnowflakeTypeSupportMixin(
         return "VARCHAR", ()
 
     def format_data_type_snowflake_number(self, expr: SnowflakeNumberType) -> Tuple[str, tuple]:
-        """Same SQL as the core ``decimal`` renderer, and for the same reason:
+        """Same SQL as the core ``decimal`` formatter, and for the same reason:
         ``DECIMAL``, ``DEC`` and ``NUMERIC`` are documented as synonymous with
         ``NUMBER``, so one concept reaches one column through either name.  The
         precision and the scale both go to :meth:`_format_number` — ``scale`` is
@@ -929,7 +929,7 @@ class SnowflakeTypeSupportMixin(
 
         No length, no precision, no scale: the manual gives the syntax as exactly
         that one line, and :class:`SnowflakeUuidType` accordingly declares no
-        ``PARAMETERS``, so there is nothing here to render and nothing here to
+        ``PARAMETERS``, so there is nothing here to format and nothing here to
         drop.  https://docs.snowflake.com/en/sql-reference/data-types-uuid
 
         The refusal below 10.2 is version-gated rather than absent, and the gate
@@ -962,7 +962,7 @@ class SnowflakeTypeSupportMixin(
                 suggestion="Snowflake user-defined types require server version 10.8 or newer.",
             )
         # A UDT reference names the same kind of object the TYPE DDL creates,
-        # so it goes through the shared renderer as a ``Type`` rather than
+        # so it goes through the shared formatter as a ``Type`` rather than
         # being joined by hand here.
         type_sql, _params = TypeObject(
             self,

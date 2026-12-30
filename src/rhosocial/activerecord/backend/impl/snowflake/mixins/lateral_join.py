@@ -9,7 +9,7 @@ the feature when it is unavailable belongs with the probe -- the shared
 probe elsewhere leaves the two in different files.
 
 The lateral source itself is a plain row source: ``LATERAL (SELECT ...) AS
-alias`` renders through the shared formatter, and the join around it is carried
+alias`` formats through the shared formatter, and the join around it is carried
 by the join clause.
 """
 

@@ -34,7 +34,7 @@ class SnowflakeFileFormatType(str, Enum):
     """Supported FILE FORMAT type values."""
     #: A member *is* the word it carries: ``str()`` and f-string
     #: interpolation must yield the value, not ``ClassName.MEMBER``, or the
-    #: rendered SQL and the artifact would carry the Python spelling.
+    #: formatted SQL and the artifact would carry the Python spelling.
     #: ``(str, Enum)`` alone does not give that -- ``Enum.__str__`` wins --
     #: so it is stated here once.
     __str__ = str.__str__
@@ -82,7 +82,7 @@ class SnowflakeCreateFileFormatStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_create_file_format_statement"
 
 
@@ -116,7 +116,7 @@ class SnowflakeAlterFileFormatStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_alter_file_format_statement"
 
 
@@ -141,5 +141,5 @@ class SnowflakeDropFileFormatStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_drop_file_format_statement"

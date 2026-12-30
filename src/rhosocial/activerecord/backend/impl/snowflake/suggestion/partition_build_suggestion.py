@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/snowflake/suggestion/partition_build_suggestion.py
-"""Snowflake's partition build suggestion.
+"""Snowflake's partition creation suggestion.
 
 Snowflake has no declarative (RANGE/LIST/HASH) table partitioning: standard
 tables are micro-partitioned automatically. Data layout is controlled through

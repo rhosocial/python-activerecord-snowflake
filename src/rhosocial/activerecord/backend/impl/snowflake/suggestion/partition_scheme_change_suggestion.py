@@ -12,7 +12,7 @@ reason.
 
 A change between two partition declarations therefore has no DDL statement to
 suggest, automatic or otherwise. The ``AUTOMATIC`` capability must never be
-turned into a fabricated build/drop/alter chain: a real change is refused with
+turned into a fabricated create/drop/alter chain: a real change is refused with
 the clustering route named, while an unchanged declaration is a plain
 ``satisfied/absent`` answer -- no change is not a refusal.
 

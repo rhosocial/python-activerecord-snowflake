@@ -38,7 +38,7 @@ they are never a bare numeric literal.
 
 **not server-verified** -- this repository reaches no Snowflake instance, so
 every spelling above is transcribed from the official documentation, quoted
-per branch, and checked only as a rendering assertion. When a live server
+per branch, and checked only as a formatting assertion. When a live server
 contradicts a spelling here, change the spelling, not the test.
 
 Feature Source: Snowflake native (not SQL standard)
@@ -71,7 +71,7 @@ class SnowflakeLiteralValueMixin:
     __capability_kind__ = "container"
 
     def format_literal(self, expr: Any) -> str:
-        """Render *value* as inline SQL text, Snowflake's spelling where it has one.
+        """Format *value* as inline SQL text, Snowflake's spelling where it has one.
 
         Args:
             value: The host value to write into the statement.
@@ -85,7 +85,7 @@ class SnowflakeLiteralValueMixin:
                 documented answer rather than a gap.
         """
         if isinstance(expr, (bytes, bytearray)):
-            # Rendered from the bytes rather than from the base64 spelling an
+            # Formatted from the bytes rather than from the base64 spelling an
             # artifact carries: only the dialect layer knows which text form
             # its engine accepts. The digits go through ``format_literal`` so
             # the quoting is the base's, never a second copy of it.

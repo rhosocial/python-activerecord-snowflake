@@ -55,7 +55,7 @@ class SnowflakeDatabaseMixin:
     # The remaining CREATE DATABASE clause switches. Snowflake composes neither
     # the generic ``DatabaseMixin`` nor its default-False probes, so each one
     # Snowflake has no syntax for is declared here. They matter: the generic
-    # renderer reads them before deciding a clause is emit-able, and a probe
+    # formatter reads them before deciding a clause is emit-able, and a probe
     # that does not exist reads as "not implemented" rather than "no".
     def supports_database_owner(self) -> bool:
         """Snowflake CREATE DATABASE has no OWNER / AUTHORIZATION clause."""
@@ -223,7 +223,7 @@ class SnowflakeDatabaseMixin:
     ) -> Tuple[str, tuple]:
         # The object-kind check belongs to the formatter that consumes the
         # object, not to the constructor. An object carries its own
-        # ``format_method``, so handing this statement a Table would render
+        # ``format_method``, so handing this statement a Table would format
         # ``CREATE DATABASE "users"`` -- well-formed SQL naming a table -- and
         # the wrong kind would be indistinguishable from the right one.
         if not isinstance(expr.database, Database):

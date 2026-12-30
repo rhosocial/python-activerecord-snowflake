@@ -111,7 +111,7 @@ class SnowflakeIntrospectorMixin(IntrospectorMixin):
     #: Kinds this engine has no objects of, in any shape core names.
     #:
     #: Snowflake has no user-defined types or domains -- its semi-structured
-    #: types (``VARIANT``, ``OBJECT``, ``ARRAY``) are built in and are not
+    #: types (``VARIANT``, ``OBJECT``, ``ARRAY``) are created in and are not
     #: named objects. It has no extensions, no tablespaces, no SQL Server-style
     #: partition functions/schemes, and no full-text catalogues. It also has no
     #: secondary indexes: a clustering key is engine-managed, has no name and
@@ -1064,7 +1064,7 @@ class SnowflakeIntrospectorMixin(IntrospectorMixin):
     #:   precision and scale can't be specified**", so their ``NUMERIC_PRECISION``
     #:   of 38 is the bare ``NUMBER`` they are, not a declared precision, and
     #:   composing it would turn every ``INT`` column into ``DecimalType(38, 0)``.
-    #: * the float family is not composed at all: ``DESC TABLE`` renders
+    #: * the float family is not composed at all: ``DESC TABLE`` formats
     #:   ``DOUBLE``, ``DOUBLE PRECISION`` and ``REAL`` as a bare ``FLOAT`` with
     #:   no precision, and the column that would settle what unit a reported
     #:   precision is in -- ``NUMERIC_PRECISION_RADIX``, documented as "Radix of
@@ -1079,7 +1079,7 @@ class SnowflakeIntrospectorMixin(IntrospectorMixin):
     #: backend does **not** claim.  The manual is explicit that the two are
     #: different units: "Unlike VARCHAR, the BINARY data type has no notion of
     #: Unicode characters, so the length is always measured in terms of bytes"
-    #: (``BINARY(n)`` defaults to 8388608, and ``DESC TABLE`` renders
+    #: (``BINARY(n)`` defaults to 8388608, and ``DESC TABLE`` formats
     #: ``BINARY(100)``).  But neither catalog column is documented for it --
     #: ``CHARACTER_MAXIMUM_LENGTH`` is "in characters of **string** columns" and
     #: ``CHARACTER_OCTET_LENGTH`` is "in bytes of **string** columns", and the
@@ -1151,7 +1151,7 @@ class SnowflakeIntrospectorMixin(IntrospectorMixin):
         ``pg_catalog.format_type(a.atttypid, a.atttypmod)`` hands back a composed
         ``character varying(50)``; MySQL prefers ``COLUMN_TYPE`` over
         ``DATA_TYPE``, i.e. it asks for the already-composed column; SQL Server
-        builds ``f"{data_type}({max_len})"`` / ``f"{data_type}({precision},{scale})"``
+        creates ``f"{data_type}({max_len})"`` / ``f"{data_type}({precision},{scale})"``
         / the bare word from ``INFORMATION_SCHEMA.COLUMNS`` itself, which is the
         shape Snowflake needs and the one used here.
         https://docs.snowflake.com/en/sql-reference/info-schema/columns
@@ -1226,7 +1226,7 @@ class SnowflakeIntrospectorMixin(IntrospectorMixin):
         control, and MariaDB's introspector already carries this guard for the
         same reason.
 
-        The string handed in is built by :meth:`_catalog_type_string` and is read
+        The string handed in is created by :meth:`_catalog_type_string` and is read
         by the introspection-only ``SnowflakeTypeParser``, so a type Snowflake
         adds cannot fail here unless it fails in the parser too -- and the parser
         ends in ``CustomType``, whose constructor validates the raw name, so an
@@ -1267,7 +1267,7 @@ class SnowflakeIntrospectorMixin(IntrospectorMixin):
             # Identity and sequence-backed defaults are different spellings of
             # the same first-order fact: the database supplies the value. Both
             # set ``is_auto_increment``; ``extra`` keeps which one it was, so
-            # a model builder can tell an AUTOINCREMENT column from one that
+            # a model creator can tell an AUTOINCREMENT column from one that
             # merely defaults to ``sequence.NEXTVAL``.
             identity = str(row.get("IS_IDENTITY") or "").strip().upper() == "YES"
             sequence_backed = self._is_sequence_backed(row.get("COLUMN_DEFAULT"))
@@ -2188,7 +2188,7 @@ class AsyncSnowflakeIntrospector(SnowflakeIntrospectorMixin, AsyncAbstractIntros
         """Snowflake status introspector (lazily created).
 
         The asynchronous twin of :attr:`SnowflakeIntrospector.status`; the
-        executor is the thread-pool one this introspector was built with.
+        executor is the thread-pool one this introspector was created with.
         """
         if self._status_instance is None:
             self._status_instance = AsyncSnowflakeStatusIntrospector(

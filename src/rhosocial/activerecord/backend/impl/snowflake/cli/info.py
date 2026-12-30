@@ -2,7 +2,7 @@
 """info subcommand -- Snowflake's adapter over the shared info command.
 
 The shared command (``rhosocial.activerecord.backend.cli.info``) owns the
-section vocabulary, the rendering, the JSON envelope and the exit codes. This
+section vocabulary, the formatting, the JSON envelope and the exit codes. This
 module supplies only what is Snowflake's own: the connection flags, the backend
 factory, the capability protocol families, the vendor protocols and the
 ``--version`` flag.

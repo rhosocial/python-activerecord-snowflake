@@ -10,13 +10,13 @@ statement that would only half-answer.
 
 Sync and async are separate classes, as everywhere in this package:
 ``SnowflakeStatusIntrospector`` for the synchronous backend and
-``AsyncSnowflakeStatusIntrospector`` for the thread-pool one. The SQL builders
+``AsyncSnowflakeStatusIntrospector`` for the thread-pool one. The SQL creators
 and row parsers are shared through ``SnowflakeStatusIntrospectorMixin``.
 
 **No statement here was executed against a Snowflake account.** This
 repository has none. Each statement is reviewed against the vendor
-documentation cited beside its builder, and the row shapes are pinned by tests
-built from fabricated rows; neither the statements nor an account's answers are
+documentation cited beside each statement, and the row shapes are pinned by tests
+created from fabricated rows; neither the statements nor an account's answers are
 verified against the service.
 """
 
@@ -157,7 +157,7 @@ def _json_value(value: Any) -> Any:
 
 
 def _version_string(version: Any) -> str:
-    """Render the backend's version tuple the way the CLI prints it."""
+    """Format the backend's version tuple the way the CLI prints it."""
     if version is None:
         return ""
     if isinstance(version, (tuple, list)):
@@ -166,9 +166,9 @@ def _version_string(version: Any) -> str:
 
 
 class SnowflakeStatusIntrospectorMixin:
-    """Shared SQL builders and row parsers for the sync and async introspectors.
+    """Shared SQL creators and row parsers for the sync and async introspectors.
 
-    Statements are expression trees, not strings: each builder hands the
+    Statements are expression trees, not strings: each creator hands the
     existing SHOW / Information Schema / query nodes to the dialect, which is
     the only place that knows Snowflake's grammar. The strings below are read
     only by tests and by the formatter they delegate to.
@@ -179,7 +179,7 @@ class SnowflakeStatusIntrospectorMixin:
         return "Snowflake"
 
     # ------------------------------------------------------------------ #
-    # SQL builders
+    # SQL creators
     #
     # Each is reviewed against the vendor page named in its docstring. None
     # has been run against an account; see the module docstring.
@@ -642,7 +642,7 @@ class AsyncSnowflakeStatusIntrospector(
     """Asynchronous Snowflake status introspector.
 
     The asynchronous twin of :class:`SnowflakeStatusIntrospector`: the SQL
-    builders and parsers are shared, and only the execution is awaited.
+    creators and parsers are shared, and only the execution is awaited.
 
     Usage::
 

@@ -17,7 +17,7 @@ class SnowflakeInsertExpression(InsertStatement):
 
     Snowflake supports ``INSERT OVERWRITE INTO`` which truncates the target
     table inside the same transaction; the flag lives here as a typed field and
-    is rendered by ``SnowflakeDMLMixin.format_insert_statement``.
+    is formatted by ``SnowflakeDMLMixin.format_insert_statement``.
     """
 
     def __init__(

@@ -33,7 +33,7 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     DateTimeMixin,
     DMLMixin,
     DQLMixin,
-    # The object tree: one ``format_<kind>_object`` per kind, each rendering
+    # The object tree: one ``format_<kind>_object`` per kind, each formatting
     # through ``NamespaceMixin`` for the namespace levels. Snowflake overrides
     # none of them; ``db.schema.table`` falls out of the slots they are handed.
     DatabaseNameMixin,
@@ -241,7 +241,7 @@ class SnowflakeDialect(
     # overrides the shared defaults; each ``*NameMixin`` in turn precedes
     # NamespaceMixin so its own ``format_*_object`` wins over the inherited one.
     SnowflakeNamespaceMixin,
-    # The object tree. Each ``*NameMixin`` renders one object kind. The
+    # The object tree. Each ``*NameMixin`` formats one object kind. The
     # ``*Support`` protocols name those ``format_*_object`` methods; they are
     # satisfied structurally by the methods these mixins define, so no protocol
     # class is listed as a base.
@@ -267,7 +267,7 @@ class SnowflakeDialect(
     SnowflakeDQLMixin,
     SnowflakeCapabilityMixin,
     # Constraint capabilities: every answer core's constraint probes and
-    # renderers consult, declared in this package. Placed well before the core
+    # formatters consult, declared in this package. Placed well before the core
     # ``ConstraintMixin`` / ``DDLColumnMixin`` (below) so the local answers win
     # over the shared defaults.
     SnowflakeConstraintMixin,
@@ -294,7 +294,7 @@ class SnowflakeDialect(
     ExpressionMixin,
     DateTimeMixin,
     DQLMixin,
-    SnowflakeDMLMixin,  # Before DMLMixin to override INSERT OVERWRITE rendering
+    SnowflakeDMLMixin,  # Before DMLMixin to override INSERT OVERWRITE formatting
     DMLMixin,
     SnowflakeAlterColumnModifierMixin,  # Before DDLColumnMixin to override format_*_action
     DDLColumnMixin,
@@ -337,7 +337,7 @@ class SnowflakeDialect(
     UpsertMixin,
     LateralJoinMixin,
     JoinMixin,
-    SnowflakeMaterializedViewMixin,  # Before ViewMixin to override materialized view rendering
+    SnowflakeMaterializedViewMixin,  # Before ViewMixin to override materialized view formatting
     ViewMixin,
     TruncateMixin,
     SnowflakeSchemaMixin,  # Before SchemaMixin to enable Snowflake schema DDL

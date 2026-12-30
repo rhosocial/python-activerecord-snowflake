@@ -25,7 +25,7 @@ class SnowflakeStageMixin:
         return True
 
     def validate_stages_gate(self) -> bool:
-        """One check: this dialect renders the feature. Returns True or raises."""
+        """One check: this dialect formats the feature. Returns True or raises."""
         if not self.supports_stages():
             raise UnsupportedFeatureError(self.name, 'STAGE')
         return True

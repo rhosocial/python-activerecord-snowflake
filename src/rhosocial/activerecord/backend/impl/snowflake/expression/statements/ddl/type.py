@@ -31,7 +31,7 @@ def _validate_name(value: str, field_name: str) -> None:
 # database given without a schema. Both rules now belong to the object and the
 # dialect: the shared ``Type`` object refuses a blank or empty slot, and
 # ``SnowflakeNamespaceMixin.validate_catalog_name`` rejects a database with no
-# schema while rendering. Validation therefore happens once, at render time,
+# schema while formatting. Validation therefore happens once, at format time,
 # instead of being restated by every expression that carries the slots.
 
 

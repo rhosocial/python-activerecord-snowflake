@@ -13,7 +13,7 @@ compound-query clause (Snowflake has no ``FOR UPDATE`` at all), so
 ``supports_set_operation_for_update`` answers False and a locked arm is refused
 by name. Parenthesised arms are left at the conservative default: the dialect
 does not declare the grouping form, so an arm carrying its own trailing clause is
-refused rather than rendered as ``(SELECT ...) UNION ...``.
+refused rather than formatted as ``(SELECT ...) UNION ...``.
 """
 
 from typing import TYPE_CHECKING

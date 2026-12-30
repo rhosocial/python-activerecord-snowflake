@@ -34,7 +34,7 @@ def handle(args):
     from .output import create_provider
 
     # This subcommand's parser carries no output arguments (see create_parser),
-    # so the provider is built from the declared defaults.
+    # so the provider is created from the declared defaults.
     provider = create_provider("table", ascii_borders=False)
 
     def named_connection_resolver_factory(name):

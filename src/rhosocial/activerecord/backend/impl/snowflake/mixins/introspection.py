@@ -93,11 +93,11 @@ class SnowflakeIntrospectionMixin:
     Snowflake supports introspection via INFORMATION_SCHEMA views.
     Snowflake does not support traditional indexes or triggers.
 
-    Every formatter here builds a **tree**, not text. The projection is a list
+    Every formatter here creates a **tree**, not text. The projection is a list
     of :class:`~rhosocial.activerecord.backend.expression.column_types.column.Column` nodes,
     the filtering a conjunction of predicate nodes, and the whole question a
     :class:`~rhosocial.activerecord.backend.expression.statements.QueryStatement`
-    that renders itself through the dialect. Nothing in this file writes a
+    that formats itself through the dialect. Nothing in this file writes a
     ``SELECT`` keyword, a comma or a placeholder: the statements below used to
     be assembled one string fragment at a time, and the fragmentation was the
     defect -- a clause added in one branch and forgotten in another is
@@ -292,7 +292,7 @@ class SnowflakeIntrospectionMixin:
     # Why the catalog objects are spelled unquoted
     # ------------------------------------------------------------------
     # Every Information Schema view and column this mixin names is written
-    # with ``*_need_quote=False``, so the rendered SQL reads
+    # with ``*_need_quote=False``, so the formatted SQL reads
     # ``INFORMATION_SCHEMA.TABLES`` and ``TABLE_SCHEMA`` the way the manual
     # spells them. That is not carelessness about quoting, it is the rule the
     # manual states: "Snowflake automatically converts unquoted,
@@ -386,7 +386,7 @@ class SnowflakeIntrospectionMixin:
         conditions: Optional[List] = None,
         order_by: Optional[List[Column]] = None,
     ) -> Tuple[str, tuple]:
-        """Build one ``SELECT`` over a catalog source as an expression tree.
+        """Create one ``SELECT`` over a catalog source as an expression tree.
 
         Every question this mixin asks the catalog has the same shape -- a
         projection, a conjunction of conditions and an optional ordering -- so
@@ -609,14 +609,14 @@ class SnowflakeIntrospectionMixin:
         ``LIMIT 1`` is what turns a listing into an existence question: the
         statement asks for at most one row carrying the name, and the manager
         reads presence as ``True``. The limit is a bind parameter like every
-        other number this dialect renders.
+        other number this dialect formats.
 
         ``ItemKind.TABLE`` excludes the two view spellings, because a view is
         not a table: ``TABLES`` lists both, and answering ``True`` for a view
         would make ``TABLE`` mean "table or view". The vendor table kinds --
         external, hybrid, Iceberg, dynamic, event -- are tables and stay.
 
-        A kind absent from the table above cannot render a query. Those in
+        A kind absent from the table above cannot format a query. Those in
         ``ITEM_KINDS_WITHOUT_OBJECTS`` never get here: the manager answers
         them ``False``. Any other kind would be a supported object whose
         catalogue query is genuinely missing, and raises the protocol refusal
@@ -804,7 +804,7 @@ class SnowflakeIntrospectionMixin:
         Joins REFERENTIAL_CONSTRAINTS, KEY_COLUMN_USAGE, and
         TABLE_CONSTRAINTS to resolve referenced table and columns.
 
-        Chained joins nest rather than flattening: the rendered ``FROM`` reads
+        Chained joins nest rather than flattening: the formatted ``FROM`` reads
         ``((rc JOIN kcu ...) JOIN utc ...) JOIN ukcu ...`` where the old
         concatenated text read ``rc JOIN kcu ... JOIN utc ... JOIN ukcu ...``.
         The two are the same four-way read -- the parentheses only make
@@ -965,7 +965,7 @@ class SnowflakeIntrospectionMixin:
     ) -> Tuple[str, tuple]:
         """Snowflake does not support triggers; return empty result."""
         # The predicate is a node like any other, so "always false" is stated
-        # rather than typed out, and the statement renders the same empty
+        # rather than typed out, and the statement formats the same empty
         # read the concatenated form produced.
         return QueryStatement(
             self,
@@ -1047,9 +1047,9 @@ class SnowflakeIntrospectionMixin:
 
         The opposite of :meth:`_information_schema_view`: a user table is
         whatever its owner declared, so name and schema are left to the
-        dialect's identifier renderer. Quoting is case-sensitive in Snowflake,
+        dialect's identifier formatter. Quoting is case-sensitive in Snowflake,
         which is why the name must arrive in the catalogue's own spelling --
-        the column list a profile is built from comes from
+        the column list a profile is created from comes from
         ``INFORMATION_SCHEMA``, so it does.
         """
         return NamedRelationRef(
@@ -1133,13 +1133,13 @@ class SnowflakeIntrospectionMixin:
         owns its projection, its identifiers and its relation -- because a
         ``UNION ALL`` over a column list known only at run time has no node to
         represent it: the list is a tuple on the expression, not an operand in
-        the tree. So each arm renders on its own, its parameters are
-        concatenated in arm order, and the rendered arms are joined by the set
+        the tree. So each arm formats on its own, its parameters are
+        concatenated in arm order, and the formatted arms are joined by the set
         operator's word.
 
         An empty column list answers with no rows. That cannot arise from a real
         table -- Snowflake requires at least one column -- but the branch has to
-        render, so it is a statement selecting no rows rather than a
+        format, so it is a statement selecting no rows rather than a
         special-case string.
 
         Two consequences of the union are worth reading before the figures are.
@@ -1428,7 +1428,7 @@ class SnowflakeIntrospectionMixin:
         in", and is a legitimate request rather than a missing argument.
 
         A database name cannot be a bind parameter -- it is part of the object
-        name, not a value -- so it is rendered by the dialect as a quoted
+        name, not a value -- so it is formatted by the dialect as a quoted
         identifier. Quoting is case-sensitive in Snowflake, so a caller passes
         the catalog's own spelling; an unquoted object is stored uppercase and a
         lower-case name that was never created with quotes will not match a
@@ -1465,7 +1465,7 @@ class SnowflakeIntrospectionMixin:
         (https://docs.snowflake.com/en/sql-reference/account-usage) -- no object
         view for a warehouse in either schema. The documented access path is
         therefore the ``SHOW`` command, and
-        :class:`~...expression.introspection.show.SnowflakeShowStatement` renders it so the
+        :class:`~...expression.introspection.show.SnowflakeShowStatement` formats it so the
         ``SHOW`` spelling stays in one place.
 
         **Row shape.** ``SHOW`` is not a ``SELECT``: its output columns are
@@ -1525,7 +1525,7 @@ class SnowflakeIntrospectionMixin:
         table name; it is a ``LEFT`` join because the storage view keeps rows
         for dropped tables that ``TABLES`` no longer lists.
 
-        The statement is rendered from a tree, so the two short aliases the
+        The statement is formatted from a tree, so the two short aliases the
         manual's examples use are carried by the row sources and the ``ON``
         condition is a conjunction of three equalities rather than one string.
         Both come out as the same query the concatenated form produced.
@@ -1974,7 +1974,7 @@ class SnowflakeIntrospectionMixin:
         Documentation: https://docs.snowflake.com/en/sql-reference/sql/show-tasks
 
         The Information Schema view index lists no ``TASKS`` view, so this is
-        the documented route. The ``SHOW`` statement renders the scope through
+        the documented route. The ``SHOW`` statement formats the scope through
         :class:`~...expression.introspection.show.SnowflakeShowStatement`; with no
         configured schema it emits the bare command, whose documented default
         is the current database. With a schema it emits ``IN SCHEMA`` so the

@@ -26,7 +26,7 @@ class SnowflakeWarehouseMixin:
         return True
 
     def validate_warehouse_gate(self) -> bool:
-        """One check: this dialect renders the feature. Returns True or raises."""
+        """One check: this dialect formats the feature. Returns True or raises."""
         if not self.supports_warehouse():
             raise UnsupportedFeatureError(self.name, 'WAREHOUSE')
         return True
@@ -34,10 +34,10 @@ class SnowflakeWarehouseMixin:
     def format_warehouse_options_expression(
         self, expr: "SnowflakeWarehouseOptionsExpression"
     ) -> Tuple[str, tuple]:
-        """Render the shared warehouse property set as ``KEY = value`` tokens.
+        """Format the shared warehouse property set as ``KEY = value`` tokens.
 
         The same nine properties appear on ``CREATE WAREHOUSE`` and on
-        ``ALTER WAREHOUSE ... SET``, in the same spelling, so they are rendered
+        ``ALTER WAREHOUSE ... SET``, in the same spelling, so they are formatted
         once here and the two statements ask for this clause. A property left
         ``None`` is omitted rather than written as a default -- the server's own
         default is the answer, and inventing one would silently override it.

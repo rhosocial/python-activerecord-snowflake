@@ -13,13 +13,13 @@ both on the ``COUNT`` reference page and in the ``SELECT`` grammar:
   <col> | ( <col>, ... )``.
 
 Neither override changes the plain forms: a bare ``*`` and a bare ``COUNT(*)``
-render exactly as core renders them, and the qualifier/alias rule is core's (the
+format exactly as core formats them, and the qualifier/alias rule is core's (the
 name the query itself uses), so it is delegated rather than restated.
 
 Each position has one formatter and one formatter only: the two methods below
-share no private renderer, because the defect this file was split from was
+share no private formatter, because the defect this file was split from was
 exactly a shared body reaching two independent spellings.  The grammar overlap
-(``*`` / ``rel.*``) is delegated to core's all-columns renderer inside each
+(``*`` / ``rel.*``) is delegated to core's all-columns formatter inside each
 method; the Snowflake-only filter is written once per method, so a change to one
 position cannot move the other.
 
@@ -50,12 +50,12 @@ from ..expression.value_types.wildcard import (
 )
 
 class SnowflakeWildcardMixin:
-    """Render Snowflake's filtered wildcards, and delegate everything else.
+    """Format Snowflake's filtered wildcards, and delegate everything else.
 
     Both methods test the *class*, never for a missing attribute: core's
     ``AllColumnsWildcard`` has no ``ilike`` at all, and probing for one anyway is
     the reflection the project's rule 9.8 forbids.  Anything that is not the
-    Snowflake node has no filter to render, so ``super()`` answers it -- which
+    Snowflake node has no filter to format, so ``super()`` answers it -- which
     keeps core's bare ``*`` and ``rel.*`` paths byte-identical.
     """
     # Ungated: each member names its own independent probe (or is only a spelling).
@@ -64,11 +64,11 @@ class SnowflakeWildcardMixin:
     def format_all_columns_wildcard(
         self, expr: "Union[AllColumnsWildcard, SnowflakeAllColumnsWildcard]"
     ) -> Tuple[str, tuple]:
-        """Render ``*`` / ``rel.*``, optionally followed by ``ILIKE`` / ``EXCLUDE``.
+        """Format ``*`` / ``rel.*``, optionally followed by ``ILIKE`` / ``EXCLUDE``.
 
         Self-contained: the asterisk half and the filter are both spelled here,
         because this is the select-list position's own grammar.  The asterisk
-        half is delegated to core's all-columns renderer (through a core node
+        half is delegated to core's all-columns formatter (through a core node
         carrying the same relation) so the qualifier rule -- alias when aliased,
         the qualified name otherwise -- is not restated; the filter is
         Snowflake's, and this method is its only writer for this position.
@@ -101,15 +101,15 @@ class SnowflakeWildcardMixin:
     def format_row_count_wildcard(
         self, expr: "Union[RowCountWildcard, SnowflakeRowCountWildcard]"
     ) -> Tuple[str, tuple]:
-        """Render ``COUNT``'s argument: the bare ``*``, or Snowflake's qualified form.
+        """Format ``COUNT``'s argument: the bare ``*``, or Snowflake's qualified form.
 
-        Core's node renders ``*`` and carries no relation; the Snowflake node adds
+        Core's node formats ``*`` and carries no relation; the Snowflake node adds
         one, and the reference defines the result as a different number.  The
         body is spelled here rather than borrowed from the select-list position:
         this formatter owns the row-count spelling outright, including the
         ``*`` / ``rel.*`` body, so the two positions cannot drift together.  The
         relation spelling itself is still delegated to core's all-columns
-        renderer, which is the single owner of "which name does this query call
+        formatter, which is the single owner of "which name does this query call
         the relation".
 
         Args:

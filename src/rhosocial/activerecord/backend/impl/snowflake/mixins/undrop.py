@@ -17,7 +17,7 @@ class SnowflakeUndropMixin:
         return True
 
     def validate_undrop_gate(self) -> bool:
-        """One check: this dialect renders the feature. Returns True or raises."""
+        """One check: this dialect formats the feature. Returns True or raises."""
         if not self.supports_undrop():
             raise UnsupportedFeatureError(self.name, 'UNDROP')
         return True

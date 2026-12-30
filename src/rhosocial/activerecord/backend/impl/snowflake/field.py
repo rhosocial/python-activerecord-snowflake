@@ -48,7 +48,7 @@ class SnowflakePKMixin:
             backend = self.__class__.backend()
             if backend is not None:
                 seq_name = self.__class__._snowflake_sequence_name
-                # The statement is built by the node and rendered by the
+                # The statement is created by the node and formatted by the
                 # dialect -- this layer collects a name and reads back a value,
                 # it does not spell SQL. ``backend.dialect`` is the instance the
                 # connection was opened with, so the node and the executor agree

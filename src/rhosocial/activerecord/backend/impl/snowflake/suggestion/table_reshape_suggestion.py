@@ -20,7 +20,7 @@ back up.
 
 The copy is always ``INSERT ... SELECT``.  Snowflake documents no row or
 parameter ceiling, only a SQL-text budget, so the backend reports the caller's
-chunk key and batch size and the ActiveRecord layer builds the batches; the
+chunk key and batch size and the ActiveRecord layer creates the batches; the
 answer carries no statement for that route.  When no chunk key can be derived
 the copy is refused rather than submitted as an unbounded single statement.
 
@@ -182,7 +182,7 @@ class SnowflakeTableReshapeSuggestionMixin:
         )
 
     def suggest_data_copy(self, request: DataCopyRequest) -> DataCopySuggestion:
-        """Answer ``INSERT ... SELECT``; the ActiveRecord layer builds batches."""
+        """Answer ``INSERT ... SELECT``; the ActiveRecord layer creates batches."""
         if not isinstance(request.source, Table) or not isinstance(request.target, Table):
             return DataCopySuggestion(
                 status=SuggestionAnswerStatus.REFUSED,

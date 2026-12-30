@@ -122,7 +122,7 @@ class SnowflakeBackendMixin(
     inherited from the suggestion package.
     """
 
-    #: The lazily built dialect, or ``None`` before it is first asked for.
+    #: The lazily created dialect, or ``None`` before it is first asked for.
     _dialect_cache: Any = None
 
     def _get_logger_name(self) -> str:
@@ -376,7 +376,7 @@ class SnowflakeBackendMixin(
 
     @staticmethod
     def _error_diagnostics(error: Exception, transient: Any) -> Dict[str, Any]:
-        """Build ``attach_diagnostics`` keyword arguments for a driver exception."""
+        """Create ``attach_diagnostics`` keyword arguments for a driver exception."""
         try:
             driver_code = error.errno
         except AttributeError:

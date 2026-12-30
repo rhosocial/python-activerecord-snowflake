@@ -227,7 +227,7 @@ class SnowflakeTypeParser:
         if word in self._SNOW_UUID_WORDS:
             return SnowflakeUuidType(dialect=dialect)
 
-        # A user-defined type reference renders as its quoted, optionally
+        # A user-defined type reference formats as its quoted, optionally
         # database- and schema-qualified name, and the catalog reports the same.
         parts = quoted_qualified_name(stripped)
         if parts is not None:

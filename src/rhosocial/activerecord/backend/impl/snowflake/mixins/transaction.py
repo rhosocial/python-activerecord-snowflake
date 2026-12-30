@@ -80,7 +80,7 @@ class SnowflakeTransactionMixin:
 
         The pair has no Snowflake spelling, so a request must fail closed --
         the same shape as every other probe-gated clause -- instead of being
-        silently dropped from the rendered statement.
+        silently dropped from the formatted statement.
         """
         wait = params.get("wait")
         no_wait = params.get("no_wait")
@@ -109,9 +109,9 @@ class SnowflakeTransactionMixin:
         :meth:`supports_deferrable_transaction` already answers ``False`` for,
         and no ``WAIT`` / ``NO WAIT`` clause, which
         :meth:`supports_transaction_wait` answers ``False`` for. The shared
-        formatter renders a bare ``BEGIN`` and ignores these pairs, so each
+        formatter formats a bare ``BEGIN`` and ignores these pairs, so each
         requested spelling is refused by name here instead of being silently
-        dropped. With neither pair set the base rendering is unchanged.
+        dropped. With neither pair set the base formatting is unchanged.
 
         https://docs.snowflake.com/en/sql-reference/sql/begin
         """
@@ -137,7 +137,7 @@ class SnowflakeTransactionMixin:
         """Format SET TRANSACTION statement for Snowflake.
 
         Snowflake only supports READ COMMITTED isolation level, so
-        no SET TRANSACTION is needed and the statement renders as nothing.
+        no SET TRANSACTION is needed and the statement formats as nothing.
         Its grammar has no ``WAIT`` / ``NO WAIT`` clause (and no SET
         TRANSACTION statement at all), so a requested spelling is refused by
         name rather than dropped along with the rest of the statement.

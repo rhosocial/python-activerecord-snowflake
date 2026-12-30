@@ -3,7 +3,7 @@
 
 Snowflake has no INSERT conflict clause; upsert is expressed through
 ``MERGE INTO``. The statement is the shared ``MergeStatement`` node and the
-shared formatter renders it: Snowflake's branches are ``WHEN MATCHED [AND
+shared formatter formats it: Snowflake's branches are ``WHEN MATCHED [AND
 condition] THEN UPDATE SET ... | DELETE`` and ``WHEN NOT MATCHED [AND
 condition] THEN INSERT ...`` -- no ``BY TARGET`` / ``BY SOURCE`` qualification
 and no ``DO NOTHING`` action.

@@ -3,7 +3,7 @@
 
 Snowflake has no ANSI ``TRIM(BOTH ... FROM ...)`` form. Its ``TRIM`` takes the
 string and an optional character set, and the direction is carried by separate
-``LTRIM`` / ``RTRIM`` functions, so the shared default renderer's output is not
+``LTRIM`` / ``RTRIM`` functions, so the shared default formatter's output is not
 merely differently spelled -- it is syntax the server rejects. The mapping is
 therefore a substitution of the function name plus a reordering of the operands:
 
@@ -21,7 +21,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class SnowflakeTrimMixin:
-    """Mixin rendering the TRIM family as Snowflake's TRIM/LTRIM/RTRIM."""
+    """Mixin formatting the TRIM family as Snowflake's TRIM/LTRIM/RTRIM."""
     # Ungated: each member names its own independent probe (or is only a spelling).
     __capability_gate__ = False
 

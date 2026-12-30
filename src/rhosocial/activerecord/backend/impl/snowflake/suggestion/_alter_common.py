@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/snowflake/suggestion/_alter_common.py
-"""Shared value builders for Snowflake's per-operation ALTER suggestion mixins.
+"""Shared value creators for Snowflake's per-operation ALTER suggestion mixins.
 
 Each ALTER operation has its own request class, protocol, method and frozen
 value class. These helpers assemble a decision a mixin already made into that
@@ -53,7 +53,7 @@ def _refused(
     honoured: Sequence[str] = (),
     reasons: Optional[Mapping[str, str]] = None,
 ) -> Any:
-    """Build one operation's explicit refusal.
+    """Create one operation's explicit refusal.
 
     At least one typed route must be named: another ALTER operation that can
     answer the same intent, or a route outside ALTER. The reason is repeated on
@@ -85,7 +85,7 @@ def _valued(
     requires_data: bool = False,
     rebuild: Any = None,
 ) -> Any:
-    """Build one operation's satisfied, valued answer.
+    """Create one operation's satisfied, valued answer.
 
     ``honoured`` defaults to every requested property; a mixin narrows it with
     ``reasons`` when the plan cannot honour one of them.  ``requires_data``

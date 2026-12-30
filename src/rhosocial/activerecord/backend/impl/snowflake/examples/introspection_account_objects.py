@@ -25,7 +25,7 @@ Credentials come from the same environment variables the test suite reads
 
 With no credentials the example prints exactly which variables are missing,
 exits with status 2, and contacts nothing: no connection is opened, no
-statement is built, and no row is invented. A partial environment -- an
+statement is created, and no row is invented. A partial environment -- an
 account and a user but no password and no key, say -- is refused the same way
 rather than half-run.
 
@@ -109,7 +109,7 @@ def _missing_settings() -> List[str]:
 
 
 def _config_from_env() -> Optional[SnowflakeConnectionConfig]:
-    """Build a connection config from the test suite's environment variables."""
+    """Create a connection config from the test suite's environment variables."""
     missing = _missing_settings()
     if missing:
         print(_SETUP_HELP, file=sys.stderr)

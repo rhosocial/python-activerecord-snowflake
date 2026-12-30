@@ -22,7 +22,7 @@ Three things about this server shape the answers:
   ``DATEDIFF`` rather than a column property.  A UUID is a 36-character string
   below 10.2, and the native ``UUID`` type of 10.2+ is declared with
   :class:`SnowflakeUuidType` (or ``UseSqlType``) rather than suggested here:
-  a suggestion has to render on every server version this dialect can describe,
+  a suggestion has to format on every server version this dialect can describe,
   and a version-gated word does not.
 
 Three families carry a parameter a bare annotation does not say: ``Vector``

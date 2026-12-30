@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/snowflake/suggestion/create_table_layout_suggestion.py
 """Snowflake's CREATE TABLE layout suggestion.
 
-Snowflake renders a table comment inline in ``CREATE TABLE`` (``COMMENT =
+Snowflake formats a table comment inline in ``CREATE TABLE`` (``COMMENT =
 'text'``) but has no inline index definitions -- indexes are standalone
 ``CREATE INDEX`` statements. A single statement therefore cannot carry both
 optional clauses, so the layout is ``SPLIT`` with ``inline_index=False`` and

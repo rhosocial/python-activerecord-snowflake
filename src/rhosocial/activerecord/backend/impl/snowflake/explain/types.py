@@ -6,7 +6,7 @@ Snowflake's grammar is::
     EXPLAIN [ USING { TABULAR | JSON | TEXT } ] <statement>
 
 **TABULAR is the default.** A bare ``EXPLAIN`` returns the structured plan, and
-that is what the dialect renders when the caller names no format. ``USING
+that is what the dialect formats when the caller names no format. ``USING
 TABULAR`` asks for the same shape explicitly. ``USING JSON`` and ``USING TEXT``
 each return a single ``content`` column instead.
 
@@ -61,7 +61,7 @@ __all__ = [
 class SnowflakeExplainFormat(str, Enum):
     """Which ``USING`` spelling produced a plan.
 
-    ``TABULAR`` also stands for the bare ``EXPLAIN`` the dialect renders when no
+    ``TABULAR`` also stands for the bare ``EXPLAIN`` the dialect formats when no
     format is named, because that is the server's default. The enum is this
     backend's own vocabulary: core's :class:`ExplainFormat` carries the
     ``FORMAT``-style names (``TEXT``, ``JSON``, ...) and has no member for the
@@ -79,7 +79,7 @@ class SnowflakeExplainFormat(str, Enum):
     def of_sql(cls, sql: str) -> "SnowflakeExplainFormat":
         """Read the format back from the ``EXPLAIN`` statement that ran.
 
-        Only this backend's own rendering is expected here: the dialect emits
+        Only this backend's own formatting is expected here: the dialect emits
         either ``EXPLAIN <stmt>``, ``EXPLAIN USING JSON <stmt>`` or ``EXPLAIN
         USING TEXT <stmt>``, with no comment between the keywords. A statement
         that is not an ``EXPLAIN`` at all cannot name a format, so it takes the

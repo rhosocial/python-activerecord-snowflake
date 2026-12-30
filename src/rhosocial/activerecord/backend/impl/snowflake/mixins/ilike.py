@@ -16,7 +16,7 @@ class SnowflakeILIKEMixin:
         return True
 
     def validate_ilike_gate(self) -> bool:
-        """One check: this dialect renders the feature. Returns True or raises."""
+        """One check: this dialect formats the feature. Returns True or raises."""
         if not self.supports_ilike():
             raise UnsupportedFeatureError(self.name, 'ILIKE')
         return True
@@ -37,8 +37,8 @@ class SnowflakeILIKEMixin:
         required positional argument: 'pattern'`` on every ILIKE, and Snowflake
         ILIKE was unreachable. Nothing caught it: the conformance tests check
         that a method of the right *name* exists, not that it can be called the
-        way the protocol calls it, and no test rendered an ``ILikePredicate``.
-        The round-trip matrix found it by constructing one and rendering it.
+        way the protocol calls it, and no test formatted an ``ILikePredicate``.
+        The round-trip matrix found it by constructing one and formatting it.
 
         The pattern is passed through unchanged, not lowercased as the shared
         ``LOWER(...) LIKE LOWER(...)`` default does. Case-insensitivity is the

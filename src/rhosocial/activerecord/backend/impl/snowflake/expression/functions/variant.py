@@ -48,7 +48,7 @@ class SnowflakeVariantPathAccessExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_variant_path_access_expression"
 
 
@@ -78,5 +78,5 @@ class SnowflakeVariantCastExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_variant_cast_expression"

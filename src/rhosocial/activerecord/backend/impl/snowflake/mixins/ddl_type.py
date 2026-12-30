@@ -88,17 +88,17 @@ class SnowflakeTypeDDLMixin(UserDefinedTypeMixin):
         self,
         expr: Union[CreateTypeStatement, AlterTypeStatement, DropTypeStatement],
     ) -> str:
-        """Render *expr*'s TYPE name as SQL.
+        """Format *expr*'s TYPE name as SQL.
 
-        The statement already holds the named object, so this asks it to render
+        The statement already holds the named object, so this asks it to format
         itself rather than rebuilding one from the namespace slots. That is the
         whole of the Snowflake contribution: ``"DB"."APP"."age"`` here and
         ``"age"`` where no namespaces were given both come from the slots the
-        object carries, decided by the shared renderer.
+        object carries, decided by the shared formatter.
 
         All three TYPE formatters reach the object through here, so this is also
         the one place the object kind is checked. An object carries its own
-        ``format_method``: handed a ``Table``, ``CREATE TYPE`` would render
+        ``format_method``: handed a ``Table``, ``CREATE TYPE`` would format
         ``CREATE TYPE "users"`` -- well-formed SQL naming a table -- and nothing
         would distinguish it from the right answer. The check is here rather than
         in the three callers because a check that has to be repeated three times
@@ -171,7 +171,7 @@ class SnowflakeTypeDDLMixin(UserDefinedTypeMixin):
             raise UnsupportedFeatureError(self.name, "DROP TYPE IF EXISTS")
         # ``cascade`` / ``restrict`` are declared only by this backend's
         # expression, which collects both flags and refuses neither at
-        # construction time: the render-time check below is the single gate.
+        # construction time: the format-time check below is the single gate.
         # It reads the fields rather than the class, so the gate holds even if
         # the expression arrives through a different re-export path.
         if isinstance(expr, SnowflakeDropTypeExpression):

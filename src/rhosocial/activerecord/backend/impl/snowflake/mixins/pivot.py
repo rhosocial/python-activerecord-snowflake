@@ -55,8 +55,8 @@ class SnowflakePivotMixin:
 
         The null-handling clause is optional in Snowflake's grammar:
         ``UNPIVOT [ { INCLUDE | EXCLUDE } NULLS ] (...)``. ``include_nulls``
-        renders ``INCLUDE NULLS``, ``exclude_nulls`` renders the explicit
-        ``EXCLUDE NULLS``, and neither renders no clause at all -- the server
+        formats ``INCLUDE NULLS``, ``exclude_nulls`` formats the explicit
+        ``EXCLUDE NULLS``, and neither formats no clause at all -- the server
         then applies its ``EXCLUDE NULLS`` default. The two parameters are
         mutually exclusive at construction, so the states cannot collide.
 

@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/snowflake/explain/mixins.py
 """Sync/async EXPLAIN mixins for the Snowflake backend.
 
-The core mixins own the two halves that are not Snowflake's: they build the
+The core mixins own the two halves that are not Snowflake's: they create the
 ``ExplainStatement`` from the dialect and run one ``fetch_all()``. These two
 classes own the half that is: they read the rows the server returned into
 :class:`SnowflakeExplainResult`.

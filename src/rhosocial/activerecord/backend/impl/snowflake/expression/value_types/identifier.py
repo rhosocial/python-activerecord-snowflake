@@ -42,5 +42,5 @@ class SnowflakeIdentifierExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_dynamic_identifier_expression"

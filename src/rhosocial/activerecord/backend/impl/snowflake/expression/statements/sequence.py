@@ -10,7 +10,7 @@ kind names the backend first.
 
 The node carries the alias too, because the only reason a statement calls it is
 to name the value it returns -- ``SELECT my_seq.NEXTVAL AS next_id`` -- and an
-alias applied by a caller would be SQL text built outside a formatter.
+alias applied by a caller would be SQL text created outside a formatter.
 """
 
 from typing import TYPE_CHECKING, Optional
@@ -28,7 +28,7 @@ class SnowflakeNextvalExpression(AliasableMixin, SQLValue):
 
     Attributes:
         sequence: The sequence's name, as it is written before the dot.
-        alias: Optional name for the value, rendered as ``AS <alias>``.
+        alias: Optional name for the value, formatted as ``AS <alias>``.
     """
 
     def __init__(
@@ -45,5 +45,5 @@ class SnowflakeNextvalExpression(AliasableMixin, SQLValue):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_snowflake_nextval_expression"

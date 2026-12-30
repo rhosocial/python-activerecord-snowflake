@@ -58,12 +58,12 @@ SNOWFLAKE_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
     bool: BooleanType(),
     int: IntegerType(),
     float: DoubleType(),
-    # A bare DecimalType renders NUMBER(38, 0), which truncates every fraction
+    # A bare DecimalType formats NUMBER(38, 0), which truncates every fraction
     # a Python Decimal may carry. Suggest a scale so an inferred column keeps
     # the value the writer supplied, as the other backends' default does.
     decimal.Decimal: DecimalType(precision=38, scale=9),
     # TEXT and VARCHAR are the same storage here; the concept stays TEXT and
-    # renders at Snowflake's own default width.
+    # formats at Snowflake's own default width.
     str: TextType(),
     bytes: BlobType(),
     bytearray: BlobType(),
@@ -71,7 +71,7 @@ SNOWFLAKE_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
     datetime.time: TimeType(),
     # An instant: the offset travels with the value, so the TZ spelling is the
     # one that keeps the instant across sessions. Millisecond precision matches
-    # the framework default and renders through format_data_type_timestamptz.
+    # the framework default and formats through format_data_type_timestamptz.
     AwareDatetime: TimestampTzType(precision=3),
     # Millisecond precision is what the framework's datetime carries; Snowflake
     # accepts 0-9 fractional-second digits.
@@ -79,7 +79,7 @@ SNOWFLAKE_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
     # No INTERVAL type: the value's text form is the carrier.
     datetime.timedelta: TextType(),
     # No UUID type before server 10.2; the native one is version-gated, so the
-    # 36-character form is the suggestion that renders everywhere.
+    # 36-character form is the suggestion that formats everywhere.
     uuid.UUID: VarCharType(length=36),
     # One semi-structured type serves every document format.
     dict: SnowflakeVariantType(),

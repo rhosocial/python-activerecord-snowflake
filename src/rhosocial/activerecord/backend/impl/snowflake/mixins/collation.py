@@ -23,7 +23,7 @@ class SnowflakeCollationMixin:
         # A schema-qualified collation is the one option the core node still
         # carries; Snowflake's collation specs are spec strings like 'en-ci'
         # and are never schema-qualified, so the option is refused rather than
-        # rendered. Core replaced the former open ``**collation_options`` bag
+        # formatted. Core replaced the former open ``**collation_options`` bag
         # with this named parameter, so the refusal names it directly.
         if expr.schema:
             raise UnsupportedFeatureError(self.name, "COLLATE options: schema")

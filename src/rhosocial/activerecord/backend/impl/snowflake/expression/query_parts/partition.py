@@ -55,7 +55,7 @@ class SnowflakeAlterTableClusteringStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this statement."""
+        """The dialect formatting method that formats this statement."""
         return "format_alter_table_clustering_statement"
 
 
@@ -77,7 +77,7 @@ class SnowflakeClusterByClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_cluster_by_clause"
 
 
@@ -86,7 +86,7 @@ class SnowflakeExternalPartitionClause(BaseExpression):
 
     External-table partitioning declares one or more partition **columns**;
     it has no RANGE/LIST/HASH method and no inline ``VALUES`` boundaries.
-    This expression therefore carries only the partition columns and renders
+    This expression therefore carries only the partition columns and formats
     the bare list; it is deliberately **not** a generic ``PartitionClause``,
     because its shape (no method) differs from declarative partitioning.
     SQL generation is delegated to ``dialect.format_external_partition_clause``.
@@ -102,5 +102,5 @@ class SnowflakeExternalPartitionClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_external_partition_clause"

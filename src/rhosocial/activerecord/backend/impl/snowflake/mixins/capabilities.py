@@ -33,7 +33,7 @@ class SnowflakeCapabilityMixin:
         recursive form adds only ``[ RECURSIVE ]``; whether a CTE is
         materialised is the optimizer's decision, with no user-level hint.
         Core's shared CTE formatter reads this probe and refuses either
-        spelling by name instead of rendering a hint the server rejects.
+        spelling by name instead of formatting a hint the server rejects.
 
         https://docs.snowflake.com/en/sql-reference/constructs/with
         """
@@ -95,7 +95,7 @@ class SnowflakeCapabilityMixin:
     # own ``format_explain_statement`` below. There is no ``supports_*`` probe
     # for the default shape: core's ``ExplainFormat`` vocabulary has no member
     # for it (a caller asking for nothing gets it), so only TEXT and JSON have
-    # format switches, and both must be rendered with their ``USING`` clause --
+    # format switches, and both must be formatted with their ``USING`` clause --
     # TEXT is not the spelling of the default. The option switches answer False;
     # the format switches answer for the ``USING`` spellings that exist.
     #
@@ -133,7 +133,7 @@ class SnowflakeCapabilityMixin:
 
         The switch answers whether the *spelling exists*, not whether it is what
         a bare ``EXPLAIN`` does. Snowflake's default is TABULAR, so a TEXT
-        request must carry its ``USING`` clause; the formatter below renders it.
+        request must carry its ``USING`` clause; the formatter below formats it.
         """
         return True
 
@@ -158,12 +158,12 @@ class SnowflakeCapabilityMixin:
         return False
 
     def format_explain_statement(self, expr: "ExplainStatement") -> Tuple[str, tuple]:
-        """Render ``EXPLAIN [USING TEXT|JSON] <statement>`` for Snowflake.
+        """Format ``EXPLAIN [USING TEXT|JSON] <statement>`` for Snowflake.
 
         A bare ``EXPLAIN`` is the default shape -- TABULAR -- and the one the
         result type reads as ``SnowflakeExplainFormat.TABULAR``. ``TEXT`` and
         ``JSON`` are *not* the default and each needs its own ``USING`` clause:
-        rendering either one bare would return the tabular plan under a name
+        formatting either one bare would return the tabular plan under a name
         that says otherwise. Every option Snowflake's grammar lacks is refused
         by name rather than dropped.
         """
@@ -385,7 +385,7 @@ class SnowflakeCapabilityMixin:
 
         The reference grammar spells the property ``{ AUTOINCREMENT | IDENTITY }
         [ ( start_num , step_num ) | START <num> INCREMENT <num> ]``; this
-        dialect renders the parenthesised ``IDENTITY`` spelling. The bare
+        dialect formats the parenthesised ``IDENTITY`` spelling. The bare
         ``AUTOINCREMENT`` keyword is the same mechanism and is deliberately not
         answered by :meth:`supports_auto_increment_column`, which answers for
         core's separate parameterless marker.
@@ -399,7 +399,7 @@ class SnowflakeCapabilityMixin:
         values -- the reference warns that a manual insert can collide with a
         generated value, which is ``BY DEFAULT`` semantics. ``ALWAYS``, where
         the server refuses user-supplied values, has no spelling at all, so the
-        formatter refuses it rather than rendering a downgraded clause.
+        formatter refuses it rather than formatting a downgraded clause.
         """
         return False
 
@@ -407,7 +407,7 @@ class SnowflakeCapabilityMixin:
         """Snowflake's ``IDENTITY`` accepts the start value.
 
         Both reference spellings carry it: ``IDENTITY( <start_num> , <step_num>
-        )`` and ``IDENTITY START <num> INCREMENT <num>``. This dialect renders
+        )`` and ``IDENTITY START <num> INCREMENT <num>``. This dialect formats
         the parenthesised form.
         """
         return True
@@ -425,7 +425,7 @@ class SnowflakeCapabilityMixin:
         The reference grammar gives the property exactly two parameter
         spellings -- the ``( start_num , step_num )`` pair and ``START <num>
         INCREMENT <num>`` -- plus ``ORDER | NOORDER``. There is no minimum-value
-        clause to render, so a request is refused rather than dropped.
+        clause to format, so a request is refused rather than dropped.
         """
         return False
 
@@ -457,7 +457,7 @@ class SnowflakeCapabilityMixin:
 
         Two independent reference pages carry the tail: the column definition
         on the ``CREATE TABLE`` page, and ``tableColumnAction`` on the
-        ``ALTER TABLE`` page. The renderer spells the negative form through
+        ``ALTER TABLE`` page. The formatter spells the negative form through
         :meth:`identity_order_keyword`, which this dialect overrides to
         ``NOORDER``; the keyword belongs after the parenthesis group.
 
@@ -472,7 +472,7 @@ class SnowflakeCapabilityMixin:
         The reference grammar gives the property exactly two parameter
         spellings -- the ``( start_num , step_num )`` pair and ``START <num>
         INCREMENT <num>`` -- plus ``ORDER | NOORDER``. There is no cache clause
-        to render, so a request is refused rather than dropped. See
+        to format, so a request is refused rather than dropped. See
         :meth:`supports_identity_order` for the two reference pages.
         """
         return False
@@ -483,11 +483,11 @@ class SnowflakeCapabilityMixin:
         Snowflake's keyword is ``AUTOINCREMENT`` -- one word, no underscore --
         and it is a *synonym of* ``IDENTITY``, so like ``IDENTITY`` it carries
         the ``( start_num , step_num )`` / ``START ... INCREMENT ...`` /
-        ``ORDER`` tail. Core's parameterless ``AutoIncrementClause`` renders the
+        ``ORDER`` tail. Core's parameterless ``AutoIncrementClause`` formats the
         two-word ``AUTO_INCREMENT`` spelling, which is not in Snowflake's
         grammar, so the probe answers ``False`` and the marker is refused.
         Parameterised key generation is carried by ``IdentityClause`` and
-        rendered as ``IDENTITY(seed, step)``.
+        formatted as ``IDENTITY(seed, step)``.
         """
         return False
 
@@ -518,17 +518,17 @@ class SnowflakeCapabilityMixin:
         return True
 
     def alter_column_type_action(self, old_col, new_col):
-        """Build the in-place type-change action (MODIFY COLUMN)."""
+        """Create the in-place type-change action (MODIFY COLUMN)."""
         from rhosocial.activerecord.backend.expression.statements import ModifyColumnAction
 
         return ModifyColumnAction(self, column=new_col)
 
     def format_modify_column_action(self, expr: "ModifyColumnAction") -> Tuple[str, tuple]:
-        """Render Snowflake ALTER TABLE ... MODIFY COLUMN <col> <type>.
+        """Format Snowflake ALTER TABLE ... MODIFY COLUMN <col> <type>.
 
         The MODIFY path re-spells the column's inline constraint list, which
         Snowflake accepts on a column type change: NOT NULL, NULL and DEFAULT.
-        The other kinds cannot ride this action and are not rendered here; the
+        The other kinds cannot ride this action and are not formatted here; the
         original list is not filtered down to these three (a PK is skipped, not
         refused) because this is a *re-spelling* of an already-validated column,
         not a new declaration.
@@ -556,7 +556,7 @@ class SnowflakeCapabilityMixin:
                 # A DDL position accepts no bind parameters: the value has to
                 # be written into the statement text, escaped and quoted the
                 # way ``DEFAULT`` does everywhere else. Without ``inline=True``
-                # this renders ``DEFAULT %s`` and discards the parameters,
+                # this formats ``DEFAULT %s`` and discards the parameters,
                 # which is an unexecutable column re-specification.
                 value_sql, _ = Parameter(self, branch.value, inline=True).to_sql()
                 parts.append(f"DEFAULT {value_sql}")
@@ -580,7 +580,7 @@ class SnowflakeCapabilityMixin:
         non-sequence one, needs the full column re-specification ``MODIFY
         COLUMN <col> <type> [ DEFAULT <value> ] ...``, which carries the type an
         ``ALTER COLUMN`` action does not. The formatter refuses that request by
-        name instead of rendering a ``SET DEFAULT`` the server rejects.
+        name instead of formatting a ``SET DEFAULT`` the server rejects.
 
         https://docs.snowflake.com/en/sql-reference/sql/alter-table-column
         """
@@ -592,7 +592,7 @@ class SnowflakeCapabilityMixin:
         The reference grammar carries it as one ``ALTER COLUMN`` action --
         ``[ COLUMN ] <col1_name> { [ SET ] NOT NULL | DROP NOT NULL }`` -- and
         the action table lists "Change the nullability of a column (i.e. ``SET
-        NOT NULL`` or ``DROP NOT NULL``)" as supported. Core renders exactly
+        NOT NULL`` or ``DROP NOT NULL``)" as supported. Core formats exactly
         those two spellings, so the probe answers ``True``.
 
         Runtime data state can still make a valid request fail: setting
@@ -618,7 +618,7 @@ class SnowflakeCapabilityMixin:
         return True
 
     def format_json_function_expression(self, expr) -> Tuple[str, tuple]:
-        """Render a JSON path with GET_PATH.
+        """Format a JSON path with GET_PATH.
 
         GET_PATH takes a variant path — ``a.b[0]`` — where the shared jsonpath
         syntax leads with ``$.``, so the leading marker goes and the notation

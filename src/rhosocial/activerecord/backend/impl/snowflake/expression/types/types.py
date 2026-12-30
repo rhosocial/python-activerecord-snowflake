@@ -32,7 +32,7 @@ named in
 :meth:`~...mixins.data_type.SnowflakeTypeSupportMixin.suggest_substitute_types`
 rather than being faked with a formatter.
 
-One class here is **conditional**: :class:`SnowflakeUuidType` renders the
+One class here is **conditional**: :class:`SnowflakeUuidType` formats the
 native ``UUID`` that arrived in server release 10.2, so the dialect refuses it
 below that and keeps substituting ``VARCHAR`` there — see
 ``SNOWFLAKE_UUID_TYPE_MIN_VERSION`` and the formatter.
@@ -45,7 +45,7 @@ family".  So ``SnowflakeVarcharType`` derives from ``VarCharType`` because a
 Snowflake ``VARCHAR`` **is** a variable-length character string, and
 ``SnowflakeGeographyType`` sits directly on ``DataType`` because a spatial type
 is not a kind of any core concept.  There are no family/grouping nodes to
-inherit from, no mixins, and no diamond edges: rendering never happens on a
+inherit from, no mixins, and no diamond edges: formatting never happens on a
 type either, it goes ``DataType.to_sql()`` →
 ``dialect.format_data_type(self)`` → ``format_data_type_<name>``.
 """
@@ -104,11 +104,11 @@ class SnowflakeNumberType(DecimalType):
     What is Snowflake's is the ceiling: at most 38 significant digits and a
     maximum scale of 37, checked by
     :meth:`~...mixins.data_type.SnowflakeTypeSupportMixin._validate_number_precision`
-    at render time.
+    at format time.
 
     ``scale`` is part of this type's identity — core puts it in ``PARAMETERS`` —
     and Snowflake's ``NUMBER(precision, scale)`` really does take one, so it is
-    rendered and never discarded.  The one thing Snowflake has no spelling for
+    formatted and never discarded.  The one thing Snowflake has no spelling for
     is a scale without a precision, so that combination is refused; see
     :meth:`~...mixins.data_type.SnowflakeTypeSupportMixin._format_number`.
     https://docs.snowflake.com/en/sql-reference/data-types-numeric
@@ -188,7 +188,7 @@ class SnowflakeBooleanType(BooleanType):
 # ========== Timestamp Variants ==========
 
 class SnowflakeTimestampLtzType(TimestampType):
-    """Snowflake ``TIMESTAMP_LTZ`` — stored UTC, rendered in the session zone.
+    """Snowflake ``TIMESTAMP_LTZ`` — stored UTC, formatted in the session zone.
 
     Base: :class:`TimestampType`.  All three Snowflake timestamp types carry a
     date and a time of day, which is exactly what ``TimestampType`` means, and
@@ -239,7 +239,7 @@ class SnowflakeTimestampTzType(TimestampType):
     the shape of the timestamp.  Deriving from core ``TimestampTzType`` instead
     would claim this is the ANSI ``TIMESTAMP WITH TIME ZONE`` type, which is
     not what ``TIMESTAMP_TZ`` is — Snowflake spells and stores it its own way,
-    and this dialect renders that word.
+    and this dialect formats that word.
 
     Here the offset travels with the value, so the column reads back the same
     instant it was written regardless of the session time zone.
@@ -291,7 +291,7 @@ class SnowflakeBinaryType(BlobType):
     with a default maximum of 8,388,608.  There is no fixed-length versus
     variable-length binary pair on this backend, because there is only one
     binary type — which is why core ``BinaryType``/``VarBinaryType`` are
-    *substituted* rather than rendered (see ``suggest_substitute_types()``).
+    *substituted* rather than formatted (see ``suggest_substitute_types()``).
 
     The optional ``length`` is Snowflake's own: ``BINARY(n)`` declares the
     maximum number of bytes and defaults to 8,388,608.  It is kept in
@@ -387,7 +387,7 @@ class SnowflakeObjectType(JsonType):
     keys are decided*: the semi-structured ``OBJECT`` has no declared key set,
     and it is this dialect's ``SnowflakeObjectType`` — not a subclass of
     ``SnowflakeVariantType`` — that stands for both, because a structured
-    ``OBJECT(k V, ...)`` is the same expression rendered as ``OBJECT``.
+    ``OBJECT(k V, ...)`` is the same expression formatted as ``OBJECT``.
     """
 
     name = "snowflake_object"
@@ -401,13 +401,13 @@ class SnowflakeArrayType(ArrayType):
     parameterised ``T[]``: a bare Snowflake ``ARRAY`` column is the
     semi-structured form, whose elements are ``VARIANT`` and whose element type
     is declared nowhere — the structured form spells it ``ARRAY(NUMBER)`` and is
-    a different thing.  This class therefore renders the untyped word ``ARRAY``
+    a different thing.  This class therefore formats the untyped word ``ARRAY``
     and its ``element_type`` records nothing the server knows; that is also why
-    core ``ArrayType`` is *substituted* rather than rendered here.
+    core ``ArrayType`` is *substituted* rather than formatted here.
 
     Equality compares the element type rather than the element instance, so two
     arrays of the same element type are equal however their defaults were
-    built, and ``dimensions`` is ignored for the same reason — it is the axis
+    created, and ``dimensions`` is ignored for the same reason — it is the axis
     Snowflake's ``ARRAY`` does not have.
     """
 
@@ -464,11 +464,11 @@ class SnowflakeUserDefinedType(DataType):
 
     A UDT is a named type created by ``CREATE TYPE`` and referenced by name, so
     its namespace is the shared one: *database_name* is the catalog slot and
-    *schema_name* the schema slot. The slots are validated while rendering
-    rather than here -- building the shared
-    :class:`~rhosocial.activerecord.backend.expression.objects.Type` rejects a
-    blank slot, and the dialect rejects a database with no schema -- so this
-    class only records what the caller asked for.
+    *schema_name* the schema slot. The slots are validated while formatting
+    rather than here -- the shared
+    :class:`~rhosocial.activerecord.backend.expression.objects.Type` constructor
+    rejects a blank slot, and the dialect rejects a database with no schema -- so
+    this class only records what the caller asked for.
 
     Deliberately not derived from a core concept: core has no "named type"
     reference. It is neither an object nor a variant -- a UDT carries a field

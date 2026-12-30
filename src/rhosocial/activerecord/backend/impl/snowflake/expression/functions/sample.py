@@ -36,7 +36,7 @@ class SnowflakeSampleForm(str, Enum):
     """
     #: A member *is* the word it carries: ``str()`` and f-string
     #: interpolation must yield the value, not ``ClassName.MEMBER``, or the
-    #: rendered SQL and the artifact would carry the Python spelling.
+    #: formatted SQL and the artifact would carry the Python spelling.
     #: ``(str, Enum)`` alone does not give that -- ``Enum.__str__`` wins --
     #: so it is stated here once.
     __str__ = str.__str__
@@ -53,7 +53,7 @@ class SnowflakeSamplingMethod(str, Enum):
     """
     #: A member *is* the word it carries: ``str()`` and f-string
     #: interpolation must yield the value, not ``ClassName.MEMBER``, or the
-    #: rendered SQL and the artifact would carry the Python spelling.
+    #: formatted SQL and the artifact would carry the Python spelling.
     #: ``(str, Enum)`` alone does not give that -- ``Enum.__str__`` wins --
     #: so it is stated here once.
     __str__ = str.__str__
@@ -68,7 +68,7 @@ class SnowflakeSampleExpression(BaseExpression):
     Attributes:
         form: :class:`SnowflakeSampleForm` — ``SAMPLE`` or ``TABLESAMPLE``.
         count: Row count (``10 ROWS``) or percentage (``0.5``).
-        is_percent: Render the count as a percentage rather than ``N ROWS``.
+        is_percent: Format the count as a percentage rather than ``N ROWS``.
         sampling_method: Optional :class:`SnowflakeSamplingMethod`.
         seed: Optional ``REPEATABLE`` seed value.
     """
@@ -92,5 +92,5 @@ class SnowflakeSampleExpression(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_sampling_clause"

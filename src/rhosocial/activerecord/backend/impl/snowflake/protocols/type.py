@@ -4,7 +4,7 @@
 Feature Source: Snowflake native
 
 This dialect owns a whole family of types of its own — the ``snowflake_``-named
-data types it renders in addition to the core concepts — and that family has
+data types it formats in addition to the core concepts — and that family has
 two members that do **not** follow the ``format_data_type_<name>`` /
 ``supports_data_type_<name>`` naming convention as unconditional answers,
 because they are *conditional*: Snowflake's ``CREATE TYPE`` arrived in server
@@ -38,7 +38,7 @@ class SnowflakeTypeSupport(DataTypeSupport, Protocol):
     """
 
     def supports_data_type_snowflake_user_defined(self) -> bool:
-        """Whether a reference to a user-defined type can be rendered.
+        """Whether a reference to a user-defined type can be formatted.
 
         False below Snowflake 10.8, which has no ``CREATE TYPE`` — and so no
         name for the reference to name.  Declaring the gate separately from the
@@ -50,7 +50,7 @@ class SnowflakeTypeSupport(DataTypeSupport, Protocol):
         ...
 
     def supports_data_type_snowflake_uuid(self) -> bool:
-        """Whether the native ``UUID`` column type can be rendered.
+        """Whether the native ``UUID`` column type can be formatted.
 
         False below Snowflake 10.2, which has no ``UUID`` type at all: the
         release notes for 10.2 announce it under "SQL updates" as "New UUID data

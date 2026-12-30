@@ -8,7 +8,7 @@ Time travel is a *clause*, never part of an object's name. Snowflake spells it
 
 Keeping it here is what lets the relation itself stay a plain three-level name.
 Folding the suffix into the name instead is what used to force a per-engine
-``format_table`` override: the name renderer would have to know about
+``format_table`` override: the name formatter would have to know about
 clauses, and ``db.schema.table`` could no longer come from the shared one.
 """
 
@@ -42,7 +42,7 @@ class SnowflakeTimeTravelMixin:
         return True
 
     def validate_time_travel_gate(self) -> bool:
-        """One check: this dialect renders the feature. Returns True or raises."""
+        """One check: this dialect formats the feature. Returns True or raises."""
         if not self.supports_time_travel():
             raise UnsupportedFeatureError(self.name, 'TIME TRAVEL')
         return True

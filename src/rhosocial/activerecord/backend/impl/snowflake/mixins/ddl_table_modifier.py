@@ -8,7 +8,7 @@ Snowflake table DDL differs from the SQL standard in several ways:
 - ``ADD SEARCH OPTIMIZATION`` for fast equality/pruning lookups.
 
 These formatters are independently callable; the generic core
-``TableMixin`` CREATE TABLE renderer is not modified.
+``TableMixin`` CREATE TABLE formatter is not modified.
 """
 
 from typing import Tuple, TYPE_CHECKING, Union
@@ -61,7 +61,7 @@ class SnowflakeTableModifierMixin:
 
         Snowflake accepts either header qualifier alone and never both; see
         :meth:`supports_if_not_exists_table`. Only the pairing is checked here,
-        so every other CREATE TABLE form keeps the shared rendering.
+        so every other CREATE TABLE form keeps the shared formatting.
         """
         from rhosocial.activerecord.backend.dialect.exceptions import (
             UnsupportedFeatureError,
@@ -147,7 +147,7 @@ class SnowflakeTableModifierMixin:
 
         Raises:
             TypeError: Either side is not a ``Table``.  Another object kind
-                would have had its own name rendered as the table's.
+                would have had its own name formatted as the table's.
         """
         from rhosocial.activerecord.backend.expression.objects import Table
 
@@ -181,7 +181,7 @@ class SnowflakeTableModifierMixin:
     ) -> Tuple[str, tuple]:
         """Format the CREATE header modifiers for Snowflake.
 
-        Accepts both the generic ``CreateTableOptions`` (renders ``OR REPLACE``)
+        Accepts both the generic ``CreateTableOptions`` (formats ``OR REPLACE``)
         and the Snowflake ``SnowflakeCreateTableOptions`` (adds ``TRANSIENT``).
         """
         from rhosocial.activerecord.backend.dialect.exceptions import (
@@ -206,7 +206,7 @@ class SnowflakeTableModifierMixin:
 
         Snowflake natively supports both the inline ``COMMENT = 'text'`` table
         option and the standalone ``COMMENT ON`` statement; the inline path is
-        the rendering path, so the capability advertises True.
+        the formatting path, so the capability advertises True.
         """
         return True
 
@@ -215,17 +215,17 @@ class SnowflakeTableModifierMixin:
 
         Snowflake natively supports ``COMMENT [IF EXISTS] ON <object> IS
         'text'`` for tables, columns, views, and other objects; the generic
-        :class:`CommentMixin` rendering is used as-is.
+        :class:`CommentMixin` formatting is used as-is.
         """
         return True
 
     def format_table_comment(self, expr: str) -> Tuple[str, tuple]:
-        """Render a table-level ``COMMENT = 'text'`` option.
+        """Format a table-level ``COMMENT = 'text'`` option.
 
         Snowflake's table-level comment form carries the ``=`` sign (unlike
         the bare ``COMMENT 'text'`` of MySQL/MariaDB/ClickHouse, which the
-        generic core rendering emits); the column-level form stays bare and
-        is rendered by the generic ``format_column_definition``.
+        generic core formatting emits); the column-level form stays bare and
+        is formatted by the generic ``format_column_definition``.
         """
         escaped = self.escape_sql_string(expr)
         return f"COMMENT = '{escaped}'", ()

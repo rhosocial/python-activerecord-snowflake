@@ -12,14 +12,14 @@ declaration no longer declares and add what it newly declares.  Snowflake's
 
 Core's enriched point carries the live ``TableConstraint`` declarations
 (``old_constraint_declarations`` / ``new_constraint_declarations``), whose
-``branch`` keeps the kind.  That is enough to build both halves for the key
+``branch`` keeps the kind.  That is enough to create both halves for the key
 kinds (PRIMARY KEY / UNIQUE / FOREIGN KEY):
 
-* removal -- ``DropTableConstraintAction(constraint=<decl>)`` rendered as
+* removal -- ``DropTableConstraintAction(constraint=<decl>)`` formatted as
   ``DROP PRIMARY KEY`` / ``DROP UNIQUE (cols)`` / ``DROP FOREIGN KEY (cols)``;
   a named constraint still uses the by-kind form, so the chain does not depend
   on a name Snowflake may have generated;
-* addition -- ``AddTableConstraintAction(<decl>)`` rendered from the same
+* addition -- ``AddTableConstraintAction(<decl>)`` formatted from the same
   declaration;
 * a same-name redefinition is drop-then-add, because the old declaration no
   longer matches the new one.
@@ -34,13 +34,13 @@ What is still refused, and why the answer is the explicit ``False``
 2. **A CHECK cannot be added by this node.**  ``ALTER TABLE ... ADD CONSTRAINT
    ... CHECK`` requires ``ENABLE NOVALIDATE`` on a standard table; the
    ``AddTableConstraintAction`` / ``TableConstraint`` nodes do not carry that
-   combined property, so a rendered ADD would omit a required token.  A hybrid
+   combined property, so a formatted ADD would omit a required token.  A hybrid
    table forbids the ADD outright, and this backend does not model hybrid
    tables.  Any transition whose new side carries a CHECK is therefore refused.
-3. **Properties the dialect refuses to render.**  ``ENFORCED`` / ``NOT
+3. **Properties the dialect refuses to format.**  ``ENFORCED`` / ``NOT
    ENFORCED``, ``DEFERRABLE`` / ``INITIALLY``, and the ``NOT VALID`` spelling
    are all declined by this dialect's probes (see :mod:`.constraint`), so an
-   ADD carrying one would fail at render time; the suggestion refuses instead.
+   ADD carrying one would fail at format time; the suggestion refuses instead.
 4. **Kinds with no kind alternative.**  Only PRIMARY KEY / UNIQUE / FOREIGN KEY
    are in the ``DROP`` kind list; an unnamed declaration of any other branch
    has no address, so the transition is refused rather than guessed.
@@ -142,8 +142,8 @@ def _freeze(value: Any) -> Any:
     """A comparable projection of a declaration value.
 
     Mirrors core's projection of the same name: it walks ``get_params`` so two
-    separately built expressions of the same shape compare equal without
-    rendering SQL or depending on an object's address.  It is local because it
+    separately created expressions of the same shape compare equal without
+    formatting SQL or depending on an object's address.  It is local because it
     answers a backend question -- "is this the same declaration?" -- that must
     not be coupled to a private core helper.
     """
@@ -216,7 +216,7 @@ class SnowflakeTableConstraintChangeSuggestionMixin:
     ) -> TableConstraintChangeSuggestion:
         """Answer with the ADD / DROP chain, a no-change answer, or a refusal.
 
-        The chain is built only from the live declarations the request carries.
+        The chain is created only from the live declarations the request carries.
         Drops precede adds; a same-name redefinition is both. A transition whose
         every step is not expressible is refused as a whole, never as a partial
         chain.

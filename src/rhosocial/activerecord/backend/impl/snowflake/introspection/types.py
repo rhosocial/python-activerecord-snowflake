@@ -218,7 +218,7 @@ class SnowflakeTableStorageMetrics:
         costs, which is the documented reason the column exists. The
         introspector's query keeps only the current version, so this is
         ``False`` for every value it returns; it is defined here so a caller
-        that builds the object from a wider query can still ask.
+        that creates the object from a wider query can still ask.
         """
         return self.table_dropped is not None
 
@@ -247,7 +247,7 @@ class SnowflakeRoutineInfo:
     https://docs.snowflake.com/en/sql-reference/info-schema/procedures.
 
     ``argument_signature`` is the view's own spelling (for example
-    ``(VARCHAR, NUMBER)``), not a re-rendered Python signature: it is the text
+    ``(VARCHAR, NUMBER)``), not a re-formatted Python signature: it is the text
     Snowflake uses to distinguish overloads, and rewriting it would lose that
     identity.
 

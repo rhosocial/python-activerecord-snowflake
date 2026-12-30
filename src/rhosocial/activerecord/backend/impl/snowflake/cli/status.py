@@ -4,7 +4,7 @@
 The five views are the five questions the shared status introspector answers:
 the whole overview, account parameters, warehouse compute, storage and the
 visible databases. ``all`` is a nested document, so csv/tsv fall back to JSON;
-the other four are flat record sets and render through the selected provider.
+the other four are flat record sets and format through the selected provider.
 
 The statements behind them are reviewed against Snowflake's documentation and
 have not been run against a real account -- this repository has none. See
