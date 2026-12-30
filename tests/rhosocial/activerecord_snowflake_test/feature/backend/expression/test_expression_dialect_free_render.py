@@ -17,7 +17,7 @@ import importlib
 import inspect
 import pkgutil
 
-from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression, RenderDialect
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression, FormatDialect
 from rhosocial.activerecord.backend.impl.snowflake.dialect import SnowflakeDialect
 from rhosocial.activerecord.backend.impl.snowflake.expression.introspection.show import (
     SnowflakeShowObjectType,
@@ -80,7 +80,7 @@ def test_a_dialect_free_show_statement_renders_through_to_sql():
     """A node built without a backend renders under a render-time dialect."""
     statement = SnowflakeShowStatement(None, **_show())
 
-    with RenderDialect(SnowflakeDialect()):
+    with FormatDialect(SnowflakeDialect()):
         assert statement.to_sql() == (EXPECTED_SHOW, ())
 
 
@@ -90,7 +90,7 @@ def test_the_supplied_dialect_and_a_construction_time_binding_agree():
     unbound = SnowflakeShowStatement(None, **_show())
     bound = SnowflakeShowStatement(dialect, **_show())
 
-    with RenderDialect(dialect):
+    with FormatDialect(dialect):
         assert unbound.to_sql() == bound.to_sql()
 
 
