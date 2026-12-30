@@ -14,7 +14,7 @@ awaits nothing; ``AsyncSnowflakeExplainBackendMixin`` subclasses
 calls or delegates to the other: the async track is not the sync track wrapped
 in an executor, and a change to one cannot move the other. What they share is
 the parse rule, and that rule lives in the result model
-(:meth:`SnowflakeExplainResult.build`), which is not a backend at all.
+(:meth:`SnowflakeExplainResult.create`), which is not a backend at all.
 
 Both are mixed in *before* the backend's other bases, because
 ``_ExplainMixinBase`` -- the core mixins' shared base -- defines a default
@@ -51,7 +51,7 @@ class SnowflakeExplainBackendMixin(SyncExplainBackendMixin):
         duration: float,
     ) -> SnowflakeExplainResult:
         """Return the typed result for the rows the synchronous path fetched."""
-        return SnowflakeExplainResult.build(raw_rows, sql, duration)
+        return SnowflakeExplainResult.create(raw_rows, sql, duration)
 
 
 class AsyncSnowflakeExplainBackendMixin(AsyncExplainBackendMixin):
@@ -68,4 +68,4 @@ class AsyncSnowflakeExplainBackendMixin(AsyncExplainBackendMixin):
         duration: float,
     ) -> SnowflakeExplainResult:
         """Return the typed result for the rows the asynchronous path fetched."""
-        return SnowflakeExplainResult.build(raw_rows, sql, duration)
+        return SnowflakeExplainResult.create(raw_rows, sql, duration)

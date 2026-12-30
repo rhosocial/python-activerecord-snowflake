@@ -211,7 +211,7 @@ class SnowflakeExplainResult(BaseExplainResult):
     so a caller that wants the driver's own dictionaries still has them.
 
     Planned refusals
-        :meth:`build` refuses a row whose columns do not belong to the
+        :meth:`create` refuses a row whose columns do not belong to the
         claimed shape -- a ``content`` row in a TABULAR result, a plan column
         in a TEXT/JSON result, or a TEXT/JSON row with no ``content`` -- and a
         row carrying a column spelling the model does not know. The check is
@@ -236,13 +236,13 @@ class SnowflakeExplainResult(BaseExplainResult):
     format: SnowflakeExplainFormat = SnowflakeExplainFormat.TABULAR
 
     @classmethod
-    def build(
+    def create(
         cls,
         raw_rows: List[Dict[str, Any]],
         sql: str,
         duration: float,
     ) -> "SnowflakeExplainResult":
-        """Build the typed result from the rows ``fetch_all()`` returned.
+        """Create the typed result from the rows ``fetch_all()`` returned.
 
         Args:
             raw_rows: Row dictionaries as the backend's result pipeline

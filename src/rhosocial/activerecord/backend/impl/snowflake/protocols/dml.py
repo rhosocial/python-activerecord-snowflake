@@ -31,9 +31,3 @@ class SnowflakeDMLSupport(Protocol):
     ) -> Tuple[str, tuple]:
         """Format an INSERT statement (honours the ``overwrite`` option)."""
         ...
-
-    def _render_insert_overwrite(
-        self, expr: "InsertStatement"
-    ) -> Tuple[str, tuple]:
-        """Format an INSERT OVERWRITE statement."""
-        ...

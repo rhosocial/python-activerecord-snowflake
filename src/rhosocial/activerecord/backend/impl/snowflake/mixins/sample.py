@@ -20,38 +20,10 @@ class SnowflakeSampleMixin:
         """Snowflake supports the TABLESAMPLE clause."""
         return True
 
-    def _render_sample_expression(
-        self, expr: "SnowflakeSampleExpression"
-    ) -> Tuple[str, tuple]:
-        """Format a ``SAMPLE`` clause.
-
-        Args:
-            expr: :class:`SnowflakeSampleExpression`.
-
-        Returns:
-            Tuple of (SQL string, empty params tuple).
-
-        """
-        return self.format_sampling_clause(expr)
-
-    def _render_tablesample_clause(
-        self, expr: "SnowflakeSampleExpression"
-    ) -> Tuple[str, tuple]:
-        """Format a ``TABLESAMPLE`` clause.
-
-        Args:
-            expr: :class:`SnowflakeSampleExpression`.
-
-        Returns:
-            Tuple of (SQL string, empty params tuple).
-
-        """
-        return self.format_sampling_clause(expr)
-
     def format_sampling_clause(
         self, expr: "SnowflakeSampleExpression"
     ) -> Tuple[str, tuple]:
-        """Render a sampling clause.
+        """Format a sampling clause.
 
         Emits ``{keyword} [method] ({count} ROWS | {percentage})
         [REPEATABLE ({seed})]``.

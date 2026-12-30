@@ -29,14 +29,8 @@ class SnowflakeSampleSupport(Protocol):
         """Whether the TABLESAMPLE clause is supported."""
         ...
 
-    def _render_sample_expression(
+    def format_sampling_clause(
         self, expr: "SnowflakeSampleExpression"
     ) -> Tuple[str, tuple]:
-        """Format a SAMPLE clause."""
-        ...
-
-    def _render_tablesample_clause(
-        self, expr: "SnowflakeSampleExpression"
-    ) -> Tuple[str, tuple]:
-        """Format a TABLESAMPLE clause."""
+        """Format a sampling clause (``SAMPLE`` or ``TABLESAMPLE``)."""
         ...

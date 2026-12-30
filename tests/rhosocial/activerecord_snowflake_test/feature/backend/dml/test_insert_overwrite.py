@@ -68,10 +68,14 @@ class TestSnowflakeInsertOverwrite:
         assert params == ()
 
     def test_insert_overwrite_standalone(self, dialect, select_source):
-        expr = InsertStatement(
-            dialect, into=Table(dialect, "t"), source=select_source, columns=["id", "name"]
+        expr = SnowflakeInsertExpression(
+            dialect,
+            into=Table(dialect, "t"),
+            source=select_source,
+            columns=["id", "name"],
+            overwrite=True,
         )
-        sql, _ = dialect._render_insert_overwrite(expr)
+        sql, _ = dialect.format_insert_statement(expr)
         assert sql.startswith("INSERT OVERWRITE INTO ")
 
     def test_plain_insert_unchanged(self, dialect, select_source):

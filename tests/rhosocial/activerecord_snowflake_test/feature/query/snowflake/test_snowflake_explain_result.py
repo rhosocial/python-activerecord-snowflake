@@ -69,7 +69,7 @@ class TestTabularShape:
     """The default shape: one row per plan step, ten documented columns."""
 
     def test_documented_row_becomes_a_typed_row(self):
-        result = SnowflakeExplainResult.build([TABULAR_ROW], _tabular_sql(), 0.25)
+        result = SnowflakeExplainResult.create([TABULAR_ROW], _tabular_sql(), 0.25)
 
         assert isinstance(result.rows[0], SnowflakeExplainRow)
         row = result.rows[0]
@@ -87,14 +87,14 @@ class TestTabularShape:
         assert row.is_content_row is False
 
     def test_a_bare_explain_is_the_tabular_default(self):
-        result = SnowflakeExplainResult.build([TABULAR_ROW], _tabular_sql(), 0.1)
+        result = SnowflakeExplainResult.create([TABULAR_ROW], _tabular_sql(), 0.1)
 
         assert result.format is SnowflakeExplainFormat.TABULAR
         assert result.is_tabular is True
         assert result.content is None
 
     def test_using_tabular_names_the_same_default(self):
-        result = SnowflakeExplainResult.build(
+        result = SnowflakeExplainResult.create(
             [TABULAR_ROW], "EXPLAIN USING TABULAR SELECT * FROM ORDERS", 0.1
         )
 
@@ -102,7 +102,7 @@ class TestTabularShape:
 
     def test_the_lowered_pipeline_spelling_is_accepted(self):
         """What ``fetch_all()`` actually delivers must parse."""
-        result = SnowflakeExplainResult.build([LOWERED_TABULAR_ROW], _tabular_sql(), 0.1)
+        result = SnowflakeExplainResult.create([LOWERED_TABULAR_ROW], _tabular_sql(), 0.1)
 
         row = result.rows[0]
         assert row.parent_operators == "[0]"
@@ -127,7 +127,7 @@ class TestTabularShape:
         )
 
     def test_the_raw_rows_and_envelope_are_kept(self):
-        result = SnowflakeExplainResult.build([TABULAR_ROW], _tabular_sql(), 0.25)
+        result = SnowflakeExplainResult.create([TABULAR_ROW], _tabular_sql(), 0.25)
 
         assert result.raw_rows == [TABULAR_ROW]
         assert result.sql == _tabular_sql()
@@ -135,14 +135,14 @@ class TestTabularShape:
 
     def test_several_steps_stay_several_rows(self):
         second = dict(TABULAR_ROW, step=2, id=1, operation="Result")
-        result = SnowflakeExplainResult.build([TABULAR_ROW, second], _tabular_sql(), 0.1)
+        result = SnowflakeExplainResult.create([TABULAR_ROW, second], _tabular_sql(), 0.1)
 
         assert [row.step for row in result.rows] == [1, 2]
         assert [row.operation for row in result.rows] == ["TableScan", "Result"]
 
     def test_an_empty_tabular_plan_is_an_empty_row_list(self):
         """No rows is a plan with nothing in it, not a parse failure."""
-        result = SnowflakeExplainResult.build([], _tabular_sql(), 0.0)
+        result = SnowflakeExplainResult.create([], _tabular_sql(), 0.0)
 
         assert result.rows == []
         assert result.format is SnowflakeExplainFormat.TABULAR
@@ -153,7 +153,7 @@ class TestTextShape:
     """``USING TEXT`` returns a single ``content`` cell."""
 
     def test_text_content_becomes_the_content_field(self):
-        result = SnowflakeExplainResult.build(
+        result = SnowflakeExplainResult.create(
             [{"content": "GlobalStats\n  TableScan ORDERS"}],
             "EXPLAIN USING TEXT SELECT * FROM ORDERS",
             0.1,
@@ -167,7 +167,7 @@ class TestTextShape:
 
     def test_text_is_not_the_default_spelling(self):
         """A TEXT plan never renders bare, so its SQL always carries USING."""
-        result = SnowflakeExplainResult.build(
+        result = SnowflakeExplainResult.create(
             [{"content": "plan"}], "EXPLAIN USING TEXT SELECT * FROM ORDERS", 0.1
         )
 
@@ -180,7 +180,7 @@ class TestJsonShape:
 
     def test_json_plan_document_is_kept_verbatim(self):
         document = '{"GlobalStats":{"partitionsTotal":12}}'
-        result = SnowflakeExplainResult.build(
+        result = SnowflakeExplainResult.create(
             [{"content": document}], "EXPLAIN USING JSON SELECT * FROM ORDERS", 0.1
         )
 
@@ -188,7 +188,7 @@ class TestJsonShape:
         assert result.content == document
 
     def test_json_empty_plan_is_an_empty_row_list(self):
-        result = SnowflakeExplainResult.build([], "EXPLAIN USING JSON SELECT * FROM ORDERS", 0.0)
+        result = SnowflakeExplainResult.create([], "EXPLAIN USING JSON SELECT * FROM ORDERS", 0.0)
 
         assert result.rows == []
         assert result.content is None
@@ -199,32 +199,32 @@ class TestUnexpectedShapesAreRefused:
 
     def test_a_content_row_in_a_default_plan_is_refused(self):
         with pytest.raises(ValueError, match="TABULAR EXPLAIN result"):
-            SnowflakeExplainResult.build([{"content": "text plan"}], _tabular_sql(), 0.1)
+            SnowflakeExplainResult.create([{"content": "text plan"}], _tabular_sql(), 0.1)
 
     def test_a_plan_column_in_a_text_result_is_refused(self):
         with pytest.raises(ValueError, match="single content column"):
-            SnowflakeExplainResult.build(
+            SnowflakeExplainResult.create(
                 [TABULAR_ROW], "EXPLAIN USING TEXT SELECT * FROM ORDERS", 0.1
             )
 
     def test_a_text_row_without_content_is_refused(self):
         with pytest.raises(ValueError, match="unreadable"):
-            SnowflakeExplainResult.build(
+            SnowflakeExplainResult.create(
                 [{"content": None}], "EXPLAIN USING TEXT SELECT * FROM ORDERS", 0.1
             )
 
     def test_an_unknown_column_spelling_is_refused(self):
         """``bytes`` is not this plan's column; ``bytesAssigned`` is."""
         with pytest.raises(ValidationError):
-            SnowflakeExplainResult.build([dict(TABULAR_ROW, bytes=4096)], _tabular_sql(), 0.1)
+            SnowflakeExplainResult.create([dict(TABULAR_ROW, bytes=4096)], _tabular_sql(), 0.1)
 
     def test_an_unknown_using_format_is_refused_by_name(self):
         with pytest.raises(ValueError, match="EXPLAIN USING XML"):
-            SnowflakeExplainResult.build([], "EXPLAIN USING XML SELECT 1", 0.1)
+            SnowflakeExplainResult.create([], "EXPLAIN USING XML SELECT 1", 0.1)
 
     def test_a_dangling_using_clause_is_refused(self):
         with pytest.raises(ValueError, match="names USING but no format"):
-            SnowflakeExplainResult.build([], "EXPLAIN USING", 0.1)
+            SnowflakeExplainResult.create([], "EXPLAIN USING", 0.1)
 
 
 class TestFormatReading:
@@ -259,13 +259,13 @@ class TestIndexUsageDoesNotApply:
         assert not hasattr(SnowflakeExplainResult, name)
 
     def test_an_instance_offers_no_index_verdict_either(self):
-        result = SnowflakeExplainResult.build([TABULAR_ROW], _tabular_sql(), 0.1)
+        result = SnowflakeExplainResult.create([TABULAR_ROW], _tabular_sql(), 0.1)
 
         assert not hasattr(result, "analyze_index_usage")
 
     def test_pruning_facts_stay_plain_fields(self):
         """The counters are facts on the scan row, not an aggregate."""
-        result = SnowflakeExplainResult.build([TABULAR_ROW], _tabular_sql(), 0.1)
+        result = SnowflakeExplainResult.create([TABULAR_ROW], _tabular_sql(), 0.1)
         row = result.rows[0]
 
         assert row.partitions_total == 12

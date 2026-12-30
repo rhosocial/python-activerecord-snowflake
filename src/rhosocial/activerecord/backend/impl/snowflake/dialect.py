@@ -420,11 +420,6 @@ class SnowflakeDialect(
         """Snowflake supports IDENTIFIER() dynamic binding."""
         return True
 
-    def _render_dynamic_identifier(self, expr: str) -> str:
-        """Format an IDENTIFIER(placeholder) dynamic object reference."""
-        placeholder = self.get_parameter_placeholder()
-        return f"IDENTIFIER({placeholder})"
-
     def format_dynamic_identifier_expression(
         self, expr: "SnowflakeIdentifierExpression"
     ) -> Tuple[str, tuple]:
@@ -440,7 +435,7 @@ class SnowflakeDialect(
         Returns:
             Tuple of (SQL string, identifier parameter tuple).
         """
-        sql = self._render_dynamic_identifier(expr.identifier)
+        sql = f"IDENTIFIER({self.get_parameter_placeholder()})"
         return sql, (expr.identifier,)
 
     # ========== Snowflake-Specific SQL Formatting ==========

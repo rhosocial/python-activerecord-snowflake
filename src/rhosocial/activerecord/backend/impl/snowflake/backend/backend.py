@@ -336,8 +336,8 @@ class SnowflakeBackend(
             raise ConnectionError("Not connected to Snowflake")
         return self._connection.cursor()
 
-    def _build_query_result(self, cursor, data, duration):
-        """Build QueryResult, handling fakesnow/DuckDB RETURNING quirks.
+    def _create_query_result(self, cursor, data, duration):
+        """Create the QueryResult, handling fakesnow/DuckDB RETURNING quirks.
 
         fakesnow (DuckDB-based emulator) has two issues with RETURNING:
 

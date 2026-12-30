@@ -147,8 +147,8 @@ class SnowflakeTransactionMixin:
         self._refuse_transaction_wait(expr.get_params(), "SET TRANSACTION")
         return ("", ())
 
-    def _build_set_isolation_sql(self, level: IsolationLevel) -> Tuple[str, tuple]:
-        """Build SQL to set transaction isolation level.
+    def _format_set_isolation_sql(self, level: IsolationLevel) -> Tuple[str, tuple]:
+        """Format SQL to set transaction isolation level.
 
         Snowflake only supports READ COMMITTED. If another level is requested,
         we warn and use READ COMMITTED.
@@ -169,8 +169,8 @@ class SnowflakeTransactionMixin:
             )
         return ("", ())
 
-    def _build_begin_sql(self) -> Tuple[str, tuple]:
-        """Build BEGIN TRANSACTION SQL for Snowflake.
+    def _format_begin_sql(self) -> Tuple[str, tuple]:
+        """Format BEGIN TRANSACTION SQL for Snowflake.
 
         Returns:
             Tuple of (SQL string, parameters)

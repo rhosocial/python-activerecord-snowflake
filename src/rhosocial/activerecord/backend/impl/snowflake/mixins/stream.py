@@ -3,6 +3,9 @@
 
 from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+from rhosocial.activerecord.backend.expression.functions import (
+    TemporalOptionsExpression,
+)
 
 if TYPE_CHECKING:
     from ..expression.statements.ddl.stream import (
@@ -64,12 +67,18 @@ class SnowflakeStreamMixin:
             parts.append(
                 f"SHOW_INITIAL_ROWS = {str(bool(expr.show_initial_rows)).upper()}"
             )
-        # AT / BEFORE is a clause, not part of the name, so it renders through
-        # the same helper a time-travelled FROM reference uses.
+        # AT / BEFORE is a clause, not part of the name, so it formats through
+        # the node a time-travelled FROM reference uses.
         if expr.at is not None:
-            parts.append(self.build_time_travel_point("AT", expr.at))
+            clause, _ = self.format_temporal_options_expression(
+                TemporalOptionsExpression(expr.dialect, {"AT": expr.at})
+            )
+            parts.append(clause)
         if expr.before is not None:
-            parts.append(self.build_time_travel_point("BEFORE", expr.before))
+            clause, _ = self.format_temporal_options_expression(
+                TemporalOptionsExpression(expr.dialect, {"BEFORE": expr.before})
+            )
+            parts.append(clause)
         if expr.copy_grants is not None:
             parts.append(f"COPY_GRANTS = {str(bool(expr.copy_grants)).upper()}")
         if expr.comment is not None:

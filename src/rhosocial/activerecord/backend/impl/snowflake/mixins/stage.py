@@ -35,6 +35,10 @@ class SnowflakeStageMixin:
     ) -> Tuple[str, tuple]:
         """Format a full COPY INTO statement (load or unload).
 
+        The load direction is ``COPY INTO <table> FROM @<stage>``; the unload
+        direction is ``COPY INTO @<stage> FROM <table>``. Both are this
+        statement's own clauses, so both spellings live here.
+
         Args:
             expr: :class:`SnowflakeCopyIntoStatement`.
 
@@ -44,13 +48,30 @@ class SnowflakeStageMixin:
         """
         self.validate_stages_gate()
         if expr.mode is SnowflakeCopyIntoMode.UNLOAD:
-            return self._render_copy_into_unload(expr)
-        return self._render_copy_into_load(expr)
+            parts = [f"COPY INTO @{expr.stage} FROM {expr.table}"]
+            if expr.partition_by:
+                cols = ", ".join(expr.partition_by)
+                parts.append(f"PARTITION BY ({cols})")
+            if expr.file_format is not None:
+                ff = expr.file_format
+                if isinstance(ff, dict):
+                    items = []
+                    for key, value in ff.items():
+                        if isinstance(value, str):
+                            items.append(f"{key} = {value}")
+                        else:
+                            items.append(f"{key} = {str(value).upper()}")
+                    parts.append(f"FILE_FORMAT = ({' '.join(items)})")
+                else:
+                    parts.append(f"FILE_FORMAT = ({ff})")
+            if expr.header is not None:
+                parts.append(f"HEADER = {str(bool(expr.header)).upper()}")
+            if expr.overwrite is not None:
+                parts.append(f"OVERWRITE = {str(bool(expr.overwrite)).upper()}")
+            if expr.single is not None:
+                parts.append(f"SINGLE = {str(bool(expr.single)).upper()}")
+            return " ".join(parts), ()
 
-    def _render_copy_into_load(
-        self, expr: "SnowflakeCopyIntoStatement"
-    ) -> Tuple[str, tuple]:
-        """Format COPY INTO <table> FROM @<stage> (load direction)."""
         parts = [f"COPY INTO {expr.table} FROM @{expr.stage}"]
         if expr.files:
             files = ", ".join(
@@ -86,34 +107,6 @@ class SnowflakeStageMixin:
                 f"VALIDATION_MODE = "
                 f"'{self.escape_sql_string(expr.validation_mode)}'"
             )
-        return " ".join(parts), ()
-
-    def _render_copy_into_unload(
-        self, expr: "SnowflakeCopyIntoStatement"
-    ) -> Tuple[str, tuple]:
-        """Format COPY INTO @<stage> FROM <table> (unload direction)."""
-        parts = [f"COPY INTO @{expr.stage} FROM {expr.table}"]
-        if expr.partition_by:
-            cols = ", ".join(expr.partition_by)
-            parts.append(f"PARTITION BY ({cols})")
-        if expr.file_format is not None:
-            ff = expr.file_format
-            if isinstance(ff, dict):
-                items = []
-                for key, value in ff.items():
-                    if isinstance(value, str):
-                        items.append(f"{key} = {value}")
-                    else:
-                        items.append(f"{key} = {str(value).upper()}")
-                parts.append(f"FILE_FORMAT = ({' '.join(items)})")
-            else:
-                parts.append(f"FILE_FORMAT = ({ff})")
-        if expr.header is not None:
-            parts.append(f"HEADER = {str(bool(expr.header)).upper()}")
-        if expr.overwrite is not None:
-            parts.append(f"OVERWRITE = {str(bool(expr.overwrite)).upper()}")
-        if expr.single is not None:
-            parts.append(f"SINGLE = {str(bool(expr.single)).upper()}")
         return " ".join(parts), ()
 
     def format_create_stage_statement(

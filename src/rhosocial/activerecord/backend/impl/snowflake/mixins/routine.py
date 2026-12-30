@@ -57,19 +57,19 @@ class SnowflakeRoutineMixin:
         if not expr.args:
             parts.append("()")
         else:
-            rendered = []
+            formatted = []
             for arg in expr.args:
                 arg_name, arg_type = arg
                 if arg_type is not None:
                     arg_type, _ = DataType.as_type(self, arg_type).to_sql()
                 arg_type_sql = arg_type
                 if arg_name:
-                    rendered.append(
+                    formatted.append(
                         f"{self.format_identifier(arg_name)} {arg_type_sql}"
                     )
                 else:
-                    rendered.append(arg_type_sql)
-            parts.append("(" + ", ".join(rendered) + ")")
+                    formatted.append(arg_type_sql)
+            parts.append("(" + ", ".join(formatted) + ")")
         returns = expr.returns
         if returns is not None:
             returns, _ = DataType.as_type(self, returns).to_sql()
@@ -108,19 +108,19 @@ class SnowflakeRoutineMixin:
         if not expr.args:
             parts.append("()")
         else:
-            rendered = []
+            formatted = []
             for arg in expr.args:
                 arg_name, arg_type = arg
                 if arg_type is not None:
                     arg_type, _ = DataType.as_type(self, arg_type).to_sql()
                 arg_type_sql = arg_type
                 if arg_name:
-                    rendered.append(
+                    formatted.append(
                         f"{self.format_identifier(arg_name)} {arg_type_sql}"
                     )
                 else:
-                    rendered.append(arg_type_sql)
-            parts.append("(" + ", ".join(rendered) + ")")
+                    formatted.append(arg_type_sql)
+            parts.append("(" + ", ".join(formatted) + ")")
         returns = expr.returns
         if returns is not None:
             returns, _ = DataType.as_type(self, returns).to_sql()

@@ -476,7 +476,7 @@ class SnowflakeStatusIntrospectorMixin:
                 )
         return storage
 
-    def _build_overview(
+    def _create_overview(
         self,
         version: str,
         session: SessionInfo,
@@ -531,7 +531,7 @@ class SnowflakeStatusIntrospector(SnowflakeStatusIntrospectorMixin, AbstractStat
         caches it after the first read.
         """
         session = self.get_session_info()
-        return self._build_overview(
+        return self._create_overview(
             version=_version_string(self._backend.get_server_version()),
             session=session,
             configuration=self.list_configuration(),
@@ -658,7 +658,7 @@ class AsyncSnowflakeStatusIntrospector(
     async def get_overview(self) -> ServerOverview:
         """Get the complete Snowflake status overview, awaited."""
         session = await self.get_session_info()
-        return self._build_overview(
+        return self._create_overview(
             version=_version_string(await self._backend.get_server_version()),
             session=session,
             configuration=await self.list_configuration(),

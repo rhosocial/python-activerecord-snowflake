@@ -74,7 +74,7 @@ class SnowflakeWildcardMixin:
         Snowflake's, and this method is its only writer for this position.
 
         Args:
-            expr: The wildcard being rendered.
+            expr: The wildcard being formatted.
 
         Returns:
             A ``(sql, params)`` tuple; ``params`` is empty (the pattern is
@@ -93,8 +93,8 @@ class SnowflakeWildcardMixin:
             if isinstance(expr.exclude, str):
                 suffix = f" EXCLUDE {self.format_identifier(expr.exclude)}"
             else:
-                rendered = ", ".join(self.format_identifier(name) for name in expr.exclude)
-                suffix = f" EXCLUDE ({rendered})"
+                formatted = ", ".join(self.format_identifier(name) for name in expr.exclude)
+                suffix = f" EXCLUDE ({formatted})"
             return f"{sql}{suffix}", params
         return sql, params
 
@@ -113,7 +113,7 @@ class SnowflakeWildcardMixin:
         the relation".
 
         Args:
-            expr: The wildcard being rendered.
+            expr: The wildcard being formatted.
 
         Returns:
             A ``(sql, params)`` tuple; ``params`` is empty.
@@ -131,8 +131,8 @@ class SnowflakeWildcardMixin:
             if isinstance(expr.exclude, str):
                 suffix = f" EXCLUDE {self.format_identifier(expr.exclude)}"
             else:
-                rendered = ", ".join(self.format_identifier(name) for name in expr.exclude)
-                suffix = f" EXCLUDE ({rendered})"
+                formatted = ", ".join(self.format_identifier(name) for name in expr.exclude)
+                suffix = f" EXCLUDE ({formatted})"
             return f"{sql}{suffix}", params
         return sql, params
 

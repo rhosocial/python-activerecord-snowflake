@@ -18,7 +18,7 @@ suffix stay separate concerns.
 Official Documentation:
 - https://docs.snowflake.com/en/sql-reference/constructs/at-before
 """
-from typing import Any, Protocol, Tuple, runtime_checkable, TYPE_CHECKING
+from typing import Protocol, Tuple, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.functions import (
@@ -34,10 +34,6 @@ class SnowflakeTimeTravelSupport(Protocol):
         """Whether time travel queries are supported."""
         ...
 
-    def build_time_travel_point(self, keyword: str, point: Tuple[str, Any]) -> str:
-        """Render a single AT/BEFORE clause."""
-        ...
-
     def format_temporal_options_expression(self, expr: "TemporalOptionsExpression") -> Tuple[str, tuple]:
-        """Render the time-travel clause of a relation reference."""
+        """Format the time-travel clause of a relation reference."""
         ...

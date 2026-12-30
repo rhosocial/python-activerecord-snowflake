@@ -25,7 +25,7 @@ class AsyncSnowflakeTransactionManager(SnowflakeTransactionMixin, AsyncTransacti
     SET TRANSACTION ISOLATION LEVEL is not needed. This class
     uses a simple BEGIN/COMMIT/ROLLBACK flow.
 
-    Non-I/O methods (_ISOLATION_LEVELS, _build_set_isolation_sql)
+    Non-I/O methods (_ISOLATION_LEVELS, _format_set_isolation_sql)
     are inherited from SnowflakeTransactionMixin.
     """
 
@@ -45,7 +45,7 @@ class AsyncSnowflakeTransactionManager(SnowflakeTransactionMixin, AsyncTransacti
         No isolation level setting is needed since Snowflake only supports
         READ COMMITTED.
         """
-        sql, params = self._build_begin_sql()
+        sql, params = self._format_begin_sql()
         # The backend execution path owns the canonical DEBUG SQL record.
         await self._backend.execute(sql, params)
 

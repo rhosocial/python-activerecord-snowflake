@@ -47,55 +47,18 @@ class SnowflakeTimeTravelMixin:
             raise UnsupportedFeatureError(self.name, 'TIME TRAVEL')
         return True
 
-    def build_time_travel_point(self, keyword: str, point: Tuple[str, Any]) -> str:
-        """Render one ``AT`` / ``BEFORE`` clause.
-
-        Args:
-            keyword: ``AT`` or ``BEFORE``, in any case.
-            point: A ``(kind, value)`` pair where *kind* is ``OFFSET``,
-                ``TIMESTAMP`` or ``STATEMENT``. An offset counts seconds and is
-                emitted unquoted; the other two are literals and are quoted and
-                escaped.
-
-        Returns:
-            The clause as SQL text.
-
-        Raises:
-            UnsupportedFeatureError: *keyword* is not a Snowflake time-travel
-                keyword, so there is no clause this dialect can render.
-            ValueError: *point* is not a ``(kind, value)`` pair.
-        """
-        clause = str(keyword).upper()
-        if clause not in self._TIME_TRAVEL_KEYWORDS:
-            raise UnsupportedFeatureError(
-                self.name,
-                f"temporal option {clause}",
-                suggestion=(
-                    "Snowflake time travel uses "
-                    f"{' / '.join(self._TIME_TRAVEL_KEYWORDS)}, not {clause}."
-                ),
-            )
-        try:
-            kind, value = point
-        except (TypeError, ValueError):
-            raise ValueError(
-                f"{clause} expects a (kind, value) pair, got {point!r}"
-            ) from None
-        kind = str(kind).upper()
-        if kind == "OFFSET":
-            return f"{clause}(OFFSET => {int(value)})"
-        escaped = self.escape_sql_string(str(value))
-        return f"{clause}({kind} => '{escaped}')"
-
     def format_temporal_options_expression(
         self, expr: "TemporalOptionsExpression"
     ) -> Tuple[str, tuple]:
-        """Render a relation's time-travel clause.
+        """Format a relation's time-travel clause.
 
         The options mapping is a single ``at`` or ``before`` key whose value is
         a ``(kind, value)`` pair -- the same shape
         :class:`~...expression.statements.ddl.stream.SnowflakeCreateStreamStatement`
-        takes, so one point definition serves both statements.
+        takes, so one point definition serves both statements. The clause is
+        spelled here, in this node's formatter; the statement that carries a
+        point formats it through this same node rather than restating the
+        spelling.
 
         Args:
             expr: Carrying the ``options`` mapping.
@@ -124,4 +87,24 @@ class SnowflakeTimeTravelMixin:
                 ),
             )
         keyword, point = next(iter(options.items()))
-        return self.build_time_travel_point(keyword, point), ()
+        clause = str(keyword).upper()
+        if clause not in self._TIME_TRAVEL_KEYWORDS:
+            raise UnsupportedFeatureError(
+                self.name,
+                f"temporal option {clause}",
+                suggestion=(
+                    "Snowflake time travel uses "
+                    f"{' / '.join(self._TIME_TRAVEL_KEYWORDS)}, not {clause}."
+                ),
+            )
+        try:
+            kind, value = point
+        except (TypeError, ValueError):
+            raise ValueError(
+                f"{clause} expects a (kind, value) pair, got {point!r}"
+            ) from None
+        kind = str(kind).upper()
+        if kind == "OFFSET":
+            return f"{clause}(OFFSET => {int(value)})", ()
+        escaped = self.escape_sql_string(str(value))
+        return f"{clause}({kind} => '{escaped}')", ()
