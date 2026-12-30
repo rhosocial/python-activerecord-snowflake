@@ -9,6 +9,11 @@ condition] THEN INSERT ...`` -- no ``BY TARGET`` / ``BY SOURCE`` qualification
 and no ``DO NOTHING`` action.
 """
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.statements import MergeStatement
+
 
 class SnowflakeMergeMixin:
     """Snowflake's MERGE capability answers."""
@@ -22,7 +27,7 @@ class SnowflakeMergeMixin:
         """Snowflake supports MERGE INTO."""
         return True
 
-    def validate_merge_statement_gate(self, expr) -> bool:
+    def validate_merge_statement_gate(self, expr: "MergeStatement") -> bool:
         """One check: Snowflake's MERGE is available. Returns True or raises."""
         from rhosocial.activerecord.backend.dialect.exceptions import (
             UnsupportedFeatureError,
