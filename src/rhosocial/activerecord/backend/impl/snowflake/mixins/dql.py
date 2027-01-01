@@ -28,5 +28,16 @@ class SnowflakeDQLMixin:
         """Snowflake supports explicit NULLS FIRST / NULLS LAST ordering."""
         return True
 
+    def default_nulls_order(self, direction):
+        """Snowflake defaults to NULLS LAST for ASC and NULLS FIRST for DESC.
+
+        ``DEFAULT_NULL_ORDERING`` can change this at session/account level; the
+        dialect reports the documented default.
+        """
+        from rhosocial.activerecord.backend.expression.query_parts.query_parts import NullsOrder, SortDirection
+
+        direction = SortDirection(direction) if isinstance(direction, str) else direction
+        return NullsOrder.FIRST if direction == SortDirection.DESC else NullsOrder.LAST
+
 
 __all__ = ['SnowflakeDQLMixin']
